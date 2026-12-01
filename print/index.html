@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>라벨 인쇄</title>
+<link rel="manifest" href="/print/manifest.json" id="tg-mf">
+<link rel="apple-touch-icon" href="/print/icon-192.png">
+<meta name="theme-color" content="#0f766e">
+<style>html,body{height:100%;margin:0}body{font-family:-apple-system,"Malgun Gothic",sans-serif;background:#0f172a;color:#fff;display:flex;align-items:center;justify-content:center;text-align:center;font-size:16px;line-height:1.6}</style>
+</head>
+<body>
+<div id="m">🖨 라벨 인쇄 창 여는 중…</div>
+<script>
+/* 라벨 인쇄 전용 창 — 문 페이지 (2026-12-01)
+   호준님: "그 컴퓨터는 다른 인원들이 메신저도 쓰는 자리 · 메신저는 메신저대로 쓰면서 프린터는 별도로 로그인 ·
+            메신저 사용자가 켜든 끄든 로그인을 하든 안 하든 상관없이, 컴퓨터만 켜 두면 작동"
+   하는 일: 메신저 파일을 그대로 읽어 와 이 창에 띄우되,
+     ① 로그인 정보를 메신저와 다른 자리에 둔다(이 창에서만 열쇠 이름 앞에 prn:: 를 붙임)
+        → 메신저에서 로그아웃하거나 다른 사람으로 로그인해도 이 창은 그대로
+     ② 이 창은 항상 "라벨기 컴퓨터"로 동작한다(메신저 쪽 🖥 단추와 무관 · 그 단추의 저장값은 건드리지 않음)
+     ③ 창을 내려 둬도 확인 간격이 늘어지지 않게 따로 도는 시계(워커)로 8초마다 인쇄 요청을 확인한다
+     ④ 화면에는 대기 상태만 크게 보여 준다
+   메신저 코드는 복사해 두지 않는다. ?test=1 이면 테스트판을 읽는다. */
+(function(){
+  var SEP='prn::';
+  var isMine=function(k){ k=String(k); return k==='tg_me'||k.indexOf('sb-')===0; };   /* 로그인 정보(메신저 이름 · DB 로그인) */
+  var SP=Storage.prototype, g0=SP.getItem, s0=SP.setItem, r0=SP.removeItem;
+  SP.getItem=function(k){ k=String(k); if(this===window.localStorage){ if(k==='tg_label_pc')return '1'; if(k==='tg_label_pc_manualoff')return null; if(isMine(k))return g0.call(this,SEP+k); } return g0.call(this,k); };
+  SP.setItem=function(k,v){ k=String(k); if(this===window.localStorage){ if(k==='tg_label_pc'||k==='tg_label_pc_manualoff')return; if(isMine(k))return s0.call(this,SEP+k,v); } return s0.call(this,k,v); };
+  SP.removeItem=function(k){ k=String(k); if(this===window.localStorage){ if(k==='tg_label_pc'||k==='tg_label_pc_manualoff')return; if(isMine(k))return r0.call(this,SEP+k); } return r0.call(this,k); };
+  window.TG_PRINT_STATION=true;
+})();
+
+/* ── 메신저가 뜬 뒤 이 창 안에서 도는 부분 — 글자로 바꿔 메신저 뒤에 붙이므로 바깥 변수를 쓰지 않는다 ── */
+function TG_STATION(){
+  var S={ticks:0,last:0,sdk:null,sdkAt:0,show:true,worker:false,err:''};
+  function logged(){ try{ return typeof me!=='undefined'&&!!me&&!!me.name; }catch(e){ return false; } }
+  async function tick(){ S.ticks++; if(!logged()){ paint(); return; }
+    try{ if(typeof kdLabelTick==='function'){ await kdLabelTick(); S.last=Date.now(); } }catch(e){ S.err=String(e&&e.message||e); }
+    try{ if(Date.now()-S.sdkAt>30000&&typeof kdSdkAlive==='function'){ S.sdkAt=Date.now(); S.sdk=!!(await kdSdkAlive()); } }catch(e){ S.sdk=false; }
+    paint(); }
+  try{ var blob=new Blob(['setInterval(function(){ postMessage(1); },8000);'],{type:'text/javascript'}); var w=new Worker(URL.createObjectURL(blob)); w.onmessage=function(){ tick(); }; S.worker=true; }catch(e){ S.worker=false; setInterval(tick,8000); }
+  function hhmmss(t){ if(!t)return '아직'; var d=new Date(t); var p=function(n){ return (n<10?'0':'')+n; }; return p(d.getHours())+':'+p(d.getMinutes())+':'+p(d.getSeconds()); }
+  function safe(s){ return String(s==null?'':s).split('<').join('&lt;'); }
+  function paint(){ var ov=document.getElementById('prn-ov');
+    if(!ov){ ov=document.createElement('div'); ov.id='prn-ov'; ov.style.cssText='position:fixed;left:0;top:0;right:0;bottom:0;z-index:2147483000;background:#0f172a;color:#fff;display:none;align-items:center;justify-content:center;text-align:center;font-family:inherit;padding:20px'; document.body.appendChild(ov); }
+    var bar=document.getElementById('prn-bar');
+    if(!logged()){ ov.style.display='none'; if(!bar){ bar=document.createElement('div'); bar.id='prn-bar'; bar.style.cssText='position:fixed;left:0;right:0;top:0;z-index:2147483000;background:#0f766e;color:#fff;text-align:center;padding:8px;font-weight:800;font-size:14px'; bar.textContent='🖨 라벨 인쇄 전용 창 — 프린터용 계정으로 로그인해 주세요 (메신저 로그인과는 따로 기억됩니다)'; document.body.appendChild(bar); } bar.style.display=''; return; }
+    if(bar)bar.style.display='none';
+    ov.style.display=S.show?'flex':'none';
+    var ok=(S.sdk===true), txt=(S.sdk===null)?'확인 중…':(ok?'응답함':'응답 없음 — 라벨기 프로그램(빅솔론)을 켜 주세요');
+    ov.innerHTML='<div style="max-width:520px"><div style="font-size:54px;line-height:1">🖨</div><div style="font-size:24px;font-weight:900;margin-top:10px">라벨 인쇄 대기 중</div>'
+      +'<div style="margin-top:14px;font-size:15px;line-height:1.9;color:#cbd5e1">계정 <b style="color:#fff">'+safe(me.name)+'</b><br>마지막 확인 <b style="color:#fff">'+hhmmss(S.last)+'</b> <span style="font-size:12px">(8초마다)</span><br>라벨기 프로그램 <b style="color:'+(S.sdk===null?'#fff':(ok?'#86efac':'#fca5a5'))+'">'+txt+'</b></div>'
+      +'<div style="margin-top:16px;font-size:13px;color:#94a3b8;line-height:1.7">이 창은 닫지 마세요. 내려 두는 것(최소화)은 괜찮아요.<br>메신저를 끄거나 다른 사람으로 로그인해도 이 창은 그대로 뽑습니다.</div>'
+      +'<div style="margin-top:16px"><button id="prn-show" style="padding:9px 14px;border-radius:9px;border:1px solid #475569;background:#1e293b;color:#fff;font-size:13px;font-weight:800;cursor:pointer;font-family:inherit">메신저 화면 보기 (인쇄 기록 등)</button></div></div>';
+    var bt=document.getElementById('prn-show');
+    if(bt)bt.onclick=function(){ S.show=false; paint(); var back=document.getElementById('prn-back'); if(!back){ back=document.createElement('button'); back.id='prn-back'; back.textContent='🖨 대기 화면으로'; back.style.cssText='position:fixed;right:12px;bottom:12px;z-index:2147483000;padding:9px 13px;border-radius:9px;border:none;background:#0f766e;color:#fff;font-weight:800;cursor:pointer;font-family:inherit'; back.onclick=function(){ S.show=true; back.style.display='none'; paint(); }; document.body.appendChild(back); } back.style.display=''; }; }
+  window.TG_PRN=S; window.TG_PRN_TICK=tick; setTimeout(tick,3000); setInterval(paint,5000);
+}
+
+(async function(){
+  var test=/[?&]test=1(&|$)/.test(location.search);
+  if(test){ var l=document.getElementById('tg-mf'); if(l)l.setAttribute('href','/print/manifest_test.json'); }
+  var src=test?'/index_%ED%85%8C%EC%8A%A4%ED%8A%B8.html':'/index.html';
+  try{
+    var r=await fetch(src,{cache:'no-store'}); if(!r.ok)throw new Error('메신저 파일을 못 읽었어요 (HTTP '+r.status+')');
+    var h=await r.text();
+    if(h.indexOf('function kdLabelTick(')<0)throw new Error('메신저 파일에서 라벨 인쇄 부분을 못 찾았어요');
+    var a='<link rel="manifest" href="/manifest.json">', b='<link rel="apple-touch-icon" href="/icon-192.png">', c='<title>타이어게러지 메신저</title>';
+    if(h.indexOf(a)<0)throw new Error('메신저 파일 모양이 바뀌어 앱 설정을 바꿔 끼우지 못했어요');
+    var extra='<scr'+'ipt>('+TG_STATION.toString()+')();</scr'+'ipt>';
+    h=h.replace(a,'<link rel="manifest" href="'+(test?'/print/manifest_test.json':'/print/manifest.json')+'">').replace(b,'<link rel="apple-touch-icon" href="/print/icon-192.png">').replace(c,'<title>라벨 인쇄</title>');
+    var k=h.lastIndexOf('</body>'); if(k<0)throw new Error('메신저 파일 끝을 못 찾았어요'); h=h.slice(0,k)+extra+h.slice(k);
+    document.open(); document.write(h); document.close();
+  }catch(e){ var m=document.getElementById('m'); if(m)m.innerHTML='열지 못했어요<br><span style="font-size:13px;opacity:.8">'+String(e&&e.message||e).split('<').join('&lt;')+'</span>'; }
+})();
+</script>
+</body>
+</html>
