@@ -1072,7 +1072,10 @@ tr.qr-align.off td input{color:#94a3b8}
 tr.rxm-need>td:not(.pm-bar),#parcel-screen table.pm-g tbody tr.rxm-need td:not(.pm-bar),#orders-screen table.pm-g tbody tr.rxm-need td:not(.pm-bar){background:#ffe4e6!important}   /* 고른 줄(파랑)보다 앞섬 — 회수해야 하는 줄은 골라도 색이 남음 */
 .kd-card.kd-ga{background:#fef9c3;border-color:#ca8a04;border-width:2px;box-shadow:inset 7px 0 0 #ca8a04}
 .rxm-b{display:inline-block;font-size:11.5px;font-weight:900;border-radius:6px;padding:1px 7px;margin:0 4px 0 0;white-space:nowrap;vertical-align:middle;line-height:1.5}
-.rxm-b.need{background:#e11d48;color:#fff}.rxm-b.pick{background:#d97706;color:#fff}.rxm-b.inb{background:#dbeafe;color:#1d4ed8}.rxm-b.done{background:#e2e8f0;color:#475569}.rxm-b.ga{background:#ca8a04;color:#fff}
+.rxm-b.need{background:#e11d48;color:#fff}.rxm-b.pick{background:#d97706;color:#fff}
+/* RXP1202 (12/2 호준님) 회수 송장이 들어간(회수 신청된) 카드·줄은 주황 — 분홍은 아직 회수 신청 전 */
+.rxm-need:has(.rxm-b.pick),.dcard.rxm-need:has(.rxm-b.pick),.dscard.rxm-need:has(.rxm-b.pick){background:#fef3c7!important;border-color:#d97706!important;box-shadow:inset 7px 0 0 #d97706!important}
+.rxm-need:has(.rxm-b.pick) td:not(.pm-bar){background:#fef3c7!important}.rxm-b.inb{background:#dbeafe;color:#1d4ed8}.rxm-b.done{background:#e2e8f0;color:#475569}.rxm-b.ga{background:#ca8a04;color:#fff}
 .kga-top{border:2px solid #ca8a04;background:#fefce8;border-radius:11px;padding:8px 12px;margin-bottom:8px;font-size:13px;color:#713f12;line-height:1.5}
 .kga-top b{font-size:15px;color:#854d0e}
 .kd-card .no{flex-wrap:wrap}.kd-card .no button{white-space:nowrap}   /* 단추가 하나 늘어 폰에서 글자가 두 줄로 쪼개지던 것 */
@@ -6006,7 +6009,7 @@ function dlvTextList(){
    ② 가송장 = 송장은 뽑았는데 물건이 안 나간 것: 지난 날짜 · 스캔(거래처 체크) Y 아님 · 경동 상태가 아직 '발송'에서 안 움직임. Y면 무조건 가송장 아님.
       (정본 11월 기록: 지난 날짜 스캔 N 80건 중 68건이 이미 배송완료 — N만으로는 가송장이 아니라서 경동 상태를 같이 봄) */
 var RXM={rows:[],byOrder:{},byKey:{},byCard:{},byWb:{},cards:{},cardOf:{},nWb:0,nCard:0,at:0,p:null,again:false,err:'',sig:null,cut:false};
-var RXM_STEP={rcv:['회수해야 함','need'],pick:['회수중','pick'],inb:['회수됨','inb'],done:['완료','done']};
+var RXM_STEP={rcv:['회수해야 함','need'],pick:['회수 신청됨 · 회수중','pick'],inb:['회수됨','inb'],done:['완료','done']};   /* RXP1202 회수 송장이 들어간 줄 = 회수 신청됨 */
 function rxmKind(R){ return (R&&String(R.why||'').indexOf('교환')>=0)?'교환':'반품'; }
 function rxmStep(R){ return (typeof rtStep==='function')?rtStep(R):'rcv'; }
 function rxmNeed(R){ if(!R)return false; var s=rxmStep(R); return s==='rcv'||s==='pick'; }
@@ -22687,13 +22690,15 @@ function rsvNtBanner(html,rsvId,offKey){
   box.appendChild(el);
   setTimeout(function(){ try{el.remove();}catch(e){} },120000);
 }
-function _rsvNtLabel(r){ return (r.time_slot||'')+' '+[r.car_name,r.car_no].filter(Boolean).join(' ')+(r.tire_spec?' · '+noPP(r.tire_spec):'')+(r.qty?' ×'+r.qty:''); }
+function _rsvNtCut(s,n){ s=String(s==null?'':s).split(String.fromCharCode(13)).join(' ').split(String.fromCharCode(10)).join(' ').trim(); return s.length>n?s.slice(0,n-1)+'…':s; }
+function _rsvNtLabel(r){ var a=([r.car_name,r.car_no].filter(Boolean).join(' ')+(r.tire_spec?' · '+noPP(r.tire_spec):'')+(r.qty?' ×'+r.qty:'')).trim(); if(a.indexOf('· ')===0)a=a.slice(2); var m=_rsvNtCut(r.memo,70), w=_rsvNtCut(r.work_note,40);
+  return (r.time_slot||'')+(a?' '+a:'')+(m?' · 📝 '+m:'')+(w?' · 🔧 '+w:'')+((!a&&!m&&!w)?' (내용이 안 적힌 예약)':''); }   /* RNM1202 (12/2 호준님) 차·타이어 칸이 비고 메모에만 적힌 예약도 내용이 보이게 — 메모(특이사항)·작업메모를 뒤에 */
 async function rsvNotifTick(){
   if(!sb||!me)return;
   if(!rsvNtEnabled())return; // 🔕 이 기기 알림 전체 꺼짐
   try{
     var today=rsvDateStr(new Date());
-    var q=await sb.from('reservations').select('id,date_str,time_slot,status,tire_spec,car_name,car_no,qty').eq('date_str',today);
+    var q=await sb.from('reservations').select('id,date_str,time_slot,status,tire_spec,car_name,car_no,qty,memo,work_note').eq('date_str',today);
     if(!q||q.error)return;
     var list=(q.data||[]).filter(function(r){ return r.status!=='완료'&&r.status!=='취소'; });
     var now=new Date();
@@ -28803,6 +28808,60 @@ function pgjArrow(it){ return '<span style="color:#7c3aed">'+(PGQ.open[it.pid]?'
 function pgjDetRow(it,n){ if(!PGQ.open[it.pid])return ''; return '<tr><td colspan="'+n+'" style="padding:0 4px;background:#fff">'+pgjDetHtml(it)+'</td></tr>'; }
 function pgjCardSm(it){ var on=!!PGQ.open[it.pid]; return '<span data-pid="'+esc(it.pid)+'" onclick="event.stopPropagation();pgjToggle(this.getAttribute(&quot;data-pid&quot;))" style="cursor:pointer;color:#6d28d9;font-weight:800;text-decoration:underline">'+(on?'▼ 판매점 정보 접기':'▶ 판매점 정보 보기')+'</span>'+(on?pgjDetHtml(it):''); }
 /* ▲PGJ1201 */
+/* ▼PGF1201 (12/1 호준님 "핑은 모든 브랜드가 다 나와서 너무 많음 · 핑만 적용되는 브랜드 드롭다운 · 브랜드를 고른 경우 한정 패턴명 · 그것과 별개로 연식 드롭다운 — 핑에서 검색하는 화면을 어느 정도 반영")
+   핑 고르기 줄: 전산 고르기가 「핑」 또는 「통합」일 때 검색 칸 아래에. 목록은 수집기(둘째 판)가 핑 검색 화면의 고르기 칸을 읽어 온 것 — 브랜드 목록은 이 기기에 하루 기억.
+   고르면 핑만 다시 조회(통합이어도 다른 전산은 다시 안 물음). 검색 칸에 브랜드 이름을 같이 적어도(예: 2354518 금호) 핑에는 그 브랜드로 물음. 고른 조건으로 받은 결과는 「마지막 결과 저장」에 안 넣음. */
+PGQ.f={co:'',pt:'',ptName:'',dot:''}; PGQ.o={brands:null,busy:false,tried:false,err:'',pats:{},patBusy:'',dots:null,raw:null,rawPat:null}; PGQ.lastRows=[];
+function pgfOn(){ return !!(JSR.urls&&JSR.urls.pg)&&(JSR.sel==='pg'||JSR.sel==='all'); }
+function pgfOnly(){ return JSR.sel==='pg'&&!!PGQ.f.co&&!!(JSR.urls&&JSR.urls.pg); }
+function pgfNorm(s){ return String(s||'').toUpperCase().split(' ').join(''); }
+function pgfList(sel){ return ((sel&&sel.opts)||[]).filter(function(o){ var v=String(o.v==null?'':o.v); return v!==''&&v!=='0'&&String(o.t||'').trim(); }).map(function(o){ return {v:String(o.v),t:String(o.t).trim()}; }); }
+function pgfPick(S,keys,must){ S=S||[]; var hit=null;
+  keys.some(function(k){ hit=S.filter(function(s){ return (s.name===k||s.id===k)&&pgfList(s).length>0; })[0]||null; return !!hit; });
+  if(!hit)hit=S.filter(function(s){ var n=(String(s.name||'')+' '+String(s.id||'')).toLowerCase(); return keys.some(function(k){ return n.indexOf(k)>=0; })&&pgfList(s).length>0; })[0]||null;
+  if(!hit&&must)hit=S.filter(function(s){ var T=pgfList(s).map(function(o){ return o.t; }); return must.every(function(w){ return T.indexOf(w)>=0; }); })[0]||null;
+  return hit; }
+async function pgfLoad(force){ var O=PGQ.o; if(O.busy||(O.brands&&!force))return;
+  if(!force){ try{ var c=JSON.parse(tgLsGet('tg_pgf_opts')||'null'); if(c&&c.at&&Date.now()-c.at<86400000&&c.brands&&c.brands.length){ O.brands=c.brands; O.dots=c.dots||null; return; } }catch(e){} }
+  O.busy=true; O.err=''; if(force&&pgfOn())jsrRender();
+  try{ var j=await jsrCall('pg',{act:'opts',company:0},60); if(!j||!j.ok)throw new Error((j&&j.error)||'응답 없음'); O.raw=j;
+    var b=pgfPick(j.selects,['company'],['한국','금호']); if(!b)throw new Error('핑 화면에서 브랜드 고르기 칸을 못 찾았어요');
+    O.brands=pgfList(b); var d=pgfPick(j.selects,['dot','year']); O.dots=d?pgfList(d):null;
+    try{ tgLsSet('tg_pgf_opts',JSON.stringify({at:Date.now(),brands:O.brands,dots:O.dots})); }catch(e){}
+  }catch(e){ var m=String(e&&e.message||e); O.err=(m.indexOf('모르는 요청')>=0)?'핑 수집기가 옛 판이에요 — 새 판(시험_핑조회_코드_20261201b.gs)으로 배포하면 브랜드·패턴·연식 고르기가 나와요':('핑 고르기 칸을 못 받았어요 — '+m); }
+  O.busy=false; if(pgfOn())jsrRender(); }
+async function pgfPats(co){ var O=PGQ.o; co=String(co||''); if(!co||O.pats[co]||O.patBusy===co)return; O.patBusy=co;
+  try{ var j=await jsrCall('pg',{act:'opts',company:co},60); if(!j||!j.ok)throw new Error((j&&j.error)||'응답 없음'); O.rawPat=j; var p=pgfPick(j.selects,['pattern']); O.pats[co]={list:p?pgfList(p):[],err:''}; }
+  catch(e){ O.pats[co]={list:[],err:String(e&&e.message||e)}; }
+  if(O.patBusy===co)O.patBusy=''; if(pgfOn())jsrRender(); }
+function pgfPatOpts(){ var f=PGQ.f, O=PGQ.o; if(!f.co)return {mode:'',list:[]}; var P=O.pats[f.co]; if(P&&P.list.length)return {mode:'id',list:P.list};
+  var L=(PGQ.lastRows||[]).map(function(n){ return {v:n,t:n}; }); L.sort(function(a,b){ return a.t.localeCompare(b.t); }); return {mode:'name',list:L}; }
+function pgfWord(pq){ var O=PGQ.o; if(!pq||!O.brands)return null; var find=function(w){ w=pgfNorm(w); if(!w)return null; return O.brands.filter(function(x){ return pgfNorm(x.t)===w; })[0]||null; };
+  var b=find(pq.pat); if(b)return {co:b.v,whole:false}; if(!pq.pat){ b=find(pq.send); if(b)return {co:b.v,whole:true}; } return null; }   /* 검색 칸에 브랜드 이름을 적었을 때(2354518 금호 · 금호) */
+function pgfActive(pq){ var f=PGQ.f; return !!(f.co||f.pt||f.ptName||f.dot||pgfWord(pq)); }
+function pgfParams(src,pq,p){ if(src!=='pg')return p; var f=PGQ.f, w=f.co?null:pgfWord(pq); var co=f.co||(w?w.co:''); if(co)p.company=co; if(w&&w.whole)p.q=''; if(f.pt&&f.co)p.pattern=f.pt; if(f.dot)p.dot=f.dot; return p; }
+function pgfClient(items){ try{ var seen={}; PGQ.lastRows=[]; items.forEach(function(x){ var n=String(x.pat||'').trim(); if(n&&!seen[n]){ seen[n]=1; PGQ.lastRows.push(n); } }); var f=PGQ.f; if(f.ptName&&f.co)items=items.filter(function(x){ return String(x.pat||'').trim()===f.ptName; }); }catch(e){ console.error('핑 패턴 고르기',e); } return items; }
+async function pgfRefetch(){ if(!pgfOn())return; if(jsrBusyAny()){ if(typeof stkToast==='function')stkToast('조회가 끝난 뒤에 [↻ 다시 조회]를 눌러 주세요 — 고른 조건은 그때 적용돼요'); jsrRender(); return; }
+  var inp=document.getElementById('jsr-q'); var t=String(inp?inp.value:(JSR.q||'')).trim();
+  if(!t){ if(!PGQ.f.co){ jsrRender(); return; } if(JSR.sel!=='pg'){ if(typeof stkToast==='function')stkToast('통합에서는 검색어를 같이 넣어 주세요 — 브랜드만으로 보려면 「핑」 칩에서'); jsrRender(); return; } jsrSearch(true); return; }
+  if(JSR.sel==='pg'||!JSR.res||JSR.q!==t){ jsrSearch(true); return; }
+  JSR.err.pg=''; await jsrFetchOne('pg',jsrParseQ(t),JSR.seq); }   /* 통합: 핑만 다시 */
+function pgfSet(k,v){ var f=PGQ.f; v=String(v||''); if(k==='co'){ f.co=v; f.pt=''; f.ptName=''; if(v)pgfPats(v); } else if(k==='pt'){ if(v.slice(0,2)==='n:'){ f.ptName=v.slice(2); f.pt=''; } else { f.pt=v; f.ptName=''; } } else if(k==='dot'){ f.dot=v; } pgfRefetch(); }
+function pgfReset(){ PGQ.f={co:'',pt:'',ptName:'',dot:''}; pgfRefetch(); }
+function pgfYears(){ var y=new Date().getFullYear(), L=[]; for(var k=0;k<8;k++)L.push({v:String(y-k),t:(y-k)+'년'}); return L; }
+function pgfBar(){ if(!pgfOn())return ''; var O=PGQ.o, f=PGQ.f; if(!O.brands&&!O.busy&&!O.tried){ O.tried=true; pgfLoad(); }   /* 한 번만 스스로 받음 — 실패하면 [다시]를 눌러야(되부름 무한반복 막기) */
+  var st='padding:7px 8px;border:1.5px solid #c4b5fd;border-radius:8px;font-size:13px;font-weight:700;font-family:inherit;background:#fff;max-width:200px;height:36px';
+  var h='<div class="pgf-bar" style="flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:6px"><span style="font-size:12px;font-weight:800;color:#6d28d9">핑 고르기</span>';
+  if(!O.brands){ h+='<span style="font-size:12px;color:'+(O.err?'#b91c1c':'#64748b')+'">'+(O.busy?'⏳ 핑에서 브랜드 목록을 받는 중…':esc(O.err||'브랜드 목록을 아직 못 받았어요'))+'</span>'+(O.busy?'':' <span onclick="pgfLoad(true)" style="cursor:pointer;font-size:12px;color:#1d4ed8;text-decoration:underline">다시</span>')+'</div>'; return h; }
+  h+='<select onchange="pgfSet(&quot;co&quot;,this.value)" style="'+st+'" title="핑에만 적용 — 핑 검색 화면의 제조사 고르기"><option value="">브랜드 전체</option>'+O.brands.map(function(b){ return '<option value="'+esc(b.v)+'"'+(f.co===b.v?' selected':'')+'>'+esc(b.t)+'</option>'; }).join('')+'</select>';
+  if(f.co){ if(O.patBusy===f.co)h+='<span style="font-size:12px;color:#64748b">⏳ 패턴 목록 받는 중…</span>';
+    else { var P=pgfPatOpts(), cur=(P.mode==='id'?f.pt:(f.ptName?'n:'+f.ptName:''));
+      h+='<select onchange="pgfSet(&quot;pt&quot;,this.value)" style="'+st+'" title="'+(P.mode==='id'?'이 브랜드의 패턴 — 핑 검색 화면의 패턴 고르기':'핑 화면에서 패턴 목록을 못 받아, 지금 받은 결과에 있는 패턴 이름으로 거릅니다')+'"><option value="">패턴 전체'+(P.mode==='name'?' (받은 결과 안에서)':'')+'</option>'+P.list.map(function(p){ var v=(P.mode==='id'?p.v:'n:'+p.v); return '<option value="'+esc(v)+'"'+(cur===v?' selected':'')+'>'+esc(p.t)+'</option>'; }).join('')+'</select>'; } }
+  var D=(O.dots&&O.dots.length)?O.dots:pgfYears();
+  h+='<select onchange="pgfSet(&quot;dot&quot;,this.value)" style="'+st+'" title="핑에만 적용 — 생산년도"><option value="">연식 전체</option>'+D.map(function(d){ return '<option value="'+esc(d.v)+'"'+(f.dot===d.v?' selected':'')+'>'+esc(d.t)+'</option>'; }).join('')+'</select>';
+  if(f.co||f.pt||f.ptName||f.dot)h+='<span onclick="pgfReset()" style="cursor:pointer;font-size:12px;color:#1d4ed8;text-decoration:underline">고르기 풀기</span>';
+  h+='<span style="font-size:11px;color:#94a3b8">핑에만 적용 · 고르면 핑만 다시 조회'+(JSR.sel==='pg'?' · 브랜드만 골라도 조회':'')+'</span></div>'; return h; }
+/* ▲PGF1201 */
 function jsrHas(v){ v=String(v||'').trim(); return v==='재고있음'||(/^\d+$/.test(v)&&+v>0); }
 /* ── 할인율 찾기: 한국 = ② 할인율마스터 한국본사전산 줄(M코드 > 사이즈 > 인치·P수·원산지 > 기본/계절/주문시기 · 수량 조건은 설명에만) · 넥센 = 기본DC가 기준 ── */
 function jsrRateOf(it){ if(!it.main2)return null;
@@ -28890,7 +28949,7 @@ async function jsrLogin(src){ var nm=JSR_SRC[src].name; if(JSR.lgn[src])return; 
     else { jsrRender(); alert(nm+' 로그인 실패: '+((j&&j.error)||'응답 없음')); } }
   catch(e){ JSR.lgn[src]=false; jsrRender(); alert(nm+' 로그인 요청 실패: '+(e&&e.message||e)); } }
 /* ── 조회: 지난 결과 먼저 보여 주고, 주소 있는 전산을 동시에 물어봄 ── */
-async function jsrSearch(refresh){ var inp=document.getElementById('jsr-q'); var t=inp?inp.value:JSR.q; if(!String(t||'').trim()){ stkToast('사이즈·패턴·상품코드를 넣어 주세요'); return; } if(jsrBusyAny())return;
+async function jsrSearch(refresh){ var inp=document.getElementById('jsr-q'); var t=inp?inp.value:JSR.q; if(!String(t||'').trim()&&!pgfOnly()){ stkToast('사이즈·패턴·상품코드를 넣어 주세요'); return; } if(jsrBusyAny())return;
   var selL=jsrSelList().filter(function(s){return !!JSR.urls[s];}); if(JSR.sel==='file'){ JSR.q=t; JSR.res=jsrMakeAll(jsrParseQ(t),JSR.cache[jsrParseQ(t).send]||null); jsrRender(); return; }
   if(!selL.length){ var s0=jsrSelList()[0]; await jsrUrlAsk(s0); selL=jsrSelList().filter(function(s){return !!JSR.urls[s];}); if(!selL.length)return; }
   JSR.q=t; var pq=jsrParseQ(t); var seq=++JSR.seq; var c=JSR.cache[pq.send]||null;
@@ -28907,8 +28966,8 @@ async function jsrCacheWrite(pq,got){ if(!Object.keys(got).length)return; try{ v
       var ks=Object.keys(all).sort(function(a,b){return (Date.parse(all[b].last||all[b].at)||0)-(Date.parse(all[a].last||all[a].at)||0);}); ks.slice(12).forEach(function(k){delete all[k];}); await jsrSetPut(JSR_CACHE_KEY,all); JSR.cache=all; }
     catch(e){ console.warn('전산재고방 결과 저장 실패',e); stkToast('조회는 됐지만 마지막 결과 저장 실패: '+(e&&e.message||e)); } }
 async function jsrFetchOne(src,pq,seq,quiet){ JSR.busy[src]=true; if(!quiet)jsrRender(); var out=null;
-  try{ var j=await jsrCall(src,{act:'search',q:(src==='nx'?pq.nxSend:pq.send),urgent:0,all:(src==='pg'?1:0)},110); if(seq!==JSR.seq)return null;
-    if(j&&j.ok){ if(src==='hk')JSR.needCode=false; JSR.res[src]=jsrMakeOne(src,pq,j.rows||[],j.at,false); JSR.res[src].ms=j.ms; JSR.res[src].urgentAsked=j.urgentAsked; JSR.res[src].pgTotal=j.total; JSR.res[src].pgCut=!!j.cut; out={at:j.at,rows:j.rows||[]};
+  try{ var j=await jsrCall(src,pgfParams(src,pq,{act:'search',q:(src==='nx'?pq.nxSend:pq.send),urgent:0,all:(src==='pg'?1:0)}),110); if(seq!==JSR.seq)return null;
+    if(j&&j.ok){ if(src==='hk')JSR.needCode=false; JSR.res[src]=jsrMakeOne(src,pq,j.rows||[],j.at,false); JSR.res[src].ms=j.ms; JSR.res[src].urgentAsked=j.urgentAsked; JSR.res[src].pgTotal=j.total; JSR.res[src].pgCut=!!j.cut; out={at:j.at,rows:j.rows||[]}; if(src==='pg'&&pgfActive(pq))out=null;   /* PGF1201 고른 조건으로 받은 핑 결과는 마지막 결과 저장에 안 넣음 */
       if(src==='hk'){ var ids=(j.rows||[]).filter(function(r){ return r.QUICKYN==='Y'&&/HANKOOK|LAUFENN/i.test(r.BRAND||'')&&!r.SFP; }).map(function(r){ return r.PROD_ID||r.MATNR; }).filter(Boolean).slice(0,30);   /* (11/4 호준님) 목록 먼저 그리고 긴급 SFP는 뒤에 — 옛 수집기는 SFP를 이미 담아 오므로 ids 0개 */
         if(ids.length){ JSR.res.hk.urgBusy=true; JSR.busy[src]=false; if(!quiet)jsrRender(); var t0=Date.now();
           try{ var u=await jsrCall('hk',{act:'urgent',ids:ids.join(',')},60); if(seq!==JSR.seq)return null; var m=(u&&u.ok&&u.sfp)||{}; (j.rows||[]).forEach(function(r){ var k=r.PROD_ID||r.MATNR; if(m[k]){ if(m[k].err)r.SFP_ERR=m[k].err; else r.SFP=m[k]; } }); var _rt=(u&&u.ok)?await jsrUrgRetry(ids,m,j.rows||[],seq):{tried:0,left:0,filled:0}; if(_rt===null)return null;   /* SFR1201 못 받은 것만 다시 */ JSR.res.hk=jsrMakeOne('hk',pq,j.rows||[],j.at,false); JSR.res.hk.ms=j.ms; JSR.res.hk.urgentAsked=ids.length; JSR.res.hk.urgMs=Date.now()-t0; JSR.res.hk.urgRetry=_rt.tried; JSR.res.hk.urgLeft=_rt.left; JSR.res.hk.urgFilled=_rt.filled; if(!(u&&u.ok))JSR.res.hk.urgErr=(u&&u.error)||'긴급 응답 없음'; }
@@ -28918,7 +28977,7 @@ async function jsrFetchOne(src,pq,seq,quiet){ JSR.busy[src]=true; if(!quiet)jsrR
   catch(e){ if(seq===JSR.seq)JSR.err[src]=String(e&&e.message||e); }
   finally{ if(seq===JSR.seq){ JSR.busy[src]=false; jsrRender(); } }
   return out; }
-function jsrMakeOne(src,pq,rows,at,cached){ var items=(rows||[]).map(src==='nx'?jsrItemNx:(src==='sb'?jsrItemSb:(src==='ap'?jsrItemAp:(src==='pg'?jsrItemPg:jsrItem)))); if(pq.pat){ var P=pq.pat.replace(/\s+/g,''); items=items.filter(function(x){ return (x.pat+' '+x.patOld+' '+x.nm).toUpperCase().replace(/\s+/g,'').indexOf(P)>=0; }); }
+function jsrMakeOne(src,pq,rows,at,cached){ var items=(rows||[]).map(src==='nx'?jsrItemNx:(src==='sb'?jsrItemSb:(src==='ap'?jsrItemAp:(src==='pg'?jsrItemPg:jsrItem)))); if(src==='pg')items=pgfClient(items);   /* PGF1201 */ if(pq.pat){ var P=pq.pat.replace(/\s+/g,''); items=items.filter(function(x){ return (x.pat+' '+x.patOld+' '+x.nm+' '+(x.br||'')).toUpperCase().replace(/\s+/g,'').indexOf(P)>=0; }); }
   return {src:src,at:at,cached:cached,items:items,total:(rows||[]).length}; }
 function jsrMakeAll(pq,c){ var R={send:pq.send,pat:pq.pat,key:pq.key,hk:null,nx:null,sb:null,ap:null,pg:null}; if(c){ if(c.rows)R.hk=jsrMakeOne('hk',pq,c.rows,c.at,true); if(c.nx&&c.nx.rows)R.nx=jsrMakeOne('nx',pq,c.nx.rows,c.nx.at,true); if(c.sb&&c.sb.rows)R.sb=jsrMakeOne('sb',pq,c.sb.rows,c.sb.at,true); if(c.ap&&c.ap.rows)R.ap=jsrMakeOne('ap',pq,c.ap.rows,c.ap.at,true); if(c.pg&&c.pg.rows)R.pg=jsrMakeOne('pg',pq,c.pg.rows,c.pg.at,true); } return R; }
 async function jsrSendCode(){ var el=document.getElementById('jsr-code'); var v=el?String(el.value||'').replace(/\D/g,''):''; if(v.length<4){ stkToast('인증번호를 넣어 주세요'); return; }
@@ -29093,6 +29152,7 @@ function jsrRender(){ var root=document.getElementById('jsr-root'); if(!root)ret
    +'<div class="jsr-tabs"><span class="jsr-tab'+(JSR.view==='s'?' on':'')+'" onclick="jsrView(\'s\')">🔎 검색</span><span class="jsr-tab'+(JSR.view==='t'?' on':'')+'" onclick="jsrView(\'t\')">📋 재고표</span></div><div class="jsr-pane">'
    +(JSR.view==='f'?jsrFTab()+'</div>':'')
    +(JSR.view==='f'?'':'<div class="jsr-search"><input id="jsr-q" value="'+esc(JSR.q)+'" placeholder="'+(JSR.sel==='nx'?'사이즈 2355519 · 23555(전체) · 패턴 CP321 · 제품코드 12501NXK':(JSR.sel==='hk'?'사이즈 2355519 · 패턴 RA45 · 상품코드 1021279 (사이즈+패턴 같이도 됨)':(JSR.sel==='sb'?'사이즈 2353520 · 패턴 KF550 · 브랜드 킨포레스트':(JSR.sel==='ap'?'사이즈 2655020 · 품명 · 브랜드(사일룬·웨스트레이크)':(JSR.sel==='pg'?'사이즈 2454519 · 이름(TA91) · 제품번호 2420542':'사이즈 2355519 · 패턴 · 상품코드 — 전부 동시에')))))+'" onkeydown="if(event.key===\'Enter\')jsrSearch(false)"><button class="jsr-btn pri" onclick="jsrSearch(false)"'+(jsrBusyAny()?' disabled':'')+'>🔎 조회</button><button class="jsr-btn" onclick="jsrSearch(true)"'+(jsrBusyAny()||!JSR.q?' disabled':'')+'>↻ 다시 조회</button>'
+   +pgfBar()
    +'<label class="jsr-f"><input type="checkbox" '+(JSR.fAny?'checked':'')+' onchange="JSR.fAny=this.checked;jsrRender()"> ⚡ 긴급 가능 또는 관할 재고 있는 것만</label><label class="jsr-f"><input type="checkbox" '+(JSR.fUrg?'checked':'')+' onchange="JSR.fUrg=this.checked;jsrRender()"> ⚡ 긴급 가능만 <small style="font-weight:600;color:#64748b">(한국: 긴급 SFP · 넥센: 관할 0인데 입고예정·D+1·D+2 있음)</small></label><label class="jsr-f"><input type="checkbox" '+(JSR.fHas?'checked':'')+' onchange="JSR.fHas=this.checked;jsrRender()"> 관할 재고 있는 것만 <small style="font-weight:600;color:#64748b">(넥센은 입고예정·D+1·D+2도 있음으로)</small></label></div>');
   if(JSR.view==='f'){ root.innerHTML=h; return; }
   var busyL=jsrSelList().filter(function(s){return JSR.busy[s];}); if(busyL.length)h+='<div class="jsr-busy">⏳ '+busyL.map(function(s){return JSR_SRC[s].name;}).join(' · ')+'에서 받는 중…'+(JSR.sel==='hk'||JSR.sel==='all'?' (한국은 긴급 가능 상품 SFP까지)':'')+'</div>';
@@ -38012,10 +38072,16 @@ function kdLabelLive(id,html,kind){ var box=document.getElementById('kd-label-no
 var KD_ALIVE={lock:null,last:0};
 async function kdWakeLock(){ if(!kdLabelIsPc())return; try{ if(navigator.wakeLock&&!KD_ALIVE.lock&&document.visibilityState==='visible'){ KD_ALIVE.lock=await navigator.wakeLock.request('screen'); KD_ALIVE.lock.addEventListener('release',function(){ KD_ALIVE.lock=null; }); } }catch(e){ console.warn('화면 꺼짐 방지 요청 실패',e); } }
 document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='visible'){ kdWakeLock(); try{ if(kdLabelIsPc())kdLabelTick(); }catch(e){} } });
-async function kdLabelBeat(force){ if(!me||!kdLabelIsPc())return; if(!force&&Date.now()-KD_ALIVE.last<30000)return; KD_ALIVE.last=Date.now(); var sdk=false; try{ sdk=await kdSdkAlive(); }catch(e){}
-  try{ await (_origFrom||sb.from.bind(sb))('settings').upsert({key:'kd_label_pc:'+kdLabelPcId(),value:{pc:kdLabelPcId(),name:me.name,at:new Date().toISOString(),sdk:sdk,wake:!!KD_ALIVE.lock,vis:document.visibilityState,prn:(sdk&&kdLabelPrnCheckOn()&&!KD_LABEL.busy)?(await kdLabelPrnCheck(false)):(kdLabelPrnCheckOn()?(KD_LABEL.prn||null):{ok:true,msg:'상태 확인 끔'})},updated_at:new Date().toISOString()},{onConflict:'key'}); }catch(e){} }
+async function kdLabelBeat(force){ if(!me||!kdLabelIsPc())return; if(!force&&Date.now()-KD_ALIVE.last<30000)return; KD_ALIVE.last=Date.now(); var sdk=false; try{ sdk=await kdSdkAlive(); }catch(e){} if(!sdk)return;   /* LPL1202 (12/2 호준님 "접속이 제대로 되는 것만 등록 · 안 되는 건 기록으로 남기지 마") 빅솔론이 응답할 때만 신호를 남김 */
+  try{ await (_origFrom||sb.from.bind(sb))('settings').upsert({key:'kd_label_pc:'+kdLabelPcId(),value:{pc:kdLabelPcId(),name:me.name,at:new Date().toISOString(),sdk:sdk,sdkAt:kdLabelSdkAt(sdk),wake:!!KD_ALIVE.lock,vis:document.visibilityState,prn:(sdk&&kdLabelPrnCheckOn()&&!KD_LABEL.busy)?(await kdLabelPrnCheck(false)):(kdLabelPrnCheckOn()?(KD_LABEL.prn||null):{ok:true,msg:'상태 확인 끔'})},updated_at:new Date().toISOString()},{onConflict:'key'}); }catch(e){} }
+/* ▼LPL1202 (12/1 밤 호준님 "연결 시도했던 게 다 남아 네 개나 · 지정해 둔 두 자리 말고는 안 되는데") 라벨기 목록 = 빅솔론 프로그램이 응답한 적 있는 컴퓨터만 */
+function kdLabelSdkAt(sdk){ var k='tg_label_sdk_at', v=''; try{ if(sdk){ v=new Date().toISOString(); localStorage.setItem(k,v); } else v=localStorage.getItem(k)||''; }catch(e){} return v; }
+function kdLabelPcReal(v){ if(!v)return false; if(v.sdk===true)return true; var t=Date.parse(v.sdkAt||''); return !!t&&Date.now()-t<7*86400000; }
+(function(){ if(window._lplRunWrapped||typeof kdLabelRun!=='function')return; window._lplRunWrapped=true; var _r=kdLabelRun;   /* 인쇄 준비 실패 → 「인쇄 중」에 멈추지 않고 실패로 끝냄 */
+  kdLabelRun=async function(v){ try{ return await _r.apply(this,arguments); }catch(e){ var m=String(e&&e.message||e); console.error('라벨 인쇄 준비 실패',e); return await kdLabelFinish(v,[],((v&&v.wbs)||[]).map(function(w){ return {prodCode:w,error:'인쇄 준비 실패: '+m}; })); } }; })();
+/* ▲LPL1202 */
 async function kdLabelPcs(){ try{ var r=await sb.from('settings').select('value').like('key','kd_label_pc:%'); return (r.data||[]).map(function(x){return x.value;}).filter(function(v){return v&&v.at;}).sort(function(a,b){ return a.at<b.at?1:-1; }); }catch(e){ return []; } }
-function kdLabelPcRecent(list){ var L=(list||[]).filter(function(v){ return v&&v.at&&Date.now()-Date.parse(v.at)<7*86400000; }); var cnt={}; L.forEach(function(v){ var n=v.name||'?'; cnt[n]=(cnt[n]||0)+1; }); L.forEach(function(v){ var n=v.name||'?'; v.nm=n+' 컴퓨터'+(cnt[n]>1?' ('+String(v.pc||'').slice(-4)+')':''); }); return L.sort(function(a,b){ return a.nm<b.nm?-1:(a.nm>b.nm?1:0); }); }
+function kdLabelPcRecent(list){ var L=(list||[]).filter(function(v){ return v&&v.at&&Date.now()-Date.parse(v.at)<7*86400000; }); L=L.filter(kdLabelPcReal);   /* LPL1202 빅솔론이 응답한 적 있는 컴퓨터만 */ var cnt={}; L.forEach(function(v){ var n=v.name||'?'; cnt[n]=(cnt[n]||0)+1; }); L.forEach(function(v){ var n=v.name||'?'; v.nm=n+' 컴퓨터'+(cnt[n]>1?' ('+String(v.pc||'').slice(-4)+')':''); }); return L.sort(function(a,b){ return a.nm<b.nm?-1:(a.nm>b.nm?1:0); }); }
 function kdLabelPcState(v){ var s=Math.round((Date.now()-Date.parse(v.at))/1000); var ago=s<90?s+'초 전':(s<5400?Math.round(s/60)+'분 전':Math.round(s/3600)+'시간 전'); var nm=v.nm||((v.name||'?')+' 컴퓨터');
   if(s>120)return {ok:false,on:false,nm:nm,txt:'⚠ '+nm+' 꺼짐? (마지막 신호 '+ago+' — 컴퓨터 꺼짐·절전·메신저 닫힘·라벨기 컴퓨터 꺼 둠)'};
   if(!v.sdk)return {ok:false,on:true,nm:nm,txt:'⚠ '+nm+' 켜져 있지만 빅솔론 인쇄 프로그램 응답 없음 (신호 '+ago+')'};

@@ -30,7 +30,9 @@
      → 라벨기가 없는 컴퓨터에서 이 창을 열어도 라벨기 목록에 올라가지 않고, 인쇄 요청도 받지 않는다(12/1 호준님 "연결 시도했던 게 다 남아 네 개나"). */
   window.TG_PRN_EVER=function(){ try{ return !!g0.call(window.localStorage,SEP+'sdk_ok_at'); }catch(e){ return false; } };
   window.TG_PRN_MARK=function(){ try{ s0.call(window.localStorage,SEP+'sdk_ok_at',new Date().toISOString()); }catch(e){} };
-  SP.getItem=function(k){ k=String(k); if(this===window.localStorage){ if(k==='tg_label_pc')return window.TG_PRN_EVER()?'1':'0'; if(k==='tg_label_pc_manualoff')return null; if(isMine(k))return g0.call(this,SEP+k); } return g0.call(this,k); };
+  /* (12/2 호준님 "접속이 제대로 되는 것만 등록으로 남기고 접속이 안 되는 건 기록으로 남기지 마") 라벨기 프로그램이 지금 응답할 때만 라벨기 컴퓨터로 동작 → 응답이 없으면 신호(등록)도 안 보냄 */
+  window.TG_PRN_OK=false;
+  SP.getItem=function(k){ k=String(k); if(this===window.localStorage){ if(k==='tg_label_pc')return window.TG_PRN_OK?'1':'0'; if(k==='tg_label_pc_manualoff')return null; if(isMine(k))return g0.call(this,SEP+k); } return g0.call(this,k); };
   SP.setItem=function(k,v){ k=String(k); if(this===window.localStorage){ if(k==='tg_label_pc'||k==='tg_label_pc_manualoff')return; if(isMine(k))return s0.call(this,SEP+k,v); } return s0.call(this,k,v); };
   SP.removeItem=function(k){ k=String(k); if(this===window.localStorage){ if(k==='tg_label_pc'||k==='tg_label_pc_manualoff')return; if(isMine(k))return r0.call(this,SEP+k); } return r0.call(this,k); };
   window.TG_PRINT_STATION=true;
@@ -50,9 +52,22 @@ function TG_STATION(){
   try{ if(typeof kdLabelNote==='function'){ var _kn=kdLabelNote; kdLabelNote=function(msg,kind){ note(msg,kind); try{ return _kn.apply(this,arguments); }catch(e){} }; } }catch(e){}
   try{ if(typeof rsvNotifTick==='function')rsvNotifTick=function(){}; if(typeof rsvNtAskPermission==='function')rsvNtAskPermission=function(){}; if(typeof rsvPushSubscribe==='function')rsvPushSubscribe=function(){}; }catch(e){}
   async function tick(){ S.ticks++; if(!logged()){ paint(); return; }
-    try{ if(Date.now()-S.sdkAt>30000&&typeof kdSdkAlive==='function'){ S.sdkAt=Date.now(); S.sdk=!!(await kdSdkAlive()); if(S.sdk&&window.TG_PRN_MARK)window.TG_PRN_MARK(); } }catch(e){ S.sdk=false; }
-    try{ if(typeof kdLabelTick==='function'&&window.TG_PRN_EVER&&window.TG_PRN_EVER()){ await kdLabelTick(); S.last=Date.now(); } }catch(e){ S.err=String(e&&e.message||e); note('인쇄 요청 확인 실패 — '+S.err,'bad'); }
+    try{ if(Date.now()-S.sdkAt>30000&&typeof kdSdkAlive==='function'){ S.sdkAt=Date.now(); var was=S.sdk; S.sdk=!!(await kdSdkAlive()); window.TG_PRN_OK=S.sdk; if(S.sdk&&window.TG_PRN_MARK)window.TG_PRN_MARK(); if(was!==null&&was!==S.sdk)note(S.sdk?'라벨기 프로그램이 다시 응답해요 — 인쇄 요청을 받습니다':'라벨기 프로그램 응답이 끊겼어요 — 인쇄 요청을 받지 않습니다',S.sdk?'ok':'bad'); if((!S.chk||was!==S.sdk)&&!S.chkBusy)check();   /* 처음 한 번 + 접속 상태가 바뀔 때마다 스스로 다시 확인 */ } }catch(e){ S.sdk=false; window.TG_PRN_OK=false; }
+    try{ if(typeof kdLabelTick==='function'&&window.TG_PRN_OK){ await kdLabelTick(); S.last=Date.now(); } }catch(e){ S.err=String(e&&e.message||e); note('인쇄 요청 확인 실패 — '+S.err,'bad'); }
     paint(); }
+  /* (12/2 호준님 "프린터에서 접속 버튼을 만들든가 접속 여부 제대로 확인 가능하게") 연결 확인 — 단계마다 실제로 해 보고 ✓/✗ 로 보여 줌 */
+  async function check(){ if(S.chkBusy||!logged())return; S.chkBusy=true; paint(); var L=[], ok=function(n,g,m){ L.push({n:n,g:!!g,m:String(m||'')}); };
+    var sdk=false; try{ sdk=!!(await kdSdkAlive()); }catch(e){} S.sdk=sdk; S.sdkAt=Date.now(); window.TG_PRN_OK=sdk; if(sdk&&window.TG_PRN_MARK)window.TG_PRN_MARK();
+    ok('① 라벨기 프로그램(빅솔론)',sdk,sdk?'응답함':'응답 없음 — 이 컴퓨터에 프로그램이 없거나 꺼져 있어요');
+    var lib=false, libMsg=''; try{ await kdLabelLoadSdk(); lib=true; }catch(e){ libMsg=String(e&&e.message||e); } ok('② 인쇄 연결 파일',lib,lib?'읽음':('못 읽음 — '+libMsg));
+    if(sdk&&lib&&typeof kdLabelPrnCheck==='function'){ var pr=null; try{ pr=await kdLabelPrnCheck(true); }catch(e){ pr={ok:false,msg:String(e&&e.message||e)}; } ok('③ 라벨 프린터',pr&&pr.ok,(pr&&pr.msg)?String(pr.msg).slice(0,60):((pr&&pr.ok)?'준비됨':'상태를 못 받음')); } else ok('③ 라벨 프린터',false,'①②가 돼야 확인할 수 있어요');
+    var srv=false, srvMsg=''; try{ var js=await kdLabelJobs(1); srv=true; srvMsg='읽음 · 기다리는 요청 '+js.filter(function(j){ return j.status==='wait'; }).length+'건'; }catch(e){ srvMsg='못 읽음 — '+String(e&&e.message||e); } ok('④ 인쇄 요청 목록(서버)',srv,srvMsg);
+    var reg=false, regMsg='';
+    if(sdk){ try{ if(typeof KD_ALIVE!=='undefined')KD_ALIVE.last=0; await kdLabelBeat(true); var q=await sb.from('settings').select('value').eq('key','kd_label_pc:'+kdLabelPcId()).maybeSingle(); var v=q&&q.data&&q.data.value; var age=v&&v.at?Math.round((Date.now()-Date.parse(v.at))/1000):null; reg=!!(v&&v.sdk===true&&age!==null&&age<120); regMsg=reg?('올라감 · 「'+(v.name||'')+' 컴퓨터」 · 신호 '+age+'초 전'):'못 올림 — 신호가 저장되지 않았어요'; }catch(e){ regMsg='못 올림 — '+String(e&&e.message||e); } }
+    else regMsg='안 올림 — 라벨기 프로그램이 응답할 때만 올립니다';
+    ok('⑤ 라벨기 목록에 올리기',reg,regMsg);
+    var d=new Date(), p=function(n){ return (n<10?'0':'')+n; }; S.chk={at:p(d.getHours())+':'+p(d.getMinutes())+':'+p(d.getSeconds()),lines:L,all:L.every(function(x){ return x.g; })}; S.chkBusy=false; paint(); }
+  window.TG_PRN_CHECK=check;
   try{ var blob=new Blob(['setInterval(function(){ postMessage(1); },8000);'],{type:'text/javascript'}); var w=new Worker(URL.createObjectURL(blob)); w.onmessage=function(){ tick(); }; S.worker=true; }catch(e){ S.worker=false; setInterval(tick,8000); }
   function hhmmss(t){ if(!t)return '아직'; var d=new Date(t); var p=function(n){ return (n<10?'0':'')+n; }; return p(d.getHours())+':'+p(d.getMinutes())+':'+p(d.getSeconds()); }
   function safe(s){ return String(s==null?'':s).split('<').join('&lt;'); }
@@ -68,8 +83,11 @@ function TG_STATION(){
     ov.innerHTML='<div style="max-width:560px"><div style="font-size:54px;line-height:1">🖨</div><div style="font-size:24px;font-weight:900;margin-top:10px">'+head+'</div>'
       +'<div style="margin-top:14px;font-size:15px;line-height:1.9;color:#cbd5e1">계정 <b style="color:#fff">'+safe(me.name)+'</b><br>마지막 확인 <b style="color:#fff">'+hhmmss(S.last)+'</b> <span style="font-size:12px">(8초마다)</span><br>라벨기 프로그램 <b style="color:'+(S.sdk===null?'#fff':(ok?'#86efac':'#fca5a5'))+'">'+txt+'</b></div>'
       +(ever?'<div style="margin-top:16px;font-size:13px;color:#94a3b8;line-height:1.7">이 창은 닫지 마세요. 내려 두는 것(최소화)은 괜찮아요.<br>메신저를 끄거나 다른 사람으로 로그인해도 이 창은 그대로 뽑습니다.</div>':'<div style="margin-top:16px;font-size:13px;color:#fcd34d;line-height:1.7">이 창은 라벨기가 연결된 컴퓨터에서만 켜 주세요.<br>이 컴퓨터는 라벨기 목록에 올리지 않았고, 인쇄 요청도 받지 않습니다. 이 창은 닫아도 됩니다.</div>')
+      +'<div style="margin-top:14px;text-align:left;font-size:13px;line-height:1.7;background:#111c33;border:1px solid #334155;border-radius:10px;padding:10px 12px"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><b style="color:'+(S.chk?(S.chk.all?'#86efac':'#fca5a5'):'#e2e8f0')+'">'+(S.chkBusy?'⏳ 연결 확인 중…':(S.chk?((S.chk.all?'🟢 접속됨 — 인쇄 요청을 받는 중':'🔴 접속 안 됨 — 아래 ✗ 줄을 확인해 주세요')+' <span style="font-weight:500;color:#94a3b8">('+S.chk.at+' 확인)</span>'):'연결 확인 전'))+'</b><span style="flex:1"></span><button id="prn-check" style="padding:6px 11px;border-radius:8px;border:none;background:#0f766e;color:#fff;font-size:12.5px;font-weight:800;cursor:pointer;font-family:inherit"'+(S.chkBusy?' disabled':'')+'>🔌 연결 확인 · 다시 접속</button></div>'
+        +(S.chk?S.chk.lines.map(function(x){ return '<div style="color:'+(x.g?'#bbf7d0':'#fecaca')+'">'+(x.g?'✓':'✗')+' '+safe(x.n)+' — '+safe(x.m)+'</div>'; }).join(''):'')+'</div>'
       +nt
       +'<div style="margin-top:16px"><button id="prn-show" style="padding:9px 14px;border-radius:9px;border:1px solid #475569;background:#1e293b;color:#fff;font-size:13px;font-weight:800;cursor:pointer;font-family:inherit">메신저 화면 보기 (인쇄 기록 등)</button></div></div>';
+    var bc=document.getElementById('prn-check'); if(bc)bc.onclick=function(){ check(); };
     var bt=document.getElementById('prn-show');
     if(bt)bt.onclick=function(){ S.show=false; paint(); var back=document.getElementById('prn-back'); if(!back){ back=document.createElement('button'); back.id='prn-back'; back.textContent='🖨 대기 화면으로'; back.style.cssText='position:fixed;right:12px;bottom:12px;z-index:2147483000;padding:9px 13px;border-radius:9px;border:none;background:#0f766e;color:#fff;font-weight:800;cursor:pointer;font-family:inherit'; back.onclick=function(){ S.show=true; back.style.display='none'; paint(); }; document.body.appendChild(back); } back.style.display=''; }; }
   window.TG_PRN=S; window.TG_PRN_TICK=tick; setTimeout(tick,3000); setInterval(paint,5000);
