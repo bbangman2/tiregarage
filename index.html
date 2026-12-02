@@ -6055,9 +6055,9 @@ var KGA_SEL='waybill_no,reg_dt,date_str,status,return_status,nonarrival_status,o
 function kgaScanY(r){ return String((r&&r.cust_chk)||'').trim().toUpperCase()==='Y'; }
 function kgaMoved(st){ st=String(st||''); return ['노선','상차','터미널','도착','배송','배달','완료','집하','이동','인수'].some(function(w){ return st.indexOf(w)>=0; }); }   /* 경동 상태가 '발송'(접수만 됨)에서 움직였는가 */
 function kgaPast(r){ return !!(r&&r.status!=='삭제됨'&&String(r.date_str||'')<getTodayISO()&&String(r.date_str||'')); }
-function kgaIs(r){ return kgaPast(r)&&!kgaScanY(r)&&!kgaMoved(r.status); }   /* 가송장 */
+function kgaIs(r){ return kgaPast(r)&&!kgaScanY(r)&&!kgaMoved(r.status)&&!kgaOff(r); }   /* 가송장 · KGD1201 표시 지운 송장은 뺌 */
 function kgaRef(r){ return kgaPast(r)&&!kgaScanY(r)&&kgaMoved(r.status); }   /* 참고: 스캔은 N인데 경동 상태는 이미 움직임 = 물건은 나감 */
-async function kgaLoadPast(from,to){ var t=getTodayISO(); KGA.from=from; KGA.to=to; KGA.err='';
+async function kgaLoadPast(from,to){ var t=getTodayISO(); KGA.from=from; KGA.to=to; KGA.err=''; await kgaOffLoad();   /* KGD1201 */
   if(to<t){ KGA.past=[]; return; }   /* 오늘을 보고 있을 때만 지난 날짜 가송장을 따로 읽어 맨 위에 */
   var lo=jhAddDay(t,-30), hi=jhAddDay(from<t?from:t,-1); if(hi<lo){ KGA.past=[]; return; }
   var got=await sbFetchAll(function(){ return sbKd.from('kd_waybills').select(KGA_SEL).gte('date_str',lo).lte('date_str',hi).or('status.is.null,status.not.in.(배송완료,삭제됨)').order('reg_dt',{ascending:true}).order('waybill_no',{ascending:true}); });
@@ -6082,6 +6082,37 @@ function kdxTop(live){ var h='', n=KGA.past.length, inV=live.filter(kgaIs).lengt
   if(ref)h+='<div style="font-size:12px;color:#64748b;margin:0 2px 8px">참고: 이 화면에 스캔은 N이지만 경동 상태가 이미 움직인(물건은 나간) 송장 '+ref+'건 — 가송장에서 뺐어요.</div>';
   return h; }
 function kdxOrder(list){ var a=[], b=[]; list.forEach(function(r){ (kgaIs(r)?a:b).push(r); }); return a.concat(b); }   /* 가송장을 맨 위로(나머지 순서는 그대로) */
+/* ▼KGD1201 (12/1 호준님 "가송장도 삭제가 가능해야 — 우리가 취소를 할 수 없고, 취소를 이미 해도 여기서 사라지지 않는 것들이 있어 · 일단 나만 가능하게 · 기록을 지운다기보단 가송장 상태를 삭제")
+   가송장 표시 지우기: 송장 기록(kd_waybills)은 그대로 두고 가송장 목록·딱지에서만 뺀다. 지운 송장 번호는 설정 kd_ga_off 에 {번호:{누가·언제·송장 날짜}} 로 · 되살리기 가능 · 대표만 */
+KGA.off={}; KGA.offOpen=false; KGA.offErr='';
+function kgaOff(r){ return !!(r&&KGA.off&&KGA.off[String(r.waybill_no)]); }
+function kgaOffCan(){ return typeof me!=='undefined'&&!!me&&me.name===ADMIN_NAME; }
+async function kgaOffRead(){ var q=await sb.from('settings').select('value').eq('key','kd_ga_off').maybeSingle(); if(q&&q.error)throw q.error; var v=q&&q.data?q.data.value:null; return (v&&typeof v==='object'&&!Array.isArray(v))?v:{}; }
+async function kgaOffLoad(){ KGA.offErr=''; try{ KGA.off=await kgaOffRead(); }catch(e){ KGA.offErr=String(e&&e.message||e); console.error('가송장 표시 지운 목록 읽기 실패',e); } }
+function kgaOffWhen(s){ var d=new Date(s||''); if(isNaN(d))return ''; var p=function(n){ return (n<10?'0':'')+n; }; return (d.getMonth()+1)+'/'+d.getDate()+' '+p(d.getHours())+':'+p(d.getMinutes()); }
+async function kgaOffSet(no,on){ no=String(no||''); if(!no)return; if(!kgaOffCan()){ alert('가송장 표시 지우기는 지금은 대표만 할 수 있어요'); return; }
+  if(KGA.offBusy)return; var r=kdxRow(no), NL=String.fromCharCode(10);
+  if(on&&!confirm('송장 '+no+' 의 가송장 표시를 지울까요?'+NL+NL+'송장 기록은 그대로 두고 가송장 목록에서만 뺍니다.'+NL+'목록 위쪽 「가송장 표시를 지운 송장」에서 되살릴 수 있어요.'))return;
+  KGA.offBusy=true;
+  try{ var M=await kgaOffRead();   /* 저장 직전에 다시 읽음 — 다른 화면에서 지운 것을 덮어쓰지 않게 */
+    var lim=Date.now()-60*86400000; Object.keys(M).forEach(function(k){ var t=Date.parse((M[k]&&M[k].at)||''); if(t&&t<lim)delete M[k]; });   /* 60일 지난 것은 정리(가송장은 최근 30일만 봄) */
+    if(on)M[no]={by:me.name,at:new Date().toISOString(),d:String((r&&r.date_str)||'')}; else delete M[no];
+    var w=await sb.from('settings').upsert({key:'kd_ga_off',value:M,updated_at:new Date().toISOString()},{onConflict:'key'}); if(w&&w.error)throw w.error;
+    KGA.off=M; try{ logAudit(on?'🧹 가송장 표시 지움':'↩ 가송장 표시 되살림','경동 송장 '+no,'',on?'지움':'되살림'); }catch(e){}
+  }catch(e){ KGA.offBusy=false; alert((on?'가송장 표시 지우기':'되살리기')+' 저장 실패 — 바뀐 것 없음: '+(e&&e.message||e)); return; }
+  KGA.offBusy=false;
+  if(on){ KGA.past=KGA.past.filter(function(x){ return String(x.waybill_no)!==no; }); }
+  else { try{ await kgaLoadPast(KGA.from,KGA.to); }catch(e){ KGA.err=String(e&&e.message||e); } }
+  kdRender(); if(typeof stkToast==='function')stkToast(on?'가송장 표시를 지웠어요 — 송장 기록은 그대로':'가송장 표시를 되살렸어요'); }
+function kgaOffBtn(r){ if(!r||!kgaOffCan()||!kgaIs(r))return ''; return '<button data-wb="'+esc(String(r.waybill_no))+'" onclick="kgaOffSet(this.dataset.wb,true)" style="color:#854d0e;border-color:#fde68a;background:#fefce8" title="가송장 목록에서만 뺍니다 — 송장 기록은 그대로 · 취소할 수 없거나 이미 취소했는데 계속 남는 송장에 · 대표만 · 되살릴 수 있음">🧹 가송장 표시 지우기</button>'; }
+function kgaOffTop(){ var h=''; if(KGA.offErr)h+='<div class="kga-top" style="border-color:#dc2626;background:#fef2f2;color:#b91c1c">⚠ 가송장 표시를 지운 목록을 못 읽었어요 — 지운 송장이 다시 가송장으로 보일 수 있어요: '+esc(KGA.offErr.slice(0,120))+'</div>';
+  if(!kgaOffCan())return h; var K=Object.keys(KGA.off||{}); if(!K.length)return h;
+  K.sort(function(a,b){ return String((KGA.off[b]||{}).at||'').localeCompare(String((KGA.off[a]||{}).at||'')); });
+  h+='<div style="font-size:12px;color:#64748b;margin:0 2px 8px"><span onclick="KGA.offOpen=!KGA.offOpen;kdRender()" style="cursor:pointer;text-decoration:underline;font-weight:700">🧹 가송장 표시를 지운 송장 '+K.length+'건 '+(KGA.offOpen?'▲ 접기':'▼ 보기 · 되살리기')+'</span>';
+  if(KGA.offOpen)h+='<div style="margin-top:5px;padding:7px 10px;background:#fefce8;border:1px solid #fde68a;border-radius:8px;color:#334155">'+K.map(function(no){ var x=KGA.off[no]||{}; return '<div style="padding:3px 0;display:flex;flex-wrap:wrap;align-items:center;gap:8px"><b>'+esc(no)+'</b><span>송장 날짜 '+esc(x.d||'모름')+'</span><span style="color:#64748b">'+esc(x.by||'')+' · '+esc(kgaOffWhen(x.at))+' 지움</span><button data-wb="'+esc(no)+'" onclick="kgaOffSet(this.dataset.wb,false)" style="padding:2px 8px;border-radius:6px;border:1px solid #cbd5e1;background:#fff;font-size:11.5px;cursor:pointer;font-family:inherit">되살리기</button></div>'; }).join('')+'<div style="font-size:11px;color:#94a3b8;margin-top:3px">지운 지 60일이 지난 것은 목록에서 저절로 정리돼요(가송장은 최근 30일만 봅니다).</div></div>';
+  return h+'</div>'; }
+(function(){ if(window._kgdWrapped)return; window._kgdWrapped=true; var _b=kdxBtn; kdxBtn=function(r){ return _b.apply(this,arguments)+kgaOffBtn(r); }; var _t=kdxTop; kdxTop=function(live){ return _t.apply(this,arguments)+kgaOffTop(); }; })();
+/* ▲KGD1201 */
 async function rxmFromKd(no){ no=String(no||''); if(!no)return; if(!me){ alert('먼저 로그인해 주세요'); return; }
   var R=rxmOfWb(no); if(R){ rtGoRoom(R.id); return; }
   var c=kdChOf(no);
@@ -28730,7 +28761,7 @@ function apmFill(L){ if(!L||!L.length)return; if(!APM.ix||Date.now()-APM.at>=600
 /* ▼PGJ1201 (12/1 호준님 "다른 전산처럼 칩으로 · 통합으로 하면 한 번에 검색 · 기존 검색창에서 제품번호로도") 전산재고방 「핑」 칩 — 조회만 · 주문·장바구니 없음
    수집기 줄 {id,brand,name,size,detail,code,dot,factory,low,high,stock} → 화면 줄. 실원가 = 핑 최저가(썬베이 공급가와 같은 방식) · 줄을 누르면 판매점 표가 그 자리에서 펼쳐짐 */
 var PGQ={open:{},det:{},dr:{}};
-var PGQ_SHOP={T25261:'하나',T25969:'극동',T24703:'미치다',T25156:'익일발송',T26125:'아파치'};
+var PGQ_SHOP={T25261:'하나타이어',T25969:'극동',T24709:'타이어미치다',T25156:'익일발송',T26125:'아파치'};   /* PGS1201 (12/1 호준님이 적어 준 이름) */
 function pgqDigits(s){ var o=''; s=String(s==null?'':s); for(var i=0;i<s.length;i++){ var c=s.charAt(i); if(c>='0'&&c<='9')o+=c; } return o; }
 function pgqSizeTxt(t){ var d=pgqDigits(t); if(d.length===7)return (+d.slice(0,3))+'/'+(+d.slice(3,5))+'R'+(+d.slice(5,7)); if(d.length===5)return (+d.slice(0,3))+'R'+(+d.slice(3,5)); return String(t||'').split(' ').join(''); }
 function jsrItemPg(r){ var dot=String(r.dot||'0'), code=String(r.code||''); var lp=+r.factory||0, low=+r.low||0; var drStd=(lp>0&&low>0)?Math.round((1-low/lp)*1000)/10:NaN; var tags=[dot==='0'?'연식 미표기':(dot+'년')];
@@ -28763,7 +28794,7 @@ function pgjDetHtml(it){ var pid=it.pid, d=PGQ.det[pid]||{};
   h+='<div style="margin-top:8px;font-weight:800;color:#0f172a">판매점 '+S.length+'곳'+(S.length?' <span style="font-weight:500;color:#64748b;font-size:11.5px">· 싼 순</span>':'')+'</div>';
   if(!S.length)h+='<div style="color:#94a3b8;padding:6px 0">지금 이 연식으로 파는 판매점이 없어요</div>';
   else { h+='<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;margin-top:4px;font-size:12.5px"><tr style="background:#ede9fe;color:#4c1d95">'+['판매점','DC율(%)','판매가격','재고수량','최소주문수량','비고','출고여부','판매자 배송정책'].map(function(t,i){ return '<th style="padding:5px 7px;text-align:'+((i>=1&&i<=4)?'right':'left')+';white-space:nowrap;cursor:default">'+t+'</th>'; }).join('')+'</tr>';
-    S.forEach(function(x){ var nm=PGQ_SHOP[x.shop]; h+='<tr style="border-top:1px solid #e9d5ff"><td style="padding:5px 7px;white-space:nowrap;font-weight:800">'+esc(x.shop)+(nm?' <span style="background:#0f766e;color:#fff;border-radius:5px;padding:0 5px;font-size:10.5px">'+nm+'</span>':'')+'</td><td style="padding:5px 7px;text-align:right">'+esc(String(x.dc||''))+'</td><td style="padding:5px 7px;text-align:right;font-weight:900;color:#1d4ed8">'+jsrW(x.price)+'</td><td style="padding:5px 7px;text-align:right;font-weight:800">'+jsrW(x.stock)+'</td><td style="padding:5px 7px;text-align:right">'+jsrW(x.minqty)+'</td><td style="padding:5px 7px">'+esc(x.note||'')+'</td><td style="padding:5px 7px">'+esc(x.ship||'')+'</td><td style="padding:5px 7px;color:#475569">'+esc(x.policy||'')+'</td></tr>'; });
+    S.forEach(function(x){ var nm=PGQ_SHOP[x.shop]; h+='<tr style="border-top:1px solid #e9d5ff"><td style="padding:5px 7px;white-space:nowrap;font-weight:800">'+esc(x.shop)+(nm?' <span style="color:#0f766e;font-weight:900">('+esc(nm)+')</span>':'')+'</td><td style="padding:5px 7px;text-align:right">'+esc(String(x.dc||''))+'</td><td style="padding:5px 7px;text-align:right;font-weight:900;color:#1d4ed8">'+jsrW(x.price)+'</td><td style="padding:5px 7px;text-align:right;font-weight:800">'+jsrW(x.stock)+'</td><td style="padding:5px 7px;text-align:right">'+jsrW(x.minqty)+'</td><td style="padding:5px 7px">'+esc(x.note||'')+'</td><td style="padding:5px 7px">'+esc(x.ship||'')+'</td><td style="padding:5px 7px;color:#475569">'+esc(x.policy||'')+'</td></tr>'; });
     h+='</table></div>'; }
   h+='<div style="margin-top:8px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:11.5px;color:#64748b"><a href="https://tireping.com/buy/insert/view/'+esc(String(it.pgId))+'?dot='+esc(String(it.pgDot||'0'))+'" target="_blank" rel="noopener" onclick="event.stopPropagation()" style="color:#6d28d9;font-weight:800">↗ 핑에서 이 상품 열기 (주문은 핑에서)</a>'+(d.at?'<span>'+esc(jsrAgo(d.at))+' 받음</span>':'')+'<span data-pid="'+esc(pid)+'" onclick="event.stopPropagation();pgjAgain(this.getAttribute(&quot;data-pid&quot;))" style="cursor:pointer;text-decoration:underline">↻ 다시 읽기</span></div>';
   return h+'</div>'; }
