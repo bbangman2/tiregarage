@@ -3075,6 +3075,7 @@ table.tsr-em td.auto{background:#f8fafc;color:#15803d;font-weight:800;padding:7p
       <div class="danger-title" style="color:#1f4fd8">🛞 거래처 주문 앱 주소</div>
       <div class="del-hint" style="margin-bottom:8px">거래처 주문만 따로 여는 주소입니다(메신저와 다른 주소라 따로 앱으로 설치됩니다). 폰 크롬으로 열어 로그인한 뒤 「홈 화면에 추가」.</div>
       <div style="display:flex;gap:6px;flex-wrap:wrap"><input id="trade-app-url" readonly value="https://tiregarage-tradeapp.vercel.app/?trade=1" onclick="this.select()" style="flex:1;min-width:220px;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px;font-family:inherit;background:#fff"><button class="btn-danger" style="background:#1f4fd8" onclick="tradeAppCopy()">📋 주소 복사</button></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px"><!-- TRS1202 --><button class="btn-danger" style="background:#0f766e" onclick="tradeSheetAdmin()">🔗 시트 주소 넣기</button><span style="font-size:12.5px;color:#475569">거래처 주문을 저장할 때 시트(그 해 「거래처」 탭)에도 같이 적히게 — 시트 스크립트를 웹 앱으로 배포한 주소 끝에 ?k=열쇠 를 붙여 넣습니다. <b id="trade-sheet-st"></b></span></div>
     </div>
     <div class="danger-section" style="border-color:rgba(37,99,235,.3);background:rgba(37,99,235,.06)">
       <div class="danger-title" style="color:#2563eb">🧾 전체 감사로그 (누가·언제·무엇을)</div>
@@ -15421,6 +15422,17 @@ function tfmPop(){   /* PC: 큰 창은 그대로 두고 폰 크기 작은 창 */
   var w=null; try{ w=window.open(location.pathname+'?trade=win','tg_trade_win','width=440,height=900,resizable=yes,scrollbars=yes'); }catch(e){ w=null; }
   if(!w){ if(typeof stkToast==='function')stkToast('작은 창이 막혀 있어서 이 창에서 열어요'); tfmGo(); return; }
   try{ w.focus(); }catch(e){} }
+/* ▼TRS1202 (12/2 호준님 "시트 스크립트 배포는 끝났고 이거 어디다가 붙여 넣어야 해") 관리자 수정 창에서 시트 주소 넣기 + 연결 확인 */
+async function tradeSheetAdmin(){ if(!(typeof tbIsBoss==='function'&&tbIsBoss())){ alert('시트 주소는 대표만 넣을 수 있어요'); return; } var st=document.getElementById('trade-sheet-st'), NL=String.fromCharCode(10);
+  var lab=function(c){ return (c&&c.url)?('연결됨 · '+(c.by||'')+' · '+String(c.at||'').slice(0,10)):'아직 연결 안 됨'; }; var c=null;
+  try{ TFM.cfg=undefined; c=await tfmSheetCfg(); }catch(e){ alert('시트 설정을 못 읽었어요: '+(e&&e.message||e)); return; } if(st)st.textContent=lab(c);
+  if(c&&c.url&&!confirm('시트가 이미 연결돼 있어요 ('+(c.by||'')+' · '+String(c.at||'').slice(0,10)+').'+NL+'주소를 바꾸거나 연결을 끊을까요?'))return;
+  var at0=(c&&c.at)||''; await tfmSheetCfgAsk(); try{ TFM.cfg=undefined; c=await tfmSheetCfg(); }catch(e){ c=null; } if(st)st.textContent=lab(c); if(!(c&&c.url))return; if(String(c.at||'')===at0)return;   /* 새로 저장된 게 없으면(취소·잘못된 주소) 연결 확인도 안 함 */
+  try{ var ctl=new AbortController(), tm=setTimeout(function(){ ctl.abort(); },25000); var res=await fetch(c.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({act:'trade',rows:[]}),redirect:'follow',signal:ctl.signal}); clearTimeout(tm); var t=await res.text(), j=null; try{ j=JSON.parse(t); }catch(e){}
+    if(j&&j.ok){ if(st)st.textContent=lab(c)+' · 연결 확인됨'; alert('시트 스크립트와 연결됐어요 — 다음 거래처 주문부터 시트에 같이 적힙니다'); }
+    else { if(st)st.textContent=lab(c)+' · ⚠ 스크립트가 받지 않음'; alert('주소는 저장했지만 스크립트가 받지 않았어요: '+((j&&j.msg)?String(j.msg).slice(0,140):('답이 이상함 ('+res.status+')'))+NL+NL+'「열쇠 불일치」면 주소 끝 ?k= 뒤의 값이 스크립트 속성 TRADE_KEY 와 같은지 확인해 주세요.'); } }
+  catch(e){ if(st)st.textContent=lab(c)+' · ⚠ 스크립트에 닿지 못함'; alert('주소는 저장했지만 스크립트에 닿지 못했어요: '+((e&&e.name==='AbortError')?'25초 안에 답이 없음':String(e&&e.message||e))+NL+'웹 앱 배포의 액세스가 「모든 사용자」인지 확인해 주세요.'); } }
+/* ▲TRS1202 */
 function tradeAppCopy(){ var el=document.getElementById('trade-app-url'); var u=el?String(el.value||''):''; if(!u)return; var done=function(){ try{ stkToast('거래처 주문 앱 주소를 복사했어요'); }catch(e){} }; var old=function(){ try{ el.focus(); el.select(); document.execCommand('copy'); done(); }catch(e){ alert('복사하지 못했어요 — 주소를 길게 눌러 직접 복사해 주세요'); } }; try{ if(navigator.clipboard&&navigator.clipboard.writeText){ navigator.clipboard.writeText(u).then(done,old); } else old(); }catch(e){ old(); } }   /* TRC1201 */
 function tfmQuick(){ try{ closeSidebar(); }catch(e){} if(window.innerWidth>=760&&!tfmWinMode())tfmPop(); else tfmGo(); }
 /* ▲TRG1127 */
