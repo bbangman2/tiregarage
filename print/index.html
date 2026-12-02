@@ -26,7 +26,11 @@
   var SEP='prn::';
   var isMine=function(k){ k=String(k); return k==='tg_me'||k.indexOf('sb-')===0; };   /* 로그인 정보(메신저 이름 · DB 로그인) */
   var SP=Storage.prototype, g0=SP.getItem, s0=SP.setItem, r0=SP.removeItem;
-  SP.getItem=function(k){ k=String(k); if(this===window.localStorage){ if(k==='tg_label_pc')return '1'; if(k==='tg_label_pc_manualoff')return null; if(isMine(k))return g0.call(this,SEP+k); } return g0.call(this,k); };
+  /* (12/2 고침) 라벨기 프로그램(빅솔론)이 이 컴퓨터에서 한 번이라도 응답한 적이 있을 때만 "라벨기 컴퓨터"로 동작한다.
+     → 라벨기가 없는 컴퓨터에서 이 창을 열어도 라벨기 목록에 올라가지 않고, 인쇄 요청도 받지 않는다(12/1 호준님 "연결 시도했던 게 다 남아 네 개나"). */
+  window.TG_PRN_EVER=function(){ try{ return !!g0.call(window.localStorage,SEP+'sdk_ok_at'); }catch(e){ return false; } };
+  window.TG_PRN_MARK=function(){ try{ s0.call(window.localStorage,SEP+'sdk_ok_at',new Date().toISOString()); }catch(e){} };
+  SP.getItem=function(k){ k=String(k); if(this===window.localStorage){ if(k==='tg_label_pc')return window.TG_PRN_EVER()?'1':'0'; if(k==='tg_label_pc_manualoff')return null; if(isMine(k))return g0.call(this,SEP+k); } return g0.call(this,k); };
   SP.setItem=function(k,v){ k=String(k); if(this===window.localStorage){ if(k==='tg_label_pc'||k==='tg_label_pc_manualoff')return; if(isMine(k))return s0.call(this,SEP+k,v); } return s0.call(this,k,v); };
   SP.removeItem=function(k){ k=String(k); if(this===window.localStorage){ if(k==='tg_label_pc'||k==='tg_label_pc_manualoff')return; if(isMine(k))return r0.call(this,SEP+k); } return r0.call(this,k); };
   window.TG_PRINT_STATION=true;
@@ -34,11 +38,20 @@
 
 /* ── 메신저가 뜬 뒤 이 창 안에서 도는 부분 — 글자로 바꿔 메신저 뒤에 붙이므로 바깥 변수를 쓰지 않는다 ── */
 function TG_STATION(){
-  var S={ticks:0,last:0,sdk:null,sdkAt:0,show:true,worker:false,err:''};
+  var S={ticks:0,last:0,sdk:null,sdkAt:0,show:true,worker:false,err:'',notes:[]};
   function logged(){ try{ return typeof me!=='undefined'&&!!me&&!!me.name; }catch(e){ return false; } }
+  function note(m,kind){ m=String(m==null?'':m); if(!m)return; var d=new Date(), p=function(n){ return (n<10?'0':'')+n; }; S.notes.unshift({t:p(d.getHours())+':'+p(d.getMinutes()),m:m.slice(0,300),k:kind||''}); S.notes=S.notes.slice(0,6); }
+  /* (12/2 고침 ①) 라벨기 연결 파일(bxl 폴더)을 이 창 주소(/print/) 밑에서 찾다가 못 읽어 한 장도 못 뽑던 것 → 사이트 맨 위(/bxl/…)에서 읽게 */
+  try{ if(typeof kdLabelScript==='function'){ var _ks=kdLabelScript; kdLabelScript=function(src){ src=String(src||''); if(src.charAt(0)!=='/'&&src.indexOf('http')!==0)src='/'+src; return _ks.call(this,src); }; } }catch(e){}
+  /* (12/2 고침 ②) 사람이 없는 창이라 — 인쇄 도중 준비가 실패해도 요청이 「인쇄 중」으로 멈춰 있지 않게 실패로 끝냄 */
+  try{ if(typeof kdLabelRun==='function'&&typeof kdLabelFinish==='function'){ var _kr=kdLabelRun; kdLabelRun=async function(v){ try{ return await _kr.apply(this,arguments); }catch(e){ var msg=String(e&&e.message||e); note('인쇄 준비 실패 — '+msg,'bad'); return await kdLabelFinish(v,[],((v&&v.wbs)||[]).map(function(w){ return {prodCode:w,error:'인쇄 준비 실패: '+msg}; })); } }; } }catch(e){}
+  /* (12/2 고침 ③) 대기 화면일 때는 알림창이 창을 멈춰 세우지 않게(확인 누를 사람이 없음) — 글만 대기 화면에 남김. 예약 알림·소리도 이 창에서는 끔 */
+  try{ var _al=window.alert, _cf=window.confirm; window.alert=function(m){ if(S.show&&logged()){ note(m,'warn'); paint(); return; } return _al.call(window,m); }; window.confirm=function(m){ if(S.show&&logged()){ note('(물음에 답할 사람이 없어 「아니오」로 넘김) '+m,'warn'); paint(); return false; } return _cf.call(window,m); }; }catch(e){}
+  try{ if(typeof kdLabelNote==='function'){ var _kn=kdLabelNote; kdLabelNote=function(msg,kind){ note(msg,kind); try{ return _kn.apply(this,arguments); }catch(e){} }; } }catch(e){}
+  try{ if(typeof rsvNotifTick==='function')rsvNotifTick=function(){}; if(typeof rsvNtAskPermission==='function')rsvNtAskPermission=function(){}; if(typeof rsvPushSubscribe==='function')rsvPushSubscribe=function(){}; }catch(e){}
   async function tick(){ S.ticks++; if(!logged()){ paint(); return; }
-    try{ if(typeof kdLabelTick==='function'){ await kdLabelTick(); S.last=Date.now(); } }catch(e){ S.err=String(e&&e.message||e); }
-    try{ if(Date.now()-S.sdkAt>30000&&typeof kdSdkAlive==='function'){ S.sdkAt=Date.now(); S.sdk=!!(await kdSdkAlive()); } }catch(e){ S.sdk=false; }
+    try{ if(Date.now()-S.sdkAt>30000&&typeof kdSdkAlive==='function'){ S.sdkAt=Date.now(); S.sdk=!!(await kdSdkAlive()); if(S.sdk&&window.TG_PRN_MARK)window.TG_PRN_MARK(); } }catch(e){ S.sdk=false; }
+    try{ if(typeof kdLabelTick==='function'&&window.TG_PRN_EVER&&window.TG_PRN_EVER()){ await kdLabelTick(); S.last=Date.now(); } }catch(e){ S.err=String(e&&e.message||e); note('인쇄 요청 확인 실패 — '+S.err,'bad'); }
     paint(); }
   try{ var blob=new Blob(['setInterval(function(){ postMessage(1); },8000);'],{type:'text/javascript'}); var w=new Worker(URL.createObjectURL(blob)); w.onmessage=function(){ tick(); }; S.worker=true; }catch(e){ S.worker=false; setInterval(tick,8000); }
   function hhmmss(t){ if(!t)return '아직'; var d=new Date(t); var p=function(n){ return (n<10?'0':'')+n; }; return p(d.getHours())+':'+p(d.getMinutes())+':'+p(d.getSeconds()); }
@@ -49,10 +62,13 @@ function TG_STATION(){
     if(!logged()){ ov.style.display='none'; if(!bar){ bar=document.createElement('div'); bar.id='prn-bar'; bar.style.cssText='position:fixed;left:0;right:0;top:0;z-index:2147483000;background:#0f766e;color:#fff;text-align:center;padding:8px;font-weight:800;font-size:14px'; bar.textContent='🖨 라벨 인쇄 전용 창 — 프린터용 계정으로 로그인해 주세요 (메신저 로그인과는 따로 기억됩니다)'; document.body.appendChild(bar); } bar.style.display=''; return; }
     if(bar)bar.style.display='none';
     ov.style.display=S.show?'flex':'none';
-    var ok=(S.sdk===true), txt=(S.sdk===null)?'확인 중…':(ok?'응답함':'응답 없음 — 라벨기 프로그램(빅솔론)을 켜 주세요');
-    ov.innerHTML='<div style="max-width:520px"><div style="font-size:54px;line-height:1">🖨</div><div style="font-size:24px;font-weight:900;margin-top:10px">라벨 인쇄 대기 중</div>'
+    var ok=(S.sdk===true), ever=!!(window.TG_PRN_EVER&&window.TG_PRN_EVER()), txt=(S.sdk===null)?'확인 중…':(ok?'응답함':(ever?'응답 없음 — 라벨기 프로그램(빅솔론)을 켜 주세요':'없음 — 이 컴퓨터에서는 라벨기 프로그램(빅솔론)이 한 번도 응답하지 않았어요'));
+    var head=(S.sdk===null)?'라벨기 확인 중…':(ever?'라벨 인쇄 대기 중':'이 컴퓨터는 라벨기 자리가 아니에요');
+    var nt=S.notes.length?('<div style="margin-top:14px;text-align:left;font-size:12.5px;line-height:1.6;background:#1e293b;border-radius:10px;padding:9px 12px;color:#e2e8f0"><div style="font-weight:800;color:#94a3b8;margin-bottom:3px">최근 알림</div>'+S.notes.map(function(x){ return '<div style="color:'+(x.k==='bad'?'#fca5a5':(x.k==='ok'?'#86efac':'#e2e8f0'))+'">'+x.t+' · '+safe(x.m)+'</div>'; }).join('')+'</div>'):'';
+    ov.innerHTML='<div style="max-width:560px"><div style="font-size:54px;line-height:1">🖨</div><div style="font-size:24px;font-weight:900;margin-top:10px">'+head+'</div>'
       +'<div style="margin-top:14px;font-size:15px;line-height:1.9;color:#cbd5e1">계정 <b style="color:#fff">'+safe(me.name)+'</b><br>마지막 확인 <b style="color:#fff">'+hhmmss(S.last)+'</b> <span style="font-size:12px">(8초마다)</span><br>라벨기 프로그램 <b style="color:'+(S.sdk===null?'#fff':(ok?'#86efac':'#fca5a5'))+'">'+txt+'</b></div>'
-      +'<div style="margin-top:16px;font-size:13px;color:#94a3b8;line-height:1.7">이 창은 닫지 마세요. 내려 두는 것(최소화)은 괜찮아요.<br>메신저를 끄거나 다른 사람으로 로그인해도 이 창은 그대로 뽑습니다.</div>'
+      +(ever?'<div style="margin-top:16px;font-size:13px;color:#94a3b8;line-height:1.7">이 창은 닫지 마세요. 내려 두는 것(최소화)은 괜찮아요.<br>메신저를 끄거나 다른 사람으로 로그인해도 이 창은 그대로 뽑습니다.</div>':'<div style="margin-top:16px;font-size:13px;color:#fcd34d;line-height:1.7">이 창은 라벨기가 연결된 컴퓨터에서만 켜 주세요.<br>이 컴퓨터는 라벨기 목록에 올리지 않았고, 인쇄 요청도 받지 않습니다. 이 창은 닫아도 됩니다.</div>')
+      +nt
       +'<div style="margin-top:16px"><button id="prn-show" style="padding:9px 14px;border-radius:9px;border:1px solid #475569;background:#1e293b;color:#fff;font-size:13px;font-weight:800;cursor:pointer;font-family:inherit">메신저 화면 보기 (인쇄 기록 등)</button></div></div>';
     var bt=document.getElementById('prn-show');
     if(bt)bt.onclick=function(){ S.show=false; paint(); var back=document.getElementById('prn-back'); if(!back){ back=document.createElement('button'); back.id='prn-back'; back.textContent='🖨 대기 화면으로'; back.style.cssText='position:fixed;right:12px;bottom:12px;z-index:2147483000;padding:9px 13px;border-radius:9px;border:none;background:#0f766e;color:#fff;font-weight:800;cursor:pointer;font-family:inherit'; back.onclick=function(){ S.show=true; back.style.display='none'; paint(); }; document.body.appendChild(back); } back.style.display=''; }; }

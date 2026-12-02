@@ -22,11 +22,19 @@
 function TG_TRADEONLY(){
   try{ if(typeof rsvNotifTick==='function')rsvNotifTick=function(){}; if(typeof rsvNtAskPermission==='function')rsvNtAskPermission=function(){}; if(typeof rsvPushSubscribe==='function')rsvPushSubscribe=function(){}; }catch(e){}
   var st=document.createElement('style');
-  st.textContent='#tfm-ov [data-a="close"]{display:none!important} #tfm-start-box{display:none!important} #trd-cover{position:fixed;left:0;top:0;right:0;bottom:0;z-index:100300;background:#f4f6f9;display:none;align-items:center;justify-content:center;color:#64748b;font-size:15px} #trd-bar{position:fixed;left:0;right:0;top:0;z-index:2147483000;background:#1f4fd8;color:#fff;text-align:center;padding:8px;font-weight:800;font-size:14px;display:none}';
+  st.textContent='#tfm-ov [data-a="close"]{display:none!important} #tfm-ov [data-a="old"]{display:none!important} #tfm-start-box{display:none!important}#trd-cover{position:fixed;left:0;top:0;right:0;bottom:0;z-index:100300;background:#f4f6f9;display:none;align-items:center;justify-content:center;color:#64748b;font-size:15px} #trd-bar{position:fixed;left:0;right:0;top:0;z-index:2147483000;background:#1f4fd8;color:#fff;text-align:center;padding:8px;font-weight:800;font-size:14px;display:none}';
   document.head.appendChild(st);
   var cover=document.createElement('div'); cover.id='trd-cover'; cover.textContent='🛞 거래처 주문 여는 중…'; document.body.appendChild(cover);
   var bar=document.createElement('div'); bar.id='trd-bar'; bar.textContent='🛞 거래처 주문 — 로그인해 주세요'; document.body.appendChild(bar);
   function logged(){ try{ return typeof me!=='undefined'&&!!me&&!!me.name; }catch(e){ return false; } }
+  /* (12/2 호준님 "저 주소로 메신저 다른 메뉴는 접근 못 하게") 잠금
+     ① 방 바꾸기는 거래처 주문이 저장에 쓰는 직배송방으로만 — 다른 방으로 가는 모든 길(단추·검색·알림·주소)이 여기서 막힘
+     ② 거래처 주문 화면 닫기 막음(닫혀도 0.7초 안에 다시 열림) ③ 화면 밖 단축키 막음 ④ 가림막이 뒤의 메신저 화면을 덮고 눌림도 막음
+     ⑤ 라벨기 컴퓨터 자동 켜기 끔(이 앱은 인쇄 자리가 아님) */
+  try{ if(typeof selectRoom==='function'){ var _sr=selectRoom; selectRoom=function(r){ var ok=false; try{ var t=(typeof tfmRoom==='function')?tfmRoom():null; ok=!!(r&&t&&r.id===t.id&&r.name===t.name); }catch(e){} if(!ok)return Promise.resolve(false); return _sr.apply(this,arguments); }; } }catch(e){}
+  try{ if(typeof tfmClose==='function'){ var _tc=tfmClose; tfmClose=function(stay){ if(stay)return _tc.apply(this,arguments); }; } }catch(e){}
+  try{ if(typeof kdLabelAutoOn==='function')kdLabelAutoOn=function(){}; }catch(e){}
+  document.addEventListener('keydown',function(e){ try{ if(!logged())return; var ov=document.getElementById('tfm-ov'); if(ov&&e.target&&ov.contains(e.target))return; if(e.key==='Tab')return; e.stopPropagation(); }catch(x){} },true);
   function tick(){ var on=logged(); cover.style.display=on?'flex':'none'; bar.style.display=on?'none':'block'; if(!on)return;
     try{ if(typeof TFM==='undefined'||typeof tfmGo!=='function')return; if(!TFM.on&&!TFM.going){ if(typeof rooms==='undefined'||!rooms||!rooms.length)return; tfmGo(); } }catch(e){} }
   window.TG_TRD_TICK=tick; setInterval(tick,700); setTimeout(tick,300);
