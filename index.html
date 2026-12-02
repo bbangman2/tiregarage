@@ -28947,6 +28947,60 @@ function pgfBar(){ if(!pgfOn())return ''; var O=PGQ.o, f=PGQ.f; if(!O.brands&&!O
   if(f.co||f.pt||f.ptName||f.dot)h+='<span onclick="pgfReset()" style="cursor:pointer;font-size:12px;color:#1d4ed8;text-decoration:underline">고르기 풀기</span>';
   h+='<span style="font-size:11px;color:#94a3b8">핑에만 적용 · 고르면 핑만 다시 조회'+(JSR.sel==='pg'?' · 브랜드만 골라도 조회':'')+'</span></div>'; return h; }
 /* ▲PGF1201 */
+/* ▼NXO1202 (12/2 호준님 "넥센 주문내역을 정본에서 확인이 가능하게 해서 대조를 해 봐야 · 이월로 주문한 것들도 확인")
+   전산재고방(넥센·통합)에 [📋 넥센 주문현황 · 입고방 대조]. 넥센 수집기의 주문현황(act=orderList — 주문조회 화면과 같은 요청, 읽기만)을 받아
+   ① 주문×품목 줄을 그대로 보여 주고(주문일·주문번호·상태·주문유형·제품코드·패턴·규격·주문/확정 수량·송장)
+   ② 입고방의 넥센 줄(출처에 「넥」이 든 줄)과 사이즈·날짜(주문일 −2일~+10일)·수량으로 맞춰 「입고방에 있음 / 없음」을 붙이고
+   ③ 거꾸로 입고방에는 있는데 전산 주문에 없는 넥센 줄도 아래에 따로 보여 준다. 맞추기는 참고용(연식은 넥센 주문내역에 없어 못 봄). 아무것도 저장하지 않는다. */
+var NXO={days:14,busy:false,err:'',data:null,items:[],left:[],at:0,only:''};
+function nxoBar(){ try{ if(!(JSR.urls&&JSR.urls.nx)||!(JSR.sel==='nx'||JSR.sel==='all'))return ''; }catch(e){ return ''; }
+  return '<div class="nxo-bar" style="flex-basis:100%;display:flex;flex-wrap:wrap;gap:6px;align-items:center"><button class="jsr-btn" onclick="nxoOpen()">📋 넥센 주문현황 · 입고방 대조</button><span style="font-size:11px;color:#94a3b8">넥센 파트너 주문조회를 읽어 입고방 넥센 줄과 맞춰 봅니다 (읽기만)</span></div>'; }
+function nxoToks(s){ var out=[], cur=''; s=String(s||''); for(var i=0;i<s.length;i++){ var c=s.charAt(i); if(c>='0'&&c<='9')cur+=c; else if(cur){ out.push(cur); cur=''; } } if(cur)out.push(cur); return out; }
+function nxoSz(s){ var T=nxoToks(s); if(!T.length)return ''; var a=T[0], b=T[1]||'', c=T[2]||'';
+  if(a.length>=7)return a.slice(0,7); if(a.length===5)return a;
+  if(a.length===3){ if(b.length===2&&c.length===2&&+b>=25&&+b<=95&&+c>=10&&+c<=26)return a+b+c; if(b.length===2&&+b>=10&&+b<=26)return a+b; if(b.length===4)return a+b; }
+  return T.join('').slice(0,7); }
+function nxoIso(d){ d=String(d||''); return d.length===8?(d.slice(0,4)+'-'+d.slice(4,6)+'-'+d.slice(6,8)):d; }
+function nxoQty(it){ return (parseInt(it.qty,10)||0)-(parseInt(it.cancel_qty,10)||0); }
+function nxoMatch(){ var used={}, rows=(NXO.data&&NXO.data.rows)||[];
+  rows.forEach(function(r){ r._m=null; if(!r.code||r.stNm==='취소')return; var sz=nxoSz(r.short||r.nm), d=nxoIso(r.date), q=parseInt(r.cq,10)||parseInt(r.oq,10)||0; if(!sz||!d)return;
+    var lo=jhAddDay(d,-2), hi=jhAddDay(d,10); var C=NXO.items.filter(function(it){ return !used[it.id]&&nxoSz(it.spec)===sz&&String(it.date_str)>=lo&&String(it.date_str)<=hi; });
+    var best=C.filter(function(it){ return nxoQty(it)===q; })[0]||C[0]; if(best){ used[best.id]=1; r._m=best; } });
+  var f=nxoIso(NXO.data.from), t=nxoIso(NXO.data.to); NXO.left=NXO.items.filter(function(it){ return !used[it.id]&&String(it.date_str)>=f&&String(it.date_str)<=t; }); }
+async function nxoLoad(){ if(NXO.busy)return; NXO.busy=true; NXO.err=''; nxoPaint();
+  try{ var j=await jsrCall('nx',{act:'orderList',days:NXO.days},150);
+    if(!j||!j.ok){ var m=String((j&&j.error)||'응답 없음'); throw new Error(m.indexOf('모르는 요청')>=0?'넥센 수집기에 주문현황 읽기가 아직 없어요 — 「시험_넥센주문현황_추가분_20261202.gs」를 더하고 새 버전으로 배포해 주세요':m); }
+    var lo=jhAddDay(nxoIso(j.from),-3), hi=jhAddDay(nxoIso(j.to),11), rid=jhInboundRoomId(); if(!rid)throw new Error('입고방을 못 찾았어요');
+    var its=await sbFetchAll(function(){ return sb.from('items').select('id,date_str,src,model,spec,qty,cancel_qty,cancelled,use_note,arrived,user_name').eq('room_id',rid).gte('date_str',lo).lte('date_str',hi).order('id',{ascending:true}); });
+    NXO.items=(its||[]).filter(function(it){ return it&&!it.cancelled&&String(it.src||'').indexOf('넥')>=0&&nxoQty(it)>0; });
+    NXO.data=j; nxoMatch(); NXO.at=Date.now();
+  }catch(e){ NXO.err=String(e&&e.message||e); console.error('넥센 주문현황',e); }
+  NXO.busy=false; nxoPaint(); }
+function nxoOpen(){ var o=document.getElementById('nxo-ov'); if(!o){ o=document.createElement('div'); o.id='nxo-ov'; o.style.cssText='position:fixed;left:0;top:0;right:0;bottom:0;z-index:100000;background:rgba(15,23,42,.5);display:flex;align-items:flex-start;justify-content:center;padding:14px;overflow:auto'; o.addEventListener('click',function(e){ if(e.target===o)nxoClose(); }); document.body.appendChild(o); }
+  o.style.display='flex'; nxoPaint(); if(!NXO.data||Date.now()-NXO.at>120000)nxoLoad(); }
+function nxoClose(){ var o=document.getElementById('nxo-ov'); if(o)o.style.display='none'; }
+function nxoSet(k,v){ if(k==='days'){ NXO.days=parseInt(v,10)||14; nxoLoad(); return; } if(k==='only'){ NXO.only=(NXO.only===v)?'':v; nxoPaint(); } }
+function nxoPaint(){ var o=document.getElementById('nxo-ov'); if(!o||o.style.display==='none')return; var e=esc, D=NXO.data, rows=(D&&D.rows)||[];
+  var th='padding:6px 8px;text-align:left;font-size:12px;color:#475569;border-bottom:2px solid #e2e8f0;white-space:nowrap', td='padding:6px 8px;border-bottom:1px solid #f1f5f9;font-size:13px;vertical-align:top';
+  var h='<div style="background:#fff;border-radius:12px;max-width:1180px;width:100%;padding:14px 16px;font-size:13px;color:#0f172a"><div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><b style="font-size:16px">📋 넥센 주문현황 · 입고방 대조</b>';
+  h+='<select onchange="nxoSet(&quot;days&quot;,this.value)" style="padding:5px 8px;border:1.5px solid #cbd5e1;border-radius:8px;font-family:inherit;font-size:13px">'+[7,14,31,62].map(function(n){ return '<option value="'+n+'"'+(NXO.days===n?' selected':'')+'>최근 '+n+'일</option>'; }).join('')+'</select>';
+  h+='<button class="jsr-btn" onclick="nxoLoad()"'+(NXO.busy?' disabled':'')+'>'+(NXO.busy?'⏳ 읽는 중…':'↻ 다시 읽기')+'</button><span style="flex:1"></span><button class="jsr-btn" onclick="nxoClose()">닫기</button></div>';
+  if(NXO.err)h+='<div style="margin-top:10px;padding:9px 11px;border:2px solid #dc2626;border-radius:9px;background:#fef2f2;color:#b91c1c;font-weight:700">⚠ '+e(NXO.err)+'</div>';
+  if(!D){ h+='<div style="padding:22px 4px;color:#64748b">'+(NXO.busy?'넥센에서 주문현황을 읽는 중… (주문이 많으면 20초쯤 걸려요)':'아직 읽은 것이 없어요')+'</div></div>'; o.innerHTML=h; return; }
+  var live=rows.filter(function(r){ return r.code&&r.stNm!=='취소'; }), miss=live.filter(function(r){ return !r._m; }), canc=rows.filter(function(r){ return r.stNm==='취소'; }), bad=rows.filter(function(r){ return r.err; });
+  var chip=function(k,lab,n,col){ return '<span onclick="nxoSet(&quot;only&quot;,&quot;'+k+'&quot;)" style="cursor:pointer;padding:4px 10px;border-radius:999px;font-weight:800;font-size:12.5px;border:1.5px solid '+col+';'+(NXO.only===k?'background:'+col+';color:#fff':'color:'+col)+'">'+lab+' '+n+'</span>'; };
+  h+='<div style="margin:10px 0 6px;display:flex;flex-wrap:wrap;gap:6px;align-items:center"><span style="color:#64748b">'+e(nxoIso(D.from))+' ~ '+e(nxoIso(D.to))+' · 주문 '+D.orders+'건 · 품목 '+live.length+'줄</span>'+chip('miss','입고방에 없음',miss.length,'#dc2626')+chip('ok','입고방에 있음',live.length-miss.length,'#16a34a')+chip('canc','취소',canc.length,'#64748b')+(bad.length?'<span style="color:#b91c1c;font-weight:800">상세를 못 받은 주문 '+bad.length+'건</span>':'')+(D.cut?'<span style="color:#b45309;font-weight:800">주문이 많아 앞쪽만 받음</span>':'')+'</div>';
+  h+='<div style="font-size:11.5px;color:#94a3b8;margin-bottom:6px">맞추는 기준(참고용): 같은 사이즈 · 입고방 날짜가 주문일 −2일 ~ +10일 · 수량 같은 줄 먼저. 넥센 주문내역에는 연식이 없어 연식은 못 맞춥니다. 입고방 넥센 줄 = 출처에 「넥」이 든 줄 '+NXO.items.length+'개.</div>';
+  var show=rows.filter(function(r){ if(NXO.only==='miss')return r.code&&r.stNm!=='취소'&&!r._m; if(NXO.only==='ok')return !!r._m; if(NXO.only==='canc')return r.stNm==='취소'; return true; });
+  h+='<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse"><tr>'+['주문일','주문번호','상태','주문유형','제품코드','패턴','규격','주문','확정','송장','입고방'].map(function(x){ return '<th style="'+th+'">'+x+'</th>'; }).join('')+'</tr>';
+  show.forEach(function(r){ var m=r._m, c=(r.stNm==='취소'); var cell=c?'<span style="color:#94a3b8">취소</span>':(r.err?'<span style="color:#b91c1c">'+e(r.err)+'</span>':(r.empty?'<span style="color:#94a3b8">품목 없음</span>':(m?'<span style="color:#166534;font-weight:800">✓ '+e(String(m.date_str).slice(5))+' · '+e(String(m.src||''))+' · '+nxoQty(m)+'개'+(m.arrived?' · 실물 옴':'')+'</span><div style="font-size:11.5px;color:#64748b">'+e(String(m.model||''))+' '+e(String(m.spec||''))+(m.user_name?' · '+e(m.user_name):'')+'</div>':'<b style="color:#dc2626">입고방에 없음</b>')));
+    h+='<tr style="'+(c?'color:#94a3b8':'')+((!c&&r.code&&!m)?';background:#fff1f2':'')+'"><td style="'+td+';white-space:nowrap">'+e(nxoIso(r.date).slice(5))+'</td><td style="'+td+'">'+e(r.no)+'</td><td style="'+td+';white-space:nowrap">'+e(r.stNm)+'</td><td style="'+td+'">'+e(r.type)+'</td><td style="'+td+'">'+e(r.code||'')+'</td><td style="'+td+'">'+e(r.pattern||'')+'</td><td style="'+td+';white-space:nowrap">'+e(r.nm||'')+'</td><td style="'+td+';text-align:right">'+e(r.oq||r.hoq||'')+'</td><td style="'+td+';text-align:right">'+e(r.cq||r.hcq||'')+'</td><td style="'+td+'">'+e(r.parcel||'')+'</td><td style="'+td+'">'+cell+'</td></tr>'; });
+  if(!show.length)h+='<tr><td colspan="11" style="'+td+';color:#94a3b8;text-align:center;padding:16px">해당하는 줄이 없어요</td></tr>';
+  h+='</table></div>';
+  h+='<div style="margin-top:14px;font-weight:900">입고방에는 있는데 넥센 주문내역에 없는 넥센 줄 '+NXO.left.length+'개 <span style="font-weight:500;color:#64748b;font-size:12px">(같은 기간 · 다른 날 주문했거나 사이즈를 다르게 적었을 수 있어요)</span></div>';
+  if(NXO.left.length){ h+='<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;margin-top:4px"><tr>'+['입고방 날짜','출처','모델','규격','수량','용도','적은 사람'].map(function(x){ return '<th style="'+th+'">'+x+'</th>'; }).join('')+'</tr>'+NXO.left.map(function(it){ return '<tr><td style="'+td+';white-space:nowrap">'+e(String(it.date_str).slice(5))+'</td><td style="'+td+'">'+e(String(it.src||''))+'</td><td style="'+td+'">'+e(String(it.model||''))+'</td><td style="'+td+';white-space:nowrap">'+e(String(it.spec||''))+'</td><td style="'+td+';text-align:right">'+nxoQty(it)+'</td><td style="'+td+'">'+e(String(it.use_note||'').slice(0,40))+'</td><td style="'+td+'">'+e(String(it.user_name||''))+'</td></tr>'; }).join('')+'</table></div>'; }
+  h+='</div>'; o.innerHTML=h; }
+/* ▲NXO1202 */
 function jsrHas(v){ v=String(v||'').trim(); return v==='재고있음'||(/^\d+$/.test(v)&&+v>0); }
 /* ── 할인율 찾기: 한국 = ② 할인율마스터 한국본사전산 줄(M코드 > 사이즈 > 인치·P수·원산지 > 기본/계절/주문시기 · 수량 조건은 설명에만) · 넥센 = 기본DC가 기준 ── */
 function jsrRateOf(it){ if(!it.main2)return null;
@@ -29237,7 +29291,7 @@ function jsrRender(){ var root=document.getElementById('jsr-root'); if(!root)ret
    +'<div class="jsr-tabs"><span class="jsr-tab'+(JSR.view==='s'?' on':'')+'" onclick="jsrView(\'s\')">🔎 검색</span><span class="jsr-tab'+(JSR.view==='t'?' on':'')+'" onclick="jsrView(\'t\')">📋 재고표</span></div><div class="jsr-pane">'
    +(JSR.view==='f'?jsrFTab()+'</div>':'')
    +(JSR.view==='f'?'':'<div class="jsr-search"><input id="jsr-q" value="'+esc(JSR.q)+'" placeholder="'+(JSR.sel==='nx'?'사이즈 2355519 · 23555(전체) · 패턴 CP321 · 제품코드 12501NXK':(JSR.sel==='hk'?'사이즈 2355519 · 패턴 RA45 · 상품코드 1021279 (사이즈+패턴 같이도 됨)':(JSR.sel==='sb'?'사이즈 2353520 · 패턴 KF550 · 브랜드 킨포레스트':(JSR.sel==='ap'?'사이즈 2655020 · 품명 · 브랜드(사일룬·웨스트레이크)':(JSR.sel==='pg'?'사이즈 2454519 · 이름(TA91) · 제품번호 2420542':'사이즈 2355519 · 패턴 · 상품코드 — 전부 동시에')))))+'" onkeydown="if(event.key===\'Enter\')jsrSearch(false)"><button class="jsr-btn pri" onclick="jsrSearch(false)"'+(jsrBusyAny()?' disabled':'')+'>🔎 조회</button><button class="jsr-btn" onclick="jsrSearch(true)"'+(jsrBusyAny()||!JSR.q?' disabled':'')+'>↻ 다시 조회</button>'
-   +pgfBar()
+   +pgfBar()+nxoBar()
    +'<label class="jsr-f"><input type="checkbox" '+(JSR.fAny?'checked':'')+' onchange="JSR.fAny=this.checked;jsrRender()"> ⚡ 긴급 가능 또는 관할 재고 있는 것만</label><label class="jsr-f"><input type="checkbox" '+(JSR.fUrg?'checked':'')+' onchange="JSR.fUrg=this.checked;jsrRender()"> ⚡ 긴급 가능만 <small style="font-weight:600;color:#64748b">(한국: 긴급 SFP · 넥센: 관할 0인데 입고예정·D+1·D+2 있음)</small></label><label class="jsr-f"><input type="checkbox" '+(JSR.fHas?'checked':'')+' onchange="JSR.fHas=this.checked;jsrRender()"> 관할 재고 있는 것만 <small style="font-weight:600;color:#64748b">(넥센은 입고예정·D+1·D+2도 있음으로)</small></label></div>');
   if(JSR.view==='f'){ root.innerHTML=h; return; }
   var busyL=jsrSelList().filter(function(s){return JSR.busy[s];}); if(busyL.length)h+='<div class="jsr-busy">⏳ '+busyL.map(function(s){return JSR_SRC[s].name;}).join(' · ')+'에서 받는 중…'+(JSR.sel==='hk'||JSR.sel==='all'?' (한국은 긴급 가능 상품 SFP까지)':'')+'</div>';
