@@ -3075,7 +3075,7 @@ table.tsr-em td.auto{background:#f8fafc;color:#15803d;font-weight:800;padding:7p
       <div class="danger-title" style="color:#1f4fd8">🛞 거래처 주문 앱 주소</div>
       <div class="del-hint" style="margin-bottom:8px">거래처 주문만 따로 여는 주소입니다(메신저와 다른 주소라 따로 앱으로 설치됩니다). 폰 크롬으로 열어 로그인한 뒤 「홈 화면에 추가」.</div>
       <div style="display:flex;gap:6px;flex-wrap:wrap"><input id="trade-app-url" readonly value="https://tiregarage-tradeapp.vercel.app/?trade=1" onclick="this.select()" style="flex:1;min-width:220px;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px;font-family:inherit;background:#fff"><button class="btn-danger" style="background:#1f4fd8" onclick="tradeAppCopy()">📋 주소 복사</button></div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px"><!-- TRS1202 --><button class="btn-danger" style="background:#0f766e" onclick="tradeSheetAdmin()">🔗 시트 주소 넣기</button><span style="font-size:12.5px;color:#475569">거래처 주문을 저장할 때 시트(그 해 「거래처」 탭)에도 같이 적히게 — 시트 스크립트를 웹 앱으로 배포한 주소 끝에 ?k=열쇠 를 붙여 넣습니다. <b id="trade-sheet-st"></b></span></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px"><!-- TRS1202 --><button class="btn-danger" style="background:#0f766e" onclick="tradeSheetAdmin2()">🔗 시트 주소 넣기 · 바꾸기</button><span style="font-size:12.5px;color:#475569">거래처 주문을 저장할 때 시트(그 해 「거래처」 탭)에도 같이 적히게 — 시트 스크립트를 웹 앱으로 배포한 주소 끝에 ?k=열쇠 를 붙여 넣습니다. <b id="trade-sheet-st"></b></span></div>
     </div>
     <div class="danger-section" style="border-color:rgba(37,99,235,.3);background:rgba(37,99,235,.06)">
       <div class="danger-title" style="color:#2563eb">🧾 전체 감사로그 (누가·언제·무엇을)</div>
@@ -15433,6 +15433,25 @@ async function tradeSheetAdmin(){ if(!(typeof tbIsBoss==='function'&&tbIsBoss())
     else { if(st)st.textContent=lab(c)+' · ⚠ 스크립트가 받지 않음'; alert('주소는 저장했지만 스크립트가 받지 않았어요: '+((j&&j.msg)?String(j.msg).slice(0,140):('답이 이상함 ('+res.status+')'))+NL+NL+'「열쇠 불일치」면 주소 끝 ?k= 뒤의 값이 스크립트 속성 TRADE_KEY 와 같은지 확인해 주세요.'); } }
   catch(e){ if(st)st.textContent=lab(c)+' · ⚠ 스크립트에 닿지 못함'; alert('주소는 저장했지만 스크립트에 닿지 못했어요: '+((e&&e.name==='AbortError')?'25초 안에 답이 없음':String(e&&e.message||e))+NL+'웹 앱 배포의 액세스가 「모든 사용자」인지 확인해 주세요.'); } }
 /* ▲TRS1202 */
+/* ▼TRK1202 (12/2 호준님 "키를 따로 입력하게 · 나중에 변경해야 할 때는 그걸 입력할 수 있게") 주소와 열쇠를 따로 묻고, 연결이 확인된 뒤에만 저장 */
+function tradeSheetUrlOnly(t){ t=String(t||'').split(' ').join(''); var a=t.indexOf('https://script.google.com/macros/s/'); if(a<0)return ''; var b=t.indexOf('/exec',a); if(b<0)return ''; return t.slice(a,b+5); }   /* …/exec 까지만 */
+function tradeSheetKeyIn(t){ t=String(t||''); var a=t.indexOf('?k='); if(a<0)return ''; var k=t.slice(a+3); var e=k.indexOf('&'); if(e>=0)k=k.slice(0,e); try{ k=decodeURIComponent(k); }catch(x){} return k.trim(); }
+async function tradeSheetTry(url,body){ var ctl=new AbortController(), tm=setTimeout(function(){ ctl.abort(); },25000); try{ var res=await fetch(url,body?{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:body,redirect:'follow',signal:ctl.signal}:{redirect:'follow',signal:ctl.signal}); var t=await res.text(), j=null; try{ j=JSON.parse(t); }catch(e){} return {j:j,status:res.status}; }catch(e){ return {err:(e&&e.name==='AbortError')?'25초 안에 답이 없음':String(e&&e.message||e)}; } finally{ clearTimeout(tm); } }
+async function tradeSheetAdmin2(){ if(!(typeof tbIsBoss==='function'&&tbIsBoss())){ alert('시트 주소는 대표만 넣을 수 있어요'); return; } var st=document.getElementById('trade-sheet-st'), NL=String.fromCharCode(10);
+  var lab=function(c){ return (c&&c.url)?('연결됨 · '+(c.by||'')+' · '+String(c.at||'').slice(0,10)):'아직 연결 안 됨'; }; var c=null;
+  try{ TFM.cfg=undefined; c=await tfmSheetCfg(); }catch(e){ alert('시트 설정을 못 읽었어요: '+(e&&e.message||e)); return; } if(st)st.textContent=lab(c);
+  var cur=(c&&c.url)?tradeSheetUrlOnly(c.url):'';
+  var v=prompt('① 시트 스크립트의 웹 앱 주소를 붙여 넣으세요 (배포 화면의 「웹 앱 URL」 — …/exec 로 끝나는 주소)'+NL+'열쇠는 다음 창에서 따로 묻습니다. 비우고 확인 = 연결 끊기'+((c&&c.url)?(NL+'지금 연결: '+lab(c)):''),cur); if(v==null)return; v=v.trim();
+  if(!v){ if(!(c&&c.url))return; if(!confirm('시트 연결을 끊을까요? 끊으면 거래처 주문이 시트에 안 적힙니다.'))return; try{ var dl=await sb.from('settings').delete().eq('key','trade_sheet'); if(dl&&dl.error)throw dl.error; TFM.cfg=null; if(st)st.textContent=lab(null); try{ logAudit('거래처 주문 시트 연결 끊음','(주소는 기록에 남기지 않음)'); }catch(e){} alert('시트 연결을 끊었어요'); }catch(e){ alert('끊지 못했어요: '+(e&&e.message||e)); } return; }
+  var url=tradeSheetUrlOnly(v); if(!url){ alert('주소 모양이 달라요 — https://script.google.com/macros/s/ 로 시작하고 /exec 로 끝나는 「웹 앱 URL」을 붙여 넣어 주세요 (바꾼 것 없음)'); return; }
+  var k=prompt('② 열쇠를 적어 주세요 — 스크립트 속성 TRADE_KEY 에 넣은 값 그대로',tradeSheetKeyIn(v)||((c&&c.url)?tradeSheetKeyIn(c.url):'')); if(k==null)return; k=k.trim(); if(!k){ alert('열쇠가 비어 있어요 (바꾼 것 없음)'); return; }
+  if(st)st.textContent='연결 확인 중…';
+  var g=await tradeSheetTry(url,null); if(g.err||!(g.j&&g.j.ok)){ if(st)st.textContent=lab(c)+' · ⚠ 새 주소 확인 실패'; alert('그 주소의 스크립트에 닿지 못했어요 (바꾼 것 없음): '+(g.err||('답이 이상함 ('+g.status+')'))+NL+NL+'· 주소가 …/exec 로 끝나는 「웹 앱 URL」인지'+NL+'· 배포의 액세스가 「모든 사용자」인지 확인해 주세요.'); return; }
+  var full=url+'?k='+encodeURIComponent(k); var p=await tradeSheetTry(full,JSON.stringify({act:'trade',rows:[]}));
+  if(p.err||!(p.j&&p.j.ok)){ if(st)st.textContent=lab(c)+' · ⚠ 새 주소 확인 실패'; alert('스크립트에는 닿았지만 받아 주지 않았어요 (바꾼 것 없음): '+(p.err||((p.j&&p.j.msg)?String(p.j.msg).slice(0,140):('답이 이상함 ('+p.status+')')))+NL+NL+'「열쇠 불일치」면 방금 적은 열쇠가 스크립트 속성 TRADE_KEY 와 같은지 확인해 주세요.'); return; }
+  try{ var cfg={url:full,by:(me&&me.name)||'?',at:new Date().toISOString()}; var up=await sb.from('settings').upsert({key:'trade_sheet',value:cfg,updated_at:new Date().toISOString()},{onConflict:'key'}); if(up&&up.error)throw up.error; TFM.cfg=cfg; try{ logAudit('거래처 주문 시트 주소 저장','(주소는 기록에 남기지 않음)'); }catch(e){} if(st)st.textContent=lab(cfg)+' · 연결 확인됨'; alert('시트 스크립트와 연결됐어요 — 다음 거래처 주문부터 시트에 같이 적힙니다'); }
+  catch(e){ if(st)st.textContent=lab(c); alert('연결은 확인됐지만 저장하지 못했어요: '+(e&&e.message||e)); } }
+/* ▲TRK1202 */
 function tradeAppCopy(){ var el=document.getElementById('trade-app-url'); var u=el?String(el.value||''):''; if(!u)return; var done=function(){ try{ stkToast('거래처 주문 앱 주소를 복사했어요'); }catch(e){} }; var old=function(){ try{ el.focus(); el.select(); document.execCommand('copy'); done(); }catch(e){ alert('복사하지 못했어요 — 주소를 길게 눌러 직접 복사해 주세요'); } }; try{ if(navigator.clipboard&&navigator.clipboard.writeText){ navigator.clipboard.writeText(u).then(done,old); } else old(); }catch(e){ old(); } }   /* TRC1201 */
 function tfmQuick(){ try{ closeSidebar(); }catch(e){} if(window.innerWidth>=760&&!tfmWinMode())tfmPop(); else tfmGo(); }
 /* ▲TRG1127 */
@@ -28141,6 +28160,60 @@ function rtrLoad(){ if(RTR.loading)return RTR.loading;   /* SPD1120 (11/20 호�
 async function rtrOpen(force){ rtrCss(); if(!RTR.date)RTR.date=getTodayISO(); var root=document.getElementById('rtr-root'); if(!root)return; if(!RTR.loadedAt)root.innerHTML='<div class="rtr-empty">실물타이어방 읽는 중…</div>'; if(force||!RTR.loadedAt||Date.now()-RTR.loadedAt>5000)await rtrLoad(); else rtrPaint();
   if(!RTR.timer){ RTR.timer=setInterval(function(){ if(rtrVisible()&&Date.now()-RTR.loadedAt>30000)rtrLoad(); },10000); document.addEventListener('visibilitychange',function(){ if(rtrVisible()&&Date.now()-RTR.loadedAt>5000)rtrLoad(); }); } }   /* 방이 보일 때만 30초마다 다시 읽음 + 화면으로 돌아오면 다시 읽음 */
 function rtrVisible(){ var s=document.getElementById('rtr-screen'); return !!(s&&s.style.display!=='none'&&!document.hidden); }
+/* ▼KRV1202 (12/2 호준님 "실물타이어방에도 경동회수 항목을 하나 더 · 오늘 올 예정이 아니라 올 예정 · 실물 확인 체크가 가능해야 — 언제 실물 확인한 건지까지" → "경동에 있는 내용 그대로 해서 경동회수 부분을 추가해 주면 되겠는데?")
+   실물타이어방 맨 위 「↩ 경동 회수」 묶음. 자료 = 경동 송장표에서 메모가 「회수송장:번호」인 송장(경동이 적어 둔 것) 그대로: 보낸 날 · 품목명 · 수량 · 받는 분 · 회수 송장 번호.
+   날짜와 상관없이 「올 예정」으로 계속 보이고, [실물 확인]을 누르면 누가·언제가 남는다(설정 kd_ret_marks · 송장 기록은 안 건드림). 확인한 줄은 7일 동안 「실물 확인됨」으로 보인 뒤 접힘. 확인 취소 가능. */
+var KRV={rows:[],marks:{},at:0,busy:false,err:'',open:false,oldOpen:false,saving:false};   /* 평소엔 머리줄 한 줄 — 눌러야 펼침(화면을 차지하지 않게) */
+function krvNo(memo){ var s=String(memo||''), i=s.indexOf('회수송장'); if(i<0)return ''; var out=''; for(var k=i+4;k<s.length;k++){ var c=s.charAt(k); if(c>='0'&&c<='9')out+=c; else if(out)break; else if(k-i>12)break; } return out.length>=10?out:''; }
+async function krvLoad(){ if(KRV.busy)return; KRV.busy=true; KRV.err='';
+  try{ var t=getTodayISO(), lo=jhAddDay(t,-60);
+    var q=await sbKd.from('kd_waybills').select('waybill_no,date_str,status,prod_name,qty,recv_name,memo').like('memo','%회수송장%').gte('date_str',lo).order('date_str',{ascending:true}).order('waybill_no',{ascending:true}).limit(500); if(q&&q.error)throw q.error;
+    var rows=(q.data||[]).map(function(r){ r._rn=krvNo(r.memo); return r; }).filter(function(r){ return r._rn&&r.status!=='삭제됨'; });
+    var m=await sb.from('settings').select('value').eq('key','kd_ret_marks').maybeSingle(); if(m&&m.error)throw m.error; var v=m&&m.data?m.data.value:null;
+    KRV.rows=rows; KRV.marks=(v&&typeof v==='object'&&!Array.isArray(v))?v:{}; KRV.at=Date.now();
+  }catch(e){ KRV.err=String(e&&e.message||e); KRV.at=Date.now(); console.error('경동 회수 묶음을 못 읽음',e); }
+  KRV.busy=false; }
+function krvWhen(s){ var d=new Date(s||''); if(isNaN(d))return ''; var p=function(n){ return (n<10?'0':'')+n; }; return (d.getMonth()+1)+'/'+d.getDate()+' '+p(d.getHours())+':'+p(d.getMinutes()); }
+function krvSplit(){ var wait=[], done=[], lim=Date.now()-7*86400000; KRV.rows.forEach(function(r){ var k=KRV.marks[r._rn]; if(!k)wait.push(r); else if(Date.parse(k.at||'')>lim)done.push(r); }); return {wait:wait,done:done}; }
+async function krvMark(rn,on){ rn=String(rn||''); if(!rn)return; if(!me){ alert('먼저 로그인해 주세요'); return; } if(KRV.saving)return; KRV.saving=true;
+  try{ var q=await sb.from('settings').select('value').eq('key','kd_ret_marks').maybeSingle(); if(q&&q.error)throw q.error; var M=(q&&q.data&&q.data.value&&typeof q.data.value==='object'&&!Array.isArray(q.data.value))?q.data.value:{};   /* 저장 직전에 다시 읽음 */
+    var lim=Date.now()-120*86400000; Object.keys(M).forEach(function(k){ var t=Date.parse((M[k]&&M[k].at)||''); if(t&&t<lim)delete M[k]; });
+    if(on){ if(M[rn]){ KRV.marks=M; KRV.saving=false; krvInject(); if(typeof stkToast==='function')stkToast('이미 '+(M[rn].by||'')+' 님이 실물 확인한 줄이에요'); return; } var r=KRV.rows.filter(function(x){ return x._rn===rn; })[0]; M[rn]={by:me.name,at:new Date().toISOString(),wb:r?String(r.waybill_no):''}; } else delete M[rn];
+    var w=await sb.from('settings').upsert({key:'kd_ret_marks',value:M,updated_at:new Date().toISOString()},{onConflict:'key'}); if(w&&w.error)throw w.error; KRV.marks=M;
+    try{ logAudit(on?'↩ 경동 회수 실물 확인':'↩ 경동 회수 실물 확인 취소','회수 송장 '+rn,'',on?'확인':'취소'); }catch(e){}
+    if(typeof stkToast==='function')stkToast(on?'실물 확인으로 적었어요 — '+krvWhen(M[rn].at):'실물 확인을 취소했어요');
+  }catch(e){ alert((on?'실물 확인':'확인 취소')+' 저장 실패 — 바뀐 것 없음: '+(e&&e.message||e)); }
+  KRV.saving=false; krvInject(); }
+function krvRowHtml(r,done){ var k=KRV.marks[r._rn], R=null; try{ R=(typeof rxmOfWb==='function')?rxmOfWb(r.waybill_no):null; }catch(e){}
+  var days=Math.max(0,Math.round((Date.parse(getTodayISO())-Date.parse(r.date_str))/86400000));
+  var h='<div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:7px 9px;border-top:1px solid #fde68a;background:'+(done?'#f0fdf4':'#fff')+'">';
+  h+=done?('<span style="font-weight:900;color:#166534">✓ 실물 확인 '+esc(krvWhen(k.at))+' · '+esc(k.by||'')+'</span>')
+        :('<button data-rn="'+esc(r._rn)+'" onclick="krvMark(this.dataset.rn,true)" style="padding:6px 11px;border-radius:8px;border:2px solid #d97706;background:#fffbeb;color:#92400e;font-weight:900;font-size:13px;cursor:pointer;font-family:inherit">☐ 실물 확인</button>');
+  h+='<span style="font-weight:800;color:#0f172a">'+esc(String(r.prod_name||'(품목명 없음)'))+'</span><span style="font-weight:900;color:#b45309">'+esc(String(r.qty||''))+'개</span>';
+  h+='<span style="font-size:12px;color:#475569">보낸 날 '+esc(String(r.date_str||'').slice(5).replace('-','/'))+(done?'':' · '+days+'일 지남')+' · 받는 분 '+esc(String(r.recv_name||''))+'</span>';
+  h+='<span style="font-size:12px;color:#475569">회수 송장 <b style="color:#0f172a">'+esc(r._rn)+'</b> · 원 송장 '+esc(String(r.waybill_no))+'</span>';
+  if(R&&typeof rxmBadge==='function')h+=rxmBadge(R); else h+='<span style="font-size:11.5px;color:#b91c1c;font-weight:800">반품교환방에 줄 없음</span>';
+  if(done)h+='<span data-rn="'+esc(r._rn)+'" onclick="if(confirm(&quot;실물 확인을 취소할까요?&quot;))krvMark(this.dataset.rn,false)" style="cursor:pointer;font-size:11.5px;color:#64748b;text-decoration:underline">확인 취소</span>';
+  return h+'</div>'; }
+function krvHtml(id){ id=id||'krv-box'; var S=krvSplit(), wq=0; S.wait.forEach(function(r){ wq+=parseInt(r.qty,10)||0; });
+  if(KRV.err)return '<div id="'+id+'" class="krv-box" style="margin:8px 0;padding:8px 10px;border:2px solid #dc2626;border-radius:10px;background:#fef2f2;color:#b91c1c;font-weight:700;font-size:13px">⚠ 경동 회수 묶음을 못 읽었어요 — '+esc(KRV.err.slice(0,120))+' <span onclick="KRV.at=0;krvInject()" style="cursor:pointer;text-decoration:underline;margin-left:6px">다시</span></div>';
+  if(!KRV.at)return '<div id="'+id+'" class="krv-box" style="margin:8px 0;padding:8px 10px;border:1px dashed #d97706;border-radius:10px;color:#92400e;font-size:13px">↩ 경동 회수 읽는 중…</div>';
+  if(!S.wait.length&&!S.done.length)return '<div id="'+id+'" class="krv-box"></div>';
+  var open=!!KRV.open, lim14=Date.parse(getTodayISO())-14*86400000, fresh=S.wait.filter(function(r){ return Date.parse(r.date_str)>=lim14; }), old=S.wait.filter(function(r){ return !(Date.parse(r.date_str)>=lim14); });
+  var h='<div id="'+id+'" class="krv-box" style="margin:8px 0;border:2px solid #d97706;border-radius:10px;overflow:hidden;background:#fffbeb"><div onclick="KRV.open=!('+(open?'true':'false')+');krvInject()" style="cursor:pointer;padding:8px 10px;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center"><b style="font-size:14.5px;color:#92400e">↩ 경동 회수 — 올 예정 '+S.wait.length+'건 · '+wq+'개</b>'+(old.length?'<span style="font-size:12.5px;color:#b91c1c;font-weight:800">그중 보낸 지 14일 넘음 '+old.length+'건</span>':'')+(S.done.length?'<span style="font-size:12.5px;color:#166534;font-weight:800">실물 확인됨 '+S.done.length+'건(최근 7일)</span>':'')+'<span style="font-size:11.5px;color:#92400e">경동이 송장 메모에 회수 송장을 적어 둔 것 · 날짜와 상관없이 올 때까지 보여요</span><span style="flex:1"></span><span style="font-size:12px;color:#92400e;font-weight:800">'+(open?'▲ 접기':'▼ 펼치기')+'</span></div>';
+  if(open){ h+=fresh.map(function(r){ return krvRowHtml(r,false); }).join('')+S.done.map(function(r){ return krvRowHtml(r,true); }).join('');
+    if(old.length){ h+='<div onclick="event.stopPropagation();KRV.oldOpen=!KRV.oldOpen;krvInject()" style="cursor:pointer;padding:7px 10px;border-top:1px solid #fde68a;background:#fef3c7;font-size:13px;font-weight:800;color:#92400e">오래된 것 — 보낸 지 14일 넘음 '+old.length+'건 '+(KRV.oldOpen?'▲ 접기':'▼ 펼치기')+' <span style="font-weight:500">(이미 받았으면 [실물 확인]을 눌러 정리)</span></div>'; if(KRV.oldOpen)h+=old.map(function(r){ return krvRowHtml(r,false); }).join(''); } }
+  return h+'</div>'; }
+var KRV_ROOTS=[['rtr-root','krv-box'],['rt2-root','krv-box2'],['rt3-root','krv-box3']];   /* 실물타이어방(옛 화면) · 2 · 3 — 세 화면 모두 같은 묶음 */
+function krvPut(){ KRV_ROOTS.forEach(function(x){ var root=document.getElementById(x[0]); if(!root)return; var old=document.getElementById(x[1]);
+    if(x[0]==='rt2-root'&&!(typeof RT2!=='undefined'&&RT2.scr==='home'&&root.querySelector('.rt2-find'))){ if(old)old.remove(); return; }   /* 2번 방은 첫 화면에서만 */
+    var html=krvHtml(x[1]); if(old){ old.outerHTML=html; return; }
+    var after=(x[0]==='rtr-root')?root.querySelector('.rtr-top'):((x[0]==='rt2-root')?root.querySelector('.rt2-find'):null);
+    if(after)after.insertAdjacentHTML('afterend',html); else root.insertAdjacentHTML('afterbegin',html); }); }
+function krvInject(){ krvPut(); if(!KRV.busy&&Date.now()-KRV.at>60000){ krvLoad().then(krvPut); } }   /* 1분에 한 번만 새로 읽음 — 읽은 뒤에는 이 칸만 다시 그림(되부름 없음) */
+(function(){ if(window._krvWrapped)return; window._krvWrapped=true; var wrap=function(f){ return function(){ var r=f.apply(this,arguments); try{ krvInject(); }catch(e){ console.error('경동 회수 묶음',e); } return r; }; };
+  if(typeof rtrPaint==='function')rtrPaint=wrap(rtrPaint); if(typeof rt2Paint==='function')rt2Paint=wrap(rt2Paint); if(typeof rt3Paint==='function')rt3Paint=wrap(rt3Paint); })();
+/* ▲KRV1202 */
 function rtrRefresh(){ var b=document.getElementById('rtr-re'); if(b){ b.disabled=true; b.textContent='읽는 중…'; } rtrFresh(); }
 function rtrDay(n){ var d=new Date(RTR.date+'T00:00:00Z'); d.setUTCDate(d.getUTCDate()+n); rtrSetDate(d.toISOString().slice(0,10)); }
 function rtrSetDate(v){ if(!/^\d{4}-\d{2}-\d{2}$/.test(String(v||''))||v===RTR.date)return; RTR.date=v; RTR.rows=[]; RTR.lateRows=[]; RTR.gone=[]; RTR.marks={}; RTR.kd={}; RTR.open={}; RTR.loadedAt=0; var root=document.getElementById('rtr-root'); if(root)root.innerHTML='<div class="rtr-empty">'+esc(v)+' 읽는 중…</div>'; var p=RTR.loading; if(p)p.then(function(){ rtrLoad(); }); else rtrLoad(); }
