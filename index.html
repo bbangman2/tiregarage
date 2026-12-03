@@ -6094,11 +6094,13 @@ function kdxBadges(r){ var h=''; if(r._ga)h+='<span class="rxm-b ga" title="지�
   return h; }
 function kdxBtn(r){ var R=rxmOfWb(r.waybill_no); if(R)return '<button data-rid="'+esc(String(R.id))+'" onclick="rtGoRoom(this.dataset.rid)" title="반품교환방에서 이 줄 보기 · 회수 송장 · 입고 확인 · 완료">↩ '+rxmKind(R)+' 접수됨 · 보기</button>';
   if(r.status==='삭제됨')return ''; return '<button data-wb="'+esc(String(r.waybill_no))+'" onclick="rxmFromKd(this.dataset.wb)" style="color:#b91c1c;border-color:#fecaca;background:#fef2f2" title="이 송장을 반품 또는 교환으로 접수 — 반품교환방에 줄이 생기고 주문방·택배방·직배송방 카드에도 표시돼요">↩ 반품·교환 접수</button>'; }
-function kdxChips(live){ var X=KD_CHIPS.x||{}, ga=live.filter(kgaIs).length+KGA.past.length, nd=live.filter(kdxNeed).length+KGA.past.filter(kdxNeed).length;
+function kdnIs(r){ return !!r&&r.status!=='삭제됨'&&[r.nonarrival_status,r.overarrival_status].some(function(v){ v=String(v||'').trim(); return !!v&&v.indexOf('처리완료')<0; }); }   /* KDN1203 (12/3 호준님) 경동에 미착·과착 신고가 걸려 있는 송장 — 처리완료는 뺌 */
+function kdxChips(live){ var X=KD_CHIPS.x||{}, ga=live.filter(kgaIs).length+KGA.past.length, nd=live.filter(kdxNeed).length+KGA.past.filter(kdxNeed).length; var na=live.filter(kdnIs).length+KGA.past.filter(kdnIs).length;   /* KDN1203 */
   return '<span style="font-size:11px;color:#64748b;font-weight:800;align-self:center;margin-left:6px">꼭 볼 것</span>'
     +'<button class="'+(X.ga?'on':'')+'" onclick="kdSetChip(this.dataset.g,this.dataset.v)" data-g="x" data-v="ga" style="'+(ga?'border-color:#ca8a04;color:#854d0e;font-weight:900':'')+'" title="가송장 = 송장은 뽑았는데 물건이 안 나간 것 — 지난 날짜 · 스캔 Y 아님 · 경동 상태가 발송에서 안 움직임">⚠ 가송장 '+ga+'</button>'
-    +'<button class="'+(X.need?'on':'')+'" onclick="kdSetChip(this.dataset.g,this.dataset.v)" data-g="x" data-v="need" style="'+(nd?'border-color:#e11d48;color:#be123c;font-weight:900':'')+'" title="반품·교환으로 접수돼 타이어가 아직 안 돌아온 송장 + 경동에 회수가 접수된 송장">↩ 회수해야 함 '+nd+'</button>'; }
-function kdxPass(r){ var X=KD_CHIPS.x||{}; if(!X.ga&&!X.need)return true; return !!((X.ga&&kgaIs(r))||(X.need&&kdxNeed(r))); }
+    +'<button class="'+(X.need?'on':'')+'" onclick="kdSetChip(this.dataset.g,this.dataset.v)" data-g="x" data-v="need" style="'+(nd?'border-color:#e11d48;color:#be123c;font-weight:900':'')+'" title="반품·교환으로 접수돼 타이어가 아직 안 돌아온 송장 + 경동에 회수가 접수된 송장">↩ 회수해야 함 '+nd+'</button>'
+    +'<button class="'+(X.na?'on':'')+'" onclick="kdSetChip(this.dataset.g,this.dataset.v)" data-g="x" data-v="na" style="'+(na?'border-color:#ea580c;color:#c2410c;font-weight:900':'')+'" title="경동에 미착 또는 과착 신고가 걸려 있는 송장(처리완료는 뺌) — 어느 쪽인지는 줄에 「미착 …」「과착 …」 글자로 보여요">⚠ 미착·과착 '+na+'</button>'; }   /* KDN1203 */
+function kdxPass(r){ var X=KD_CHIPS.x||{}; if(!X.ga&&!X.need&&!X.na)return true; return !!((X.ga&&kgaIs(r))||(X.need&&kdxNeed(r))||(X.na&&kdnIs(r))); }   /* KDN1203 미착·과착 칩도 '또는' */
 function kdxTop(live){ var h='', n=KGA.past.length, inV=live.filter(kgaIs).length, ref=live.filter(kgaRef).length;
   if(KGA.err)h+='<div class="kga-top" style="border-color:#dc2626;background:#fef2f2;color:#b91c1c">⚠ 지난 날짜 가송장을 못 읽었어요 — 아래 목록에 빠져 있을 수 있어요: '+esc(KGA.err.slice(0,120))+'</div>';
   if(n||inV)h+='<div class="kga-top"><b>⚠ 가송장 '+(n+inV)+'건</b> — 송장은 뽑았는데 물건이 아직 안 나간 것'+(n?' · 지난 날짜 '+n+'건을 맨 위에 같이 보여 줘요':'')+'<br><span style="font-size:12px">기준: 지난 날짜 · 스캔(거래처 체크) Y 아님 · 경동 상태가 「발송」에서 안 움직임. 스캔이 Y가 되거나 경동 상태가 움직이면 저절로 빠져요. 최근 30일만 봅니다.</span></div>';
@@ -30035,7 +30037,7 @@ function lzMore(k){ LZ[k]=lzSig(k); if(k==='om')omDrawBody(); else pmDrawBody();
 })();
 /* ▲AUK1202 */
 /* ▼VER1202 (12/2 호준님 "전부 다 테스트에") 지금 화면이 어느 판인지 방 목록 맨 아래에 보이고, 켜 둔 화면보다 새 판이 사이트에 올라오면 알려 줌(10분마다 + 화면으로 돌아올 때 · 파일 머리 정보만 물음) */
-var TG_BUILD='2026-12-03 RTT1203';
+var TG_BUILD='2026-12-03 WBP1203';
 (function(){ if(window._verOn)return; window._verOn=1; var V={base:null,newer:false,busy:false,err:''}; window.TG_VER=V;
   var sigOf=async function(){ if(!/^https?:$/.test(location.protocol))return null; var r=await fetch(location.pathname+'?_v='+Date.now(),{method:'HEAD',cache:'no-store'}); if(!r||!r.ok)throw new Error('사이트 응답 '+(r?r.status:'없음'));
     var e=r.headers.get('etag')||'', l=r.headers.get('content-length')||'', m=r.headers.get('last-modified')||''; return (e||m||l)?(e+'|'+m+'|'+l):null; };
@@ -30786,6 +30788,132 @@ async function rttReg(rn){ if(RTT.busy)return; if(!me){ alert('먼저 로그인�
   if(typeof krvRowHtml==='function')krvRowHtml=relabel(krvRowHtml); if(typeof krcRow==='function')krcRow=relabel(krcRow);
 })();
 /* ▲RTT1203 */
+/* ▼WBP1203 (12/3 호준님 "실물재고를 확인할 때 창고지도에서 입력하는 방식이 엄청 편하진 않았어 · 사각형으로 4줄을 적는 부분 · 없는 걸 추가하거나 있는 걸 바꾸거나 수량을 변경하거나 … 대처가 안 되는데 · 핸드폰에 최적화")
+   창고지도 큰 화면의 칸 창을 폰(폭 700 미만)에 맞게. 컴퓨터(폭 700 이상)의 칸 창 모양·끌기는 그대로.
+   ① 네모 4개 대신 한 줄짜리 줄 단추 [전체][①줄][②줄]… — 누르면 그 줄 것만 보이고 넣을 줄이 됨(같은 wbLine).
+   ② 넣기 검색을 맨 아래까지 내리지 않게: 아래에 붙어 있는 [＋ 이 칸에 타이어 넣기] → 검색 화면(찾은 재고 · 재고표 상품에서 찾기 · 임시로 적어서 넣기 — 전부 전과 같은 기능). 빈 칸은 바로 그 화면으로.
+   ③ ✏수량: 브라우저 물음 상자 대신 큰 창([−] 숫자 [＋] · 기록과 차이 · 저장). 저장은 "창을 연 뒤 그사이 수량이 바뀌었으면 멈추고 다시 보여 줌"(덮어쓰기 안 함). 기록 글에 브랜드·사이즈·연식·전→후·자리. 검색·재고표·컴퓨터 지도의 ✏수량도 같은 창.
+   ④ 카드의 [⋯ 더]: 줄 옮기기 · 다른 칸으로 옮기기(일부 수량만도) · 연식 고치기(이 재고 줄만 — 재고표 연식 고치기와 같은 쓰기·같은 기록) · 여기 없음(0개) · 다른 타이어였음(0개로 하고 맞는 것 넣기) · 빼서 미배치로.
+   쓰는 함수는 전부 있던 것(wmSetPos · wmMoveLot · wmCkDo · stkLog) — 새 저장 길은 수량 고치기(그사이 바뀜 확인)와 한 줄 연식 고치기 둘. */
+var WBP=window.WBP||{add:false,qty:null,more:null,busy:false}; window.WBP=WBP;
+function wbpPhone(){ return window.innerWidth<700; }
+function wbpClose(id){ var e=document.getElementById(id); if(e)e.remove(); }
+function wbpTop(id){ try{ var e=document.getElementById(id), rb=document.getElementById('refresh-banner'); if(e&&rb&&rb.classList.contains('on'))e.style.paddingTop=(Math.max(0,Math.round(rb.getBoundingClientRect().bottom))+10)+'px'; }catch(_e){} }   /* 빨간 「새로고침 필요」 띠가 떠 있으면 그 아래부터 */
+function wbpQClear(){ WB.q=''; var q=document.getElementById('wb-q'); if(q){ q.value=''; } wbResDraw(); if(q){ try{ q.focus(); }catch(e){} } }
+function wbpNm(r){ var p=r.p; return (p.br?p.br+' ':'')+(p.name||'')+(p.code?' ['+p.code+']':''); }
+function wbpLoc(l){ var u=(l.loc==='U'||wmLegacy(l.loc)); return u?'미배치':(l.loc+(l.stk>=0?' '+WM_SN[Math.min(l.stk,7)]+'줄':'')); }
+function wbpRedraw(loc){ try{ if(loc)stkRefreshCell(loc); }catch(e){} try{ stkRefreshStatAndUnassigned(); }catch(e){} try{ stkRenderSearch(); }catch(e){} try{ wmCkRedraw(); }catch(e){} try{ if(WB.on)wbDraw(); wbSheetDraw(); }catch(e){ console.error('창고지도 다시 그리기',e); } }
+function wbpCard(it){ var p=it.p, l=it.l, id=String(l.id), un=!!WM_CK_UNDO[id], can=stkCanCk();
+  return '<div class="wb-card" draggable="true" data-id="'+stkEsc(id)+'" ondragstart="wmDragRes(event,this.dataset.id)" ondragend="stkDragEnd()" style="border-left:7px solid '+wmColor(p.br)+'"><div class="l1"><span class="ln">'+WM_SN[it.k]+'줄</span> · '+stkEsc(p.br+' '+p.name)+'</div><div class="l2"><span class="sz">'+stkEsc(p.size)+(wmPly(p)?' '+stkEsc(wmPly(p)):'')+'</span><span class="dt">'+(l.dot?stkEsc(l.dot):'DOT?')+'</span><span class="qty">'+l.q+'<small>개</small></span></div><div class="l3">'+wmCkChip(l)+(wmCkInfo(l)||'<span>아직 세어 본 적 없음</span>')+'</div><div class="wb-row">'
+    +(can?((un?'<button class="wb-btn" data-a="undo" data-id="'+stkEsc(id)+'" onclick="wbAct(this.dataset.a,this.dataset.id)">↩ 확인 취소</button>':'<button class="wb-btn ok" data-a="ck" data-id="'+stkEsc(id)+'" onclick="wbAct(this.dataset.a,this.dataset.id)">✔ 세어 보니 맞음</button>')+'<button class="wb-btn sm" data-a="fix" data-id="'+stkEsc(id)+'" onclick="wbAct(this.dataset.a,this.dataset.id)">✏ 수량</button>'):'')
+    +'<button class="wb-btn sm" data-a="more" data-id="'+stkEsc(id)+'" onclick="wbAct(this.dataset.a,this.dataset.id)" title="줄 옮기기 · 다른 칸으로 · 연식 고치기 · 여기 없음 · 빼기">⋯ 더</button></div></div>'; }
+function wbpTabs(cd){ var el=document.getElementById('wbp-tabs'); if(!el)return; var o=wmCellMap()[cd], n=wmN(cd), tot=0, parts=[];
+  for(var i=0;i<n;i++){ var s=(o&&o.stacks[i])||[], q=s.reduce(function(a,x){ return a+x.l.q; },0), on=String(WB.k)===String(i); tot+=q; parts.push('<button class="'+(on?'on':'')+(s.length?'':' e')+'" data-k="'+i+'" onclick="wbLine(parseInt(this.dataset.k,10))">'+WM_SN[i]+'줄<b>'+(s.length?q+'개':'비어 있음')+'</b></button>'); }
+  el.innerHTML='<button class="'+((WB.k===''||WB.k==null)?'on':'')+'" data-k="-1" onclick="wbLine(parseInt(this.dataset.k,10))">전체<b>'+tot+'개</b></button>'+parts.join(''); }
+function wbpFoot(){ var el=document.getElementById('wbp-foot'); if(!el)return; var kk=(WB.k===''||WB.k==null)?'':' ('+WM_SN[WB.k]+'줄에)';
+  el.innerHTML=WBP.add?'<button class="b2" onclick="wbpAdd(false)">◀ 이 칸에 들어 있는 것 보기</button>':'<button onclick="wbpAdd(true)">＋ 이 칸에 타이어 넣기'+kk+'</button>'; }
+function wbpAdd(on){ WBP.add=!!on; wbSheetDraw(); var bd=document.getElementById('wb-bd'); if(bd)bd.scrollTop=0; if(on){ var q=document.getElementById('wb-q'); if(q){ try{ q.focus(); }catch(e){} } } }
+/* ── ✏ 수량 창 ── */
+function wbpQty(id,preset){ var r=wmLot(id); if(!r){ stkToast('그 재고가 없어요 — 새로 고친 뒤 다시'); return; } if(!stkLockGuard())return; if(!stkCkGuard())return; if(String(r.l.id).indexOf('tmp')===0){ stkToast('방금 만든 줄이라 번호가 아직 없어요 — 새로 고친 뒤 다시'); return; }
+  wbpClose('wbp-qty'); wbpClose('wbp-more'); WBP.qty={id:String(r.l.id),base:r.l.q}; var v=(preset==null)?r.l.q:preset;
+  document.body.insertAdjacentHTML('beforeend','<div id="wbp-qty" class="wbp-ov" onclick="if(event.target===this)wbpClose(this.id)"><div class="wbp-pn"><div class="wbp-t">✏ 수량 고치기<button class="wbp-x" onclick="wbpClose(this.dataset.o)" data-o="wbp-qty">✕</button></div><div class="wbp-nm">'+stkEsc(wbpNm(r))+'</div><div class="wbp-sz">'+stkEsc(r.p.size)+(wmPly(r.p)?' '+stkEsc(wmPly(r.p)):'')+' <small>'+stkEsc(r.l.dot||'DOT?')+' · '+stkEsc(wbpLoc(r.l))+'</small></div>'
+    +'<div class="wbp-base">기록에는 <b id="wbp-q-base">'+r.l.q+'</b>개 — 세어 본 수량을 맞춰 주세요</div><div class="wbp-stp"><button onclick="wbpQtyAdj(-1)">−</button><input id="wbp-q-n" type="number" inputmode="numeric" min="0" max="999" value="'+v+'" oninput="wbpQtyDiff()"><button onclick="wbpQtyAdj(1)">＋</button></div>'
+    +'<div class="wbp-quick"><button data-d="-4" onclick="wbpQtyAdj(parseInt(this.dataset.d,10))">−4</button><button onclick="wbpQtySet(0)">0개 (없음)</button><button onclick="wbpQtySet(WBP.qty?WBP.qty.base:0)">기록대로</button><button data-d="4" onclick="wbpQtyAdj(parseInt(this.dataset.d,10))">＋4</button></div><div id="wbp-q-diff" class="wbp-diff"></div>'
+    +'<div class="wbp-acts"><button class="ok" onclick="wbpQtySave(true)">✔ 이 수량이 맞음 — 저장 + 실물 확인</button><button onclick="wbpQtySave(false)">수량만 저장 (확인 날짜는 그대로)</button></div></div></div>'); wbpTop('wbp-qty'); wbpQtyDiff(); }
+function wbpQtyVal(){ var e=document.getElementById('wbp-q-n'); var n=parseInt(e&&e.value,10); return isNaN(n)?null:n; }
+function wbpQtySet(v){ var e=document.getElementById('wbp-q-n'); if(!e)return; e.value=Math.max(0,Math.min(999,v)); wbpQtyDiff(); }
+function wbpQtyAdj(d){ var n=wbpQtyVal(); if(n==null)n=(WBP.qty?WBP.qty.base:0); wbpQtySet(n+d); }
+function wbpQtyDiff(){ var el=document.getElementById('wbp-q-diff'), S=WBP.qty; if(!el||!S)return; var n=wbpQtyVal(), b=document.getElementById('wbp-q-base'); if(b)b.textContent=S.base;
+  if(n==null){ el.className='wbp-diff'; el.textContent='숫자를 적어 주세요'; return; } var d=n-S.base; el.className='wbp-diff'+(d>0?' up':(d<0?' dn':'')); el.textContent=d===0?'기록과 같음':('기록보다 '+Math.abs(d)+'개 '+(d>0?'많음 (＋'+d+')':'적음 (−'+Math.abs(d)+')')); }
+/* 저장: 창을 열 때 본 수량과 지금 DB 수량이 같을 때만. 다르면 안 쓰고 지금 수량을 돌려줌 */
+async function wbpQtyCore(r,base,n,why){ var rd=await sb.from('stock_lots').select('id,qty').eq('id',r.l.id).maybeSingle(); if(rd.error)throw new Error(rd.error.message); if(!rd.data)throw new Error('그 재고 줄이 없어졌어요 — 새로 고친 뒤 다시');
+  var cq=parseInt(rd.data.qty,10)||0; if(cq!==base){ r.l.q=cq; return {conflict:true,cur:cq}; }
+  stkChk(await sb.from('stock_lots').update({qty:n,updated_at:new Date().toISOString()}).eq('id',r.l.id).eq('qty',base),'수량 고치기');
+  var rd2=await sb.from('stock_lots').select('qty').eq('id',r.l.id).maybeSingle(); var aq=(rd2&&rd2.data)?(parseInt(rd2.data.qty,10)||0):null; if(aq!==n){ if(aq!=null)r.l.q=aq; return {conflict:true,cur:(aq==null?base:aq)}; }
+  r.l.q=n; var dk=r.l.dot||'DOT누락';
+  await stkLog('✏️실사조정',wbpNm(r)+' '+(r.p.size||'')+(wmPly(r.p)?' '+wmPly(r.p):'')+' ('+dk+') '+base+'→'+n+'개 · '+wbpLoc(r.l)+' · '+why,{product_id:r.p.id,dot:r.l.dot,qty:n,from_loc:r.l.loc,detail:JSON.stringify({field:'cur',old:base,neu:n,lot_id:r.l.id,loc:r.l.loc,by:'wbp'})});
+  return {ok:true}; }
+async function wbpQtySave(ck){ var S=WBP.qty; if(!S||WBP.busy)return; var r=wmLot(S.id); if(!r){ stkToast('그 재고가 없어요 — 새로 고친 뒤 다시'); wbpClose('wbp-qty'); return; } if(!stkLockGuard())return; if(!stkCkGuard())return;
+  var n=wbpQtyVal(); if(n==null||n<0){ stkToast('숫자로 적어 주세요'); return; } if(n>999){ stkToast('999개까지만 적을 수 있어요'); return; } if(n===S.base&&!ck){ stkToast('수량이 같아요 — 안 바꿈'); return; }
+  WBP.busy=true; var msg='', done=false, loc=r.l.loc;
+  try{ if(n!==S.base){ var res=await wbpQtyCore(r,S.base,n,'창고지도 수량 고침');
+      if(res.conflict){ S.base=res.cur; wbpQtyDiff(); msg='⚠ 그사이 다른 곳에서 '+res.cur+'개로 바뀌었어요 — 저장 안 했어요. 숫자를 다시 보고 눌러 주세요'; }
+      else msg='✏ '+(r.l.q===n?(S.base+'→'+n+'개 저장'):'저장'); }
+    if(!msg||msg.charAt(0)!=='⚠'){ if(ck){ var ok=await wmCkDo(S.id,true); msg+=(msg?' · ':'')+(ok?'✔ 실물 확인':'⚠ 실물 확인은 안 됨 — 카드에서 다시 눌러 주세요'); } done=true; }
+  }catch(e){ msg='❌ 수량 저장 안 됨: '+((e&&e.message)||e); }
+  finally{ WBP.busy=false; }
+  if(msg)stkToast(msg); if(done){ wbpClose('wbp-qty'); WBP.qty=null; } wbpRedraw(loc); }
+/* ── ⋯ 더 창 ── */
+function wbpMore(id){ var r=wmLot(id); if(!r){ stkToast('그 재고가 없어요 — 새로 고친 뒤 다시'); return; } wbpClose('wbp-qty'); wbpClose('wbp-more'); WBP.more={id:String(r.l.id)}; var cd=r.l.loc, n=wmN(cd), k=r.l.stk, can=stkCanCk(), ln='';
+  for(var i=0;i<n;i++)ln+='<button class="'+(i===k?'on':'')+'" data-k="'+i+'" onclick="wbpMoveLine(parseInt(this.dataset.k,10))">'+WM_SN[i]+'줄'+(i===k?' (지금)':'')+'</button>';
+  document.body.insertAdjacentHTML('beforeend','<div id="wbp-more" class="wbp-ov" onclick="if(event.target===this)wbpClose(this.id)"><div class="wbp-pn"><div class="wbp-t">이 타이어 — 다른 일<button class="wbp-x" onclick="wbpClose(this.dataset.o)" data-o="wbp-more">✕</button></div><div class="wbp-nm">'+stkEsc(wbpNm(r))+'</div><div class="wbp-sz">'+stkEsc(r.p.size)+(wmPly(r.p)?' '+stkEsc(wmPly(r.p)):'')+' <small>'+stkEsc(r.l.dot||'DOT?')+' · '+stkEsc(wbpLoc(r.l))+' · '+r.l.q+'개</small></div>'
+    +'<div class="wbp-sec">같은 칸 안에서 줄 옮기기</div><div class="wbp-lines">'+ln+'</div>'
+    +'<div class="wbp-sec">다른 칸으로 옮기기</div><div class="wbp-mv"><input id="wbp-mv-cd" autocomplete="off" autocapitalize="characters" placeholder="칸 번호 — 예: A-012"><div class="wb-step"><button onclick="wbpMvAdj(-1)">−</button><input id="wbp-mv-n" type="number" inputmode="numeric" min="1" max="'+r.l.q+'" value="'+r.l.q+'"><button onclick="wbpMvAdj(1)">＋</button></div></div><button class="wbp-b" onclick="wbpMoveCell()">이 칸으로 옮기기</button>'
+    +(can?'<div class="wbp-sec">연식이 다르게 적혀 있을 때 (지금 '+stkEsc(r.l.dot||'없음')+')</div><div class="wbp-mv"><input id="wbp-dot" inputmode="numeric" autocomplete="off" placeholder="맞는 연식 — 예: 25 또는 2025"><button class="wbp-b sm" onclick="wbpDotSave()">연식 고치기</button></div>':'')
+    +'<div class="wbp-sec">그 밖에</div><div class="wbp-etc">'+(can?'<button onclick="wbpZero()">여기 없음 — 0개로 고치기</button><button onclick="wbpSwap()">다른 타이어였음 — 0개로 하고 맞는 타이어 넣기</button>':'')+'<button onclick="wbpOut()">이 칸에서 빼서 미배치로</button></div></div></div>'); wbpTop('wbp-more'); }
+function wbpMoreLot(){ var S=WBP.more, r=S?wmLot(S.id):null; if(!r){ stkToast('그 재고가 없어요 — 새로 고친 뒤 다시'); wbpClose('wbp-more'); } return r; }
+function wbpMvAdj(d){ var e=document.getElementById('wbp-mv-n'), r=WBP.more?wmLot(WBP.more.id):null; if(!e||!r)return; var n=parseInt(e.value,10); if(isNaN(n))n=r.l.q; n+=d; if(n<1)n=1; if(n>r.l.q)n=r.l.q; e.value=n; }
+function wbpCellNorm(v){ v=String(v||'').toUpperCase().replace(/[^0-9A-Z가-힣]/g,''); var L=WH.layout; if(!v||!L||!L.floors)return ''; var hit='', hl=-1;
+  Object.keys(L.floors).forEach(function(f){ var F=L.floors[f], fn=String(f).toUpperCase().replace(/[^0-9A-Z가-힣]/g,''); if(!F||!fn||v.indexOf(fn)!==0||fn.length<=hl)return; var rest=v.slice(fn.length); if(!rest||!/^[0-9]+$/.test(rest))return; var num=parseInt(rest,10); if(num<1||num>F.rows*F.cols)return; hit=f+'-'+String(num).padStart(3,'0'); hl=fn.length; }); return hit; }
+function wbpCellOk(cd){ if(!cd)return false; if(WH.zone[cd])return false; var o=(WH.layout&&WH.layout.cells)?WH.layout.cells[cd]:null, t=(o&&o.t)||'store'; return t==='store'||t==='aisle'; }
+async function wbpMoveLine(k){ var r=wbpMoreLot(); if(!r||WBP.busy)return; if(!stkLockGuard())return; if(k===r.l.stk){ stkToast('이미 '+WM_SN[k]+'줄이에요'); return; } WBP.busy=true;
+  try{ await wmSetPos(r.l,k,r.l.loc,true); }catch(e){ stkToast('❌ 줄 옮기기 안 됨: '+((e&&e.message)||e)); } finally{ WBP.busy=false; } wbpClose('wbp-more'); if(WB.k!==''&&WB.k!=null)WB.k=''; wbpRedraw(); }
+async function wbpMoveCell(){ var r=wbpMoreLot(); if(!r||WBP.busy)return; if(!stkLockGuard())return; var raw=(document.getElementById('wbp-mv-cd')||{}).value||'', cd=wbpCellNorm(raw);
+  if(!cd){ stkToast('그런 칸 번호가 없어요 — 예: A-012'); return; } if(cd===r.l.loc){ stkToast('지금 있는 칸이에요'); return; } if(!wbpCellOk(cd)){ stkToast(WH.zone[cd]?'🛞 보관타이어방 구역이에요 — 우리 재고는 못 둠':'그 칸에는 둘 수 없어요(벽·시설)'); return; }
+  var n=parseInt((document.getElementById('wbp-mv-n')||{}).value,10); if(isNaN(n)||n<1){ stkToast('옮길 수량을 1 이상으로'); return; } if(n>r.l.q)n=r.l.q; var from=r.l.loc; WBP.busy=true;
+  try{ await wmMoveLot(r.l.id,cd,null,(n<r.l.q)?n:undefined); stkToast('📍 '+from+' → '+cd+' · '+n+'개 옮김'); }catch(e){ stkToast('❌ 옮기기 안 됨: '+((e&&e.message)||e)); } finally{ WBP.busy=false; } wbpClose('wbp-more'); wbpRedraw(from); }
+async function wbpDotSave(){ var r=wbpMoreLot(); if(!r||WBP.busy)return; if(!stkLockGuard())return; if(!stkCkGuard())return; var nd=fndDot((document.getElementById('wbp-dot')||{}).value), old=r.l.dot||'', yMax=(new Date()).getFullYear()+1;
+  if(!/^20[0-9]{2}$/.test(nd)||parseInt(nd,10)>yMax||parseInt(nd,10)<2005){ stkToast('연식을 숫자로 — 예: 25 또는 2025'); return; } if(nd===old){ stkToast('지금 연식과 같아요'); return; } WBP.busy=true; var msg='';
+  try{ var rd=await sb.from('stock_lots').select('id,dot,qty').eq('id',r.l.id).maybeSingle(); if(rd.error)throw new Error(rd.error.message); if(!rd.data)throw new Error('그 재고 줄이 없어졌어요 — 새로 고친 뒤 다시');
+    if(String(rd.data.dot||'')!==String(old))throw new Error('그사이 연식이 '+(rd.data.dot||'없음')+'(으)로 바뀌어 있어요 — 새로 고친 뒤 다시 봐 주세요');
+    stkChk(await sb.from('stock_lots').update({dot:nd,updated_at:new Date().toISOString()}).eq('id',r.l.id),'연식 고치기'); r.l.dot=nd;
+    await stkLog('✏️정보수정',r.p.br+' '+r.p.name+' '+r.p.size+' 연식 '+(old||'DOT누락')+'→'+nd+' · '+wbpLoc(r.l)+' '+r.l.q+'개 (창고지도에서 이 줄만)',{product_id:r.p.id,ref_id:r.l.id,detail:JSON.stringify({field:'dot',old:old,neu:nd,lot_ids:[r.l.id],by:'wbp'})});
+    msg='✏ 연식 '+(old||'없음')+' → '+nd+' (기록 남음)';
+  }catch(e){ msg='❌ 연식 고치기 안 됨: '+((e&&e.message)||e); }
+  finally{ WBP.busy=false; }
+  stkToast(msg); if(msg.charAt(0)!=='❌')wbpClose('wbp-more'); wbpRedraw(r.l.loc); }
+function wbpZero(){ var S=WBP.more; if(!S)return; var id=S.id; wbpClose('wbp-more'); wbpQty(id,0); }
+async function wbpSwap(){ var r=wbpMoreLot(); if(!r||WBP.busy)return; if(!stkLockGuard())return; if(!stkCkGuard())return; var NL=String.fromCharCode(10), base=r.l.q, cd=r.l.loc, k=r.l.stk;
+  if(!confirm(wbpNm(r)+' '+r.p.size+' '+(r.l.dot||'')+' '+base+'개'+NL+'이 줄을 0개로 고치고(기록 남음), 맞는 타이어를 찾아 넣는 화면으로 갈까요?'))return; WBP.busy=true; var msg='', ok=false;
+  try{ var res=(base===0)?{ok:true}:await wbpQtyCore(r,base,0,'다른 타이어였음(창고지도)'); if(res.conflict)msg='⚠ 그사이 '+res.cur+'개로 바뀌었어요 — 안 고쳤어요. 다시 눌러 주세요'; else { ok=true; msg='0개로 고침 — 이제 맞는 타이어를 찾아 넣어 주세요'; } }
+  catch(e){ msg='❌ 안 됨: '+((e&&e.message)||e); }
+  finally{ WBP.busy=false; }
+  stkToast(msg); wbpClose('wbp-more'); if(ok&&WB.cd===cd){ WB.k=(k>=0&&k<wmN(cd))?k:''; WBP.add=true; } wbpRedraw(cd); if(ok&&WB.cd===cd){ var q=document.getElementById('wb-q'); if(q){ try{ q.focus(); }catch(e){} } } }
+function wbpOut(){ var S=WBP.more; if(!S)return; var id=S.id; wbpClose('wbp-more'); wbAct('out',id); }
+(function(){ if(window._wbpWrapped)return; window._wbpWrapped=true;
+  try{ var st=document.createElement('style'); st.id='wbp1203-css'; st.textContent=
+    '#wb-sheet .wbp-tabs,#wb-sheet .wbp-foot{display:none}#wb-sheet.wbp-ph .wbp-pc{display:none}#wb-sheet.wbp-ph .wbp-tabs{display:flex;gap:5px;padding:8px;background:#fff;border-bottom:1px solid #e2e8f0}'
+   +'.wbp-tabs button{flex:1;min-width:0;border:1.5px solid #cbd5e1;background:#fff;border-radius:12px;padding:7px 2px;font-size:15px;font-weight:800;color:#0f172a;line-height:1.25;white-space:nowrap;overflow:hidden}.wbp-tabs button b{display:block;font-size:12px;font-weight:700;color:#64748b}.wbp-tabs button.e{border-style:dashed;color:#94a3b8}.wbp-tabs button.e b{color:#94a3b8;font-size:11px}.wbp-tabs button.on{background:#4f46e5;border-color:#4f46e5;border-style:solid;color:#fff}.wbp-tabs button.on b{color:#e0e7ff}'
+   +'#wb-sheet.wbp-ph .wbp-foot{display:block;padding:8px 10px 10px;background:#fff;border-top:1px solid #e2e8f0}.wbp-foot button{width:100%;min-height:52px;border-radius:14px;font-size:17px;font-weight:800;border:0;background:#4f46e5;color:#fff}.wbp-foot button.b2{background:#fff;color:#0f172a;border:1.5px solid #cbd5e1}'
+   +'#wb-sheet.wbp-ph #wbp-add{display:none}#wb-sheet.wbp-ph.wbp-adding #wbp-add{display:block}#wb-sheet.wbp-ph.wbp-adding #wbp-list{display:none}#wb-sheet.wbp-ph .wb-srch{margin-top:0;border-top:0}#wb-sheet.wbp-ph #wb-in{padding-top:10px}#wb-sheet.wbp-ph .bd{padding-bottom:14px}#wb-sheet.wbp-ph .wb-card .wb-btn.sm{padding:0 11px}'
+   +'.wbp-ov{position:fixed;left:0;right:0;top:0;bottom:0;z-index:960;background:rgba(15,23,42,.55);display:flex;align-items:flex-start;justify-content:center;padding:52px 10px 10px;overflow-y:auto;-webkit-overflow-scrolling:touch}.wbp-pn{background:#fff;border-radius:18px;width:100%;max-width:440px;padding:14px 14px 16px;color:#0f172a;box-shadow:0 12px 40px rgba(15,23,42,.35)}'
+   +'.wbp-t{font-size:16px;font-weight:800;display:flex;align-items:center}.wbp-x{margin-left:auto;border:0;background:#e2e8f0;border-radius:10px;width:40px;height:40px;font-size:17px;font-weight:800;color:#0f172a}.wbp-nm{font-size:14px;font-weight:700;color:#334155;margin-top:6px;line-height:1.3}.wbp-sz{font-size:22px;font-weight:800;color:#4338ca;letter-spacing:-.3px}.wbp-sz small{font-size:13px;font-weight:600;color:#64748b}'
+   +'.wbp-base{font-size:14px;color:#475569;margin-top:10px}.wbp-base b{font-size:17px;color:#0f172a}.wbp-stp{display:flex;align-items:center;gap:10px;margin-top:8px}.wbp-stp button{flex:0 0 76px;height:76px;border:0;border-radius:16px;background:#e2e8f0;font-size:38px;font-weight:800;color:#0f172a}.wbp-stp input{flex:1;min-width:0;height:76px;border:2px solid #4f46e5;border-radius:16px;text-align:center;font-size:40px;font-weight:800;color:#0f172a;background:#fff;-moz-appearance:textfield}.wbp-stp input::-webkit-outer-spin-button,.wbp-stp input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}'
+   +'.wbp-quick{display:flex;gap:6px;margin-top:8px}.wbp-quick button{flex:1;min-width:0;min-height:44px;border:1.5px solid #cbd5e1;background:#fff;border-radius:12px;font-size:14px;font-weight:800;color:#334155;white-space:nowrap}.wbp-diff{margin-top:10px;text-align:center;font-size:15px;font-weight:800;color:#64748b;min-height:22px}.wbp-diff.up{color:#15803d}.wbp-diff.dn{color:#b91c1c}'
+   +'.wbp-acts{display:flex;flex-direction:column;gap:8px;margin-top:12px}.wbp-acts button{min-height:52px;border-radius:14px;border:1.5px solid #cbd5e1;background:#fff;font-size:15px;font-weight:800;color:#0f172a}.wbp-acts button.ok{background:#16a34a;border-color:#16a34a;color:#fff;font-size:16px}'
+   +'.wbp-sec{font-size:13px;font-weight:800;color:#475569;margin:14px 0 6px;border-top:1px solid #e2e8f0;padding-top:12px}.wbp-lines{display:flex;gap:6px;flex-wrap:wrap}.wbp-lines button{flex:1;min-width:64px;min-height:46px;border:1.5px solid #cbd5e1;background:#fff;border-radius:12px;font-size:15px;font-weight:800;color:#0f172a}.wbp-lines button.on{background:#eef2ff;border-color:#4f46e5;color:#4338ca}'
+   +'.wbp-mv{display:flex;gap:8px;align-items:center}.wbp-mv>input{flex:1;min-width:0;height:46px;border:1.5px solid #cbd5e1;border-radius:12px;padding:0 12px;font-size:16px;font-weight:700;color:#0f172a;background:#fff}.wbp-b{width:100%;min-height:46px;margin-top:8px;border:0;border-radius:12px;background:#4f46e5;color:#fff;font-size:15px;font-weight:800}.wbp-b.sm{width:auto;flex:0 0 auto;margin-top:0;padding:0 14px}.wbp-etc{display:flex;flex-direction:column;gap:8px}.wbp-etc button{min-height:46px;border:1.5px solid #cbd5e1;background:#fff;border-radius:12px;font-size:14.5px;font-weight:800;color:#0f172a;text-align:left;padding:0 12px}';
+    document.head.appendChild(st); }catch(e){ console.error('창고지도 폰 화면 모양',e); }
+  wbSheet=function(){ var s=document.getElementById('wb-sheet'); if(s)return s; s=document.createElement('div'); s.id='wb-sheet';
+    s.innerHTML='<div class="pn"><div class="hd"><button onclick="wbClose()">◀ 지도</button><div class="big" id="wb-hd"></div><button onclick="wbNext()">다음 빈 칸 ▶</button></div><div class="wbp-tabs" id="wbp-tabs"></div><div class="bd" id="wb-bd"><div id="wbp-list"><div class="sec wbp-pc">이 칸 모양 · 네모를 누르면 그 줄 것만 보이고 넣을 줄이 됩니다 (다시 누르면 전체)</div><div class="wb-sqs wbp-pc" id="wb-sqs"></div><div class="sec wbp-pc">이 칸에 들어 있는 것</div><div id="wb-in"></div></div>'
+      +'<div id="wbp-add"><div class="wb-srch"><div class="lab">🔍 <em id="wb-cd2"></em> 칸에 넣을 타이어 찾기</div><div class="box"><input id="wb-q" inputmode="search" autocomplete="off" placeholder="예: 2355519, HP71, 금호" oninput="WB.q=this.value;wbResDraw()"><button class="x" onclick="wbpQClear()">✕</button></div><div class="wb-lines" id="wb-lines"></div></div><div id="wb-res"></div></div></div><div class="wbp-foot" id="wbp-foot"></div></div>';
+    document.body.appendChild(s); return s; };
+  var o0=wbOpen; wbOpen=function(cd){ WBP.add=false; wbpClose('wbp-qty'); wbpClose('wbp-more'); try{ if(wbpPhone()&&!WH.zone[cd]&&!wbCellLots(cd,wmCellMap()).length)WBP.add=true; }catch(e){} return o0(cd); };
+  var c0=wbClose; wbClose=function(){ wbpClose('wbp-qty'); wbpClose('wbp-more'); return c0(); };
+  wbSheetDraw=function(soft){ var s=document.getElementById('wb-sheet'), cd=WB.cd; if(!s||!cd||!s.classList.contains('on'))return; var rb=document.getElementById('refresh-banner'), pn=s.querySelector('.pn'); if(pn)pn.style.top=((rb&&rb.classList.contains('on'))?Math.max(0,Math.round(rb.getBoundingClientRect().bottom)):0)+'px';
+    var ph=wbpPhone(); s.classList.toggle('wbp-ph',ph); s.classList.toggle('wbp-adding',ph&&!!WBP.add);
+    var ls=wbCellLots(cd,wmCellMap()), q=ls.reduce(function(a,it){ return a+it.l.q; },0);
+    document.getElementById('wb-hd').innerHTML=stkEsc(cd)+'<small>'+(ls.length?q+'개 · '+ls.length+'건':'빈 칸')+'</small>'; document.getElementById('wb-cd2').textContent=cd;
+    var lsV=(WB.k===''||WB.k==null)?ls:ls.filter(function(it){ return String(it.k)===String(WB.k); }), fHd=(lsV===ls)?'':'<div class="wb-msg" style="padding:6px 12px;text-align:left;color:#4338ca;font-weight:700">'+WM_SN[WB.k]+'줄만 보는 중 · '+lsV.length+'건 (이 칸 전체 '+ls.length+'건) · '+(ph?'위 [전체]를 누르면 다 보여요':'같은 네모를 다시 누르면 전체')+'</div>';
+    document.getElementById('wb-in').innerHTML=ls.length?fHd+(lsV.length?lsV.map(wbpCard).join(''):'<div class="wb-none">'+WM_SN[WB.k]+'줄은 비어 있어요.</div>'):'<div class="wb-none">아직 아무것도 없어요.<br>'+(ph?'아래 [＋ 이 칸에 타이어 넣기]를 눌러 주세요.':'아래에서 타이어를 찾아 넣어 주세요.')+'</div>';
+    wbSqDraw(cd); wbpTabs(cd); wbpFoot();
+    if(ph){ var b=document.getElementById('wb-lines'); if(b)b.innerHTML='<span>넣을 줄: <b>'+((WB.k===''||WB.k==null)?'자동(빈 줄부터)':WM_SN[WB.k]+'줄')+'</b> · 위 줄 단추로 고릅니다</span>'; }
+    var res=document.getElementById('wb-res'); if(soft&&res&&document.activeElement&&res.contains(document.activeElement))return; wbResDraw(); };
+  wmCkQty=async function(id){ wbpQty(id); };
+  var a0=wbAct; wbAct=async function(a,id){ if(a==='more'){ wbpMore(id); return; } return a0(a,id); };
+  var d0=wbDraw; wbDraw=function(){ d0(); try{ if(wbpPhone()){ var h=document.querySelector('#wm-root .wb-hint'); if(h)h.textContent='◀ ▶ 옆으로 밀면 나머지 칸이 보여요 · 칸을 누르면 그 칸이 열립니다'; } }catch(e){} };
+})();
+/* ▲WBP1203 */
 function jsrHas(v){ v=String(v||'').trim(); return v==='재고있음'||(/^\d+$/.test(v)&&+v>0); }
 /* ── 할인율 찾기: 한국 = ② 할인율마스터 한국본사전산 줄(M코드 > 사이즈 > 인치·P수·원산지 > 기본/계절/주문시기 · 수량 조건은 설명에만) · 넥센 = 기본DC가 기준 ── */
 function jsrRateOf(it){ if(!it.main2)return null;
