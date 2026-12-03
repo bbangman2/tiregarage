@@ -17672,7 +17672,7 @@ function stkToggleLogAll(){
   if(stkLogAllDates&&b)b.textContent='⏳ 전체 불러오는 중…';
   stkLoadLogTab().then(function(){ if(b)b.textContent=stkLogAllDates?'✓ 전체 날짜':'전체 날짜 보기'; });
 }
-var STK_LOG_FILTERS=[['출고','📦 출고'],['이동','📍 이동/합치기'],['실사조정','✏️ 실사조정'],['잠금','🔒 잠금'],['전체','전체']];
+var STK_LOG_FILTERS=[['출고','📦 출고·수량 고침'],['이동','📍 이동/합치기'],['실사조정','✏️ 손으로 고친 수량'],['잠금','🔒 잠금'],['전체','전체']];
 // stock_logs는 한 번에 최대 1000건만 와서, range로 페이지 넘기며 maxN까지 모음 (최신순)
 async function stkFetchLogs(maxN){
   var all=[],from=0,page=Math.min(1000,Math.max(200,parseInt(maxN,10)||1000));   // 필요한 만큼만
@@ -18071,9 +18071,9 @@ function stkRenderLogTab(){
   var rows=stkLogRows.filter(function(g){
     var a=g.action||'';
     if(!showAll&&dfilter){var ds=g.ts?kstDateStr(g.ts):'';if(ds!==dfilter)return false;}
-    if(stkLogFilter==='출고'&&a.indexOf('출고')<0&&a.indexOf('재고복구')<0)return false; // 예약·직배송 연결 해제/취소 복원도 출고 탭에 표시
+    if(stkLogFilter==='출고'&&a.indexOf('출고')<0&&a.indexOf('재고복구')<0&&a.indexOf('수량변경')<0&&a.indexOf('실사조정')<0)return false; /* LGF1203 손으로 고친 수량도 이 칸에 */ // 예약·직배송 연결 해제/취소 복원도 출고 탭에 표시
     if(stkLogFilter==='이동'&&!(a.indexOf('이동')>=0||a.indexOf('합치기')>=0||a.indexOf('분리')>=0))return false;
-    if(stkLogFilter==='실사조정'&&a.indexOf('실사')<0)return false;
+    if(stkLogFilter==='실사조정'&&a.indexOf('실사')<0&&a.indexOf('수량변경')<0)return false; /* LGF1203 */
     if(stkLogFilter==='잠금'&&!(a.indexOf('잠금')>=0||a.indexOf('해제')>=0))return false;
     if(q.trim()){var hay=((g.note||'')+' '+(g.user_name||'')+' '+(g.channel||'')+' '+(g.ref||'')+' '+(g.detail||''));
       if(!tgSearchHit(hay,q))return false;} // 검색탭처럼 사이즈·패턴으로도(9/4 호준님) — 붙이면 통짜 정확, 띄우면 토막 AND
@@ -27843,7 +27843,21 @@ async function trkFind(q){ q=String(q||'').trim(); if(!q)return; TRK.busy=true; 
 function trkDots(D){ var m={}; (D.lots||[]).forEach(function(l){ m[trkDotKey(l.dot)]=1; }); (D.rows||[]).forEach(function(r){ if(String(r.dot||'').trim())m[trkDotKey(r.dot)]=1; }); return Object.keys(m).sort(function(a,b){ var x=(a==='DOT누락')?9999:(parseInt(a.slice(0,4),10)||9998), y=(b==='DOT누락')?9999:(parseInt(b.slice(0,4),10)||9998); return x-y||a.localeCompare(b); }); }
 function trkDotQty(D,k){ return (D.lots||[]).filter(function(l){ return trkDotKey(l.dot)===k; }).reduce(function(s,l){ return s+(+l.qty||0); },0); }
 function trkGoStock(pid){ trkClose(); try{ if(typeof gsGo==='function')gsGo('stk',pid); }catch(e){} }
-function trkRender(){ var ov=document.getElementById('trk-ov'); if(!ov)return; var D=TRK.data, p=TRK.p; var E=function(s){ return (typeof stkEsc==='function'?stkEsc:esc)(String(s==null?'':s)); };
+/* ▼TRK1203 (12/3 호준님 "모든 기록을 전부 다 상세하게 이력에서 확인이 가능해야 해") 줄 이력: 연식을 바꾸기 전 옛 연식으로 적힌 기록도 그 줄 기록으로 · 줄 수량 흐름 · 뺌→손고침→취소 복구 겹침 알림. 화면 표시만 */
+function trkRenames(D){ var L=[]; (D.rows||[]).forEach(function(r){ if(String(r.act||'').indexOf('정보수정')<0)return; var m=new RegExp('연식 +([^ ]+)→([^ ]+)').exec(String(r.note||'')); if(m)L.push({ts:String(r.ts||''),old:trkDotKey(m[1]),neu:trkDotKey(m[2])}); }); return L; }
+function trkLineHas(D,r){ if(!TRK.dot)return true; var d=String(r.dot||'').trim(); if(!d)return true; var k=trkDotKey(d); if(k===TRK.dot)return true; var R=D._ren||(D._ren=trkRenames(D)), lab=TRK.dot, ts=String(r.ts||''); for(var i=R.length-1;i>=0;i--){ var c=R[i]; if(c.ts<=ts)break; if(c.neu===lab){ lab=c.old; if(lab===k)return true; } } return false; }   /* 이 기록 뒤에 「k → … → 지금 연식」으로 이름이 바뀌어 온 줄이면 같은 줄 */
+function trkLinePrep(D){ var out={rows:0,old:0,dup:[],calc:null}; if(!TRK.dot)return out; var run=null, outs=[], mans=[];
+  (D.rows||[]).forEach(function(r){ r.lrun=null; r.lgap=false; r.lold=false; r.ldup=''; if(!String(r.dot||'').trim()||!trkLineHas(D,r))return; out.rows++; if(trkDotKey(r.dot)!==TRK.dot){ r.lold=true; out.old++; }
+    var m=new RegExp('(-?[0-9]+) *→ *(-?[0-9]+) *개').exec(String(r.note||'')), before=m?parseInt(m[1],10):null, after=m?parseInt(m[2],10):null, dd=r.d;
+    if(after!=null){ if(run!=null&&before!=null&&before!==run)r.lgap=true; run=after; } else if(dd){ if(run==null)run=0; run+=(dd.kind==='in'?dd.n:-dd.n); }
+    var ck=new RegExp('([0-9]+)개 맞음').exec(String(r.note||'')); if(ck&&run!=null&&parseInt(ck[1],10)!==run)r.lgap=true;
+    r.lrun=run;
+    if(r.manual)mans.push(r);
+    if(dd&&dd.kind==='out'&&r.cancelled)outs.push({r:r,n:Math.abs(dd.n),used:false});
+    if(dd&&dd.kind==='in'&&String(r.act||'').indexOf('취소')>=0){ for(var i=outs.length-1;i>=0;i--){ var o=outs[i]; if(o.used||o.n!==Math.abs(dd.n))continue; o.used=true; var mid=mans.filter(function(x){ return String(x.ts)>String(o.r.ts)&&String(x.ts)<String(r.ts); }); if(mid.length){ r.ldup='뺀 뒤('+trkKo(o.r.ts)+') 손으로 수량을 고친 기록이 있는데 취소 복구로 또 +'+Math.abs(dd.n); mid.forEach(function(x){ x.ldup='주문으로 뺀 것('+trkKo(o.r.ts)+' −'+o.n+')이 살아 있는 동안 손으로 고침 — 그 주문이 취소되면서 +'+o.n+' 이 또 더해짐'; }); out.dup.push({out:o.r,man:mid,back:r,n:o.n}); } break; } }
+  }); out.calc=run; return out; }
+/* ▲TRK1203 */
+function trkRender(){ var ov=document.getElementById('trk-ov'); if(!ov)return; var D=TRK.data, p=TRK.p; var LP=(D&&!D.err&&D.rows&&TRK.dot)?trkLinePrep(D):null; var E=function(s){ return (typeof stkEsc==='function'?stkEsc:esc)(String(s==null?'':s)); };
   var h='<div class="trk-box"><div class="trk-hd"><input id="trk-q" value="'+E(TRK.q||(p&&TRK.pid?trkTitle(p):''))+'" placeholder="사이즈·패턴·코드 — 다른 타이어로 바로 (예 2355519 · KC55 145 13)" onkeydown="if(event.key===\'Enter\')trkFind(this.value)"><button class="trk-b pri" onclick="trkFind(document.getElementById(\'trk-q\').value)">🔎</button><span class="trk-x" onclick="trkClose()">✕</span></div><div class="trk-body">';
   if(TRK.busy)h+='<div class="trk-note">읽는 중…</div>';
   else if(TRK.picks){ h+='<div class="trk-note">상품 '+TRK.picks.length+'개 — 하나 고르세요'+(TRK.picks.length>=60?' (60개까지만)':'')+'</div>'+(TRK.picks.length?TRK.picks.map(function(x){ return '<div class="trk-pick" onclick="trkLoad(\''+x.id+'\')"><b>'+E([x.brand,x.name,x.code,x.size,x.ply].filter(Boolean).join(' '))+'</b><span>'+(x.cur===''?'':'재고 '+x.cur+'개')+'</span></div>'; }).join(''):'<div class="trk-note">재고방에 없는 타이어예요</div>'); }
@@ -27851,17 +27865,18 @@ function trkRender(){ var ov=document.getElementById('trk-ov'); if(!ov)return; v
   else if(D){ var diff=(D.calc==null)?null:(D.cur-D.calc); var dots=D.lots.filter(function(l){return +l.qty;}).map(function(l){return (l.dot||'DOT?')+' '+l.qty+'개'+(l.loc&&l.loc!=='U'?' '+l.loc:'');}).join(' · ');
     h+='<div class="trk-t">🔍 '+E(trkTitle(p))+' <span>'+E(p.source||'')+(dots?' · 재고칸: '+E(dots):'')+'</span> <button class="trk-b" onclick="trkGoStock(\''+E(p.id)+'\')">🛞 재고방 카드로</button></div>';
     h+='<div class="trk-fl" style="margin-bottom:8px"><span style="font-size:13px;font-weight:900;color:#fff;background:'+(TRK.dot?'#3730a3':'#475569')+';border-radius:999px;padding:3px 11px">'+E(TRK.dot?((TRK.dot==='DOT누락'?'DOT누락':TRK.dot+'년식')+' 줄 이력 · 지금 '+trkDotQty(D,TRK.dot)+'개'):'상품 전체 이력 · '+D.cur+'개')+'</span><span style="font-size:11px;color:#64748b">연식(재고표 줄)마다 버튼이 따로 — 다른 연식은 카드에서 그 연식 버튼을</span></div>';   /* (11/5 호준님) 창 안에서 칩으로 바꾸지 않음 */
-    if(TRK.dot)h+='<div class="trk-sum"><div class="g"><b>'+trkDotQty(D,TRK.dot)+'개</b><span>'+E(TRK.dot==='DOT누락'?'DOT누락':TRK.dot+'년식')+' 지금 재고표 수량</span></div><div><b>'+D.rows.filter(function(r){return trkDotKey(r.dot)===TRK.dot;}).length+'건</b><span>이 연식 기록</span></div><div><b>'+D.rows.filter(function(r){return !String(r.dot||'').trim();}).length+'건</b><span>연식 표시 없는 기록(상품 공통)</span></div></div>';
+    if(TRK.dot)h+='<div class="trk-sum"><div class="g"><b>'+trkDotQty(D,TRK.dot)+'개</b><span>'+E(TRK.dot==='DOT누락'?'DOT누락':TRK.dot+'년식')+' 지금 재고표 수량</span></div><div><b>'+(LP?LP.rows:0)+'건</b><span>이 줄 기록'+(LP&&LP.old?' (옛 연식으로 적힌 '+LP.old+'건 포함)':'')+'</span></div><div><b>'+D.rows.filter(function(r){return !String(r.dot||'').trim();}).length+'건</b><span>연식 표시 없는 기록(상품 공통)</span></div></div>';
     else h+='<div class="trk-sum"><div class="g"><b>'+D.cur+'개</b><span>지금 재고표 수량</span></div><div><b>'+(D.calc==null?'—':D.calc+'개')+'</b><span>기록으로 계산한 수량</span></div><div class="'+(diff?'b':'g')+'"><b>'+(diff==null?'—':(diff>0?'+':'')+diff)+'</b><span>차이 (재고표 − 기록)</span></div><div class="'+(D.miss.length?'b':'g')+'"><b>'+D.miss.length+'건</b><span>완료됐는데 차감 없음</span></div><div><b>'+D.rows.length+'건</b><span>기록'+(D.rows.length?' ('+trkKo(D.rows[0].ts).slice(0,5)+'~)':'')+'</span></div></div>';
     var man=D.rows.filter(function(r){return r.manual;}).length;
     h+='<div class="trk-tabs"><a class="'+(TRK.tab===0?'on':'')+'" onclick="TRK.tab=0;trkRender()">🕘 흐름</a><a class="'+(TRK.tab===1?'on':'')+'" onclick="TRK.tab=1;trkRender()">🔴 안 뺀 것 대조 '+D.miss.length+'</a><a class="'+(TRK.tab===2?'on':'')+'" onclick="TRK.tab=2;trkRender()">✏️ 손으로 고친 것 '+man+'</a></div>';
-    if(TRK.tab===0||TRK.tab===2){ if(TRK.tab===0)h+='<div class="trk-fl"><span class="c '+(TRK.who===''?'on':'')+'" onclick="TRK.who=\'\';trkRender()">전원</span>'+D.people.map(function(w){ return '<span class="c '+(TRK.who===w?'on':'')+'" onclick="TRK.who=\''+E(w).replace(/'/g,'')+'\';trkRender()">'+E(w)+'</span>'; }).join('')+'<i></i><span class="c '+(TRK.kind===''?'on':'')+'" onclick="TRK.kind=\'\';trkRender()">전부</span><span class="c '+(TRK.kind==='in'?'on':'')+'" onclick="TRK.kind=\'in\';trkRender()">들어온 것</span><span class="c '+(TRK.kind==='out'?'on':'')+'" onclick="TRK.kind=\'out\';trkRender()">나간 것</span></div><div class="trk-note">'+(TRK.dot?'<b>'+E(TRK.dot==='DOT누락'?'DOT누락':TRK.dot+'년식')+' 줄 기록만</b> (연식 표시 없는 상품 공통 기록은 같이 보임 · 남은 수량 계산은 상품 전체에서만). ':'')+'시각 · 사람 · 동작 · ±개수 · <b>그때까지 남은 수량(기록 계산)</b> · 연식·칸·채널. 노란 줄 = 손으로 수량 고침(실사). ⚠ = 그 시점 화면 수량과 기록 계산이 달랐음(오차가 생긴 지점).</div>';
+    if(TRK.tab===0||TRK.tab===2){ if(TRK.tab===0)h+='<div class="trk-fl"><span class="c '+(TRK.who===''?'on':'')+'" onclick="TRK.who=\'\';trkRender()">전원</span>'+D.people.map(function(w){ return '<span class="c '+(TRK.who===w?'on':'')+'" onclick="TRK.who=\''+E(w).replace(/'/g,'')+'\';trkRender()">'+E(w)+'</span>'; }).join('')+'<i></i><span class="c '+(TRK.kind===''?'on':'')+'" onclick="TRK.kind=\'\';trkRender()">전부</span><span class="c '+(TRK.kind==='in'?'on':'')+'" onclick="TRK.kind=\'in\';trkRender()">들어온 것</span><span class="c '+(TRK.kind==='out'?'on':'')+'" onclick="TRK.kind=\'out\';trkRender()">나간 것</span></div><div class="trk-note">'+(TRK.dot?'<b>'+E(TRK.dot==='DOT누락'?'DOT누락':TRK.dot+'년식')+' 줄의 모든 기록</b> (연식을 바꾸기 전 옛 연식으로 적힌 기록 · 연식 표시 없는 상품 공통 기록도 같이 보임 · 수량은 이 줄 기록으로 계산). ':'')+'시각 · 사람 · 동작 · ±개수 · <b>그때까지 남은 수량(기록 계산)</b> · 연식·칸·채널. 노란 줄 = 손으로 수량 고침(실사). ⚠ = 그 시점 화면 수량과 기록 계산이 달랐음(오차가 생긴 지점).</div>';
       else h+='<div class="trk-note">손으로 수량을 고친 기록만. "13→13 (시작값 22)"처럼 시작값과 화면값이 다르면 두 사람이 같은 칸을 동시에 고친 흔적.</div>';
-      var L=D.rows.slice().reverse().filter(function(r){ if(TRK.dot&&String(r.dot||'').trim()&&trkDotKey(r.dot)!==TRK.dot)return false; if(TRK.tab===2)return r.manual; if(TRK.who&&r.who!==TRK.who)return false; if(TRK.kind&&!(r.d&&r.d.kind===TRK.kind))return false; return true; });
+      var L=D.rows.slice().reverse().filter(function(r){ if(TRK.dot&&String(r.dot||'').trim()&&!trkLineHas(D,r))return false; if(TRK.tab===2)return r.manual; if(TRK.who&&r.who!==TRK.who)return false; if(TRK.kind&&!(r.d&&r.d.kind===TRK.kind))return false; return true; });
+      if(LP&&LP.dup.length&&TRK.tab===0)h+='<div class="trk-note" style="background:#fef2f2;border:1.5px solid #fca5a5;color:#991b1b;font-weight:800">⚠ 이 줄에서 「주문으로 뺌 → 손으로 수량 고침 → 그 주문 취소로 자동 복구」가 '+LP.dup.length+'번 겹쳤어요 — '+LP.dup.map(function(x){ return trkKo(x.out.ts)+' −'+x.n+' → '+x.man.map(function(m){ return trkKo(m.ts)+' '+E(m.who)+' 손고침'; }).join(' · ')+' → '+trkKo(x.back.ts)+' 취소 +'+x.n; }).join(' / ')+'. 수량이 실제보다 많을 수 있으니 실물을 세어 확인해 주세요.</div>';
       if(!L.length)h+='<div class="trk-note">기록 없음</div>';
       h+=L.map(function(r){ var dd=r.d; var sign=dd?((dd.kind==='in'?'+':'−')+Math.abs(dd.n)):''; var cls=(dd?dd.kind:'etc')+(r.manual?' man':'')+(r.cancelled?' xx':'');
         var link=''; if(/직배송/.test(r.note+r.ref))link='📮 직배송'; else if(r.ch==='핑배송'||/핑/.test(r.ref))link='🛒 핑'; else if(/예약|장착/.test(r.ch))link='📅 예약'; else if(/스팜/.test(r.ref))link='🧾 스팜'; else if(r.item)link='📦 입고분';
-        return '<div class="trk-ev '+cls+'"><div class="c1"><b>'+E(trkKo(r.ts))+'</b><span>'+E(r.who)+'</span></div><div class="c2"><span class="a">'+E(r.act)+'</span>'+(r.cancelled?' <em class="x">취소됨</em>':'')+(r.manual?' <em class="m">손으로 고침</em>':'')+'<div class="n">'+E(r.note.slice(0,120))+(r.ref&&r.note.indexOf(r.ref)<0?' · '+E(r.ref.slice(0,40)):'')+'</div></div><div class="c3"><span class="dl '+(dd?dd.kind:'')+'">'+sign+'</span><span class="run">'+((r.run==null||TRK.dot)?'':r.run+'개')+((r.jump&&!TRK.dot)?' <i title="그때 화면 수량과 기록 계산이 달라 화면 값으로 맞춤">⚠</i>':'')+'</span></div><div class="c4">'+(r.dot?E(r.dot)+'년 · ':'')+E(r.loc==='U'?'미배치':r.loc)+(r.ch?' · '+E(r.ch):'')+(link?' · <b>'+link+'</b>':'')+'</div></div>'; }).join(''); }
+        return '<div class="trk-ev '+cls+'"><div class="c1"><b>'+E(trkKo(r.ts))+'</b><span>'+E(r.who)+'</span></div><div class="c2"><span class="a">'+E(r.act)+'</span>'+(r.cancelled?' <em class="x">취소됨</em>':'')+(r.manual?' <em class="m">손으로 고침</em>':'')+((TRK.dot&&r.lold)?' <em class="m" style="background:#e0e7ff;color:#3730a3">당시 '+E(r.dot)+'년식으로 적힘</em>':'')+'<div class="n">'+E(r.note.slice(0,200))+((TRK.dot&&r.ldup)?'<div style="color:#b91c1c;font-weight:800">⚠ '+E(r.ldup)+'</div>':'')+(r.ref&&r.note.indexOf(r.ref)<0?' · '+E(r.ref.slice(0,40)):'')+'</div></div><div class="c3"><span class="dl '+(dd?dd.kind:'')+'">'+sign+'</span><span class="run">'+(TRK.dot?((r.lrun==null||!String(r.dot||'').trim())?'':r.lrun+'개'+(r.lgap?' <i title="그때 화면 수량과 이 줄 기록 계산이 달랐음">⚠</i>':'')):(r.run==null?'':r.run+'개'))+((r.jump&&!TRK.dot)?' <i title="그때 화면 수량과 기록 계산이 달라 화면 값으로 맞춤">⚠</i>':'')+'</span></div><div class="c4">'+(r.dot?E(r.dot)+'년 · ':'')+E(r.loc==='U'?'미배치':r.loc)+(r.ch?' · '+E(r.ch):'')+(link?' · <b>'+link+'</b>':'')+'</div></div>'; }).join(''); }
     else { h+='<div class="trk-note">같은 타이어의 <b>예약·직배송 카드·택배 카드</b>를 모아 차감됐는지 짝을 맞춥니다. 재고 연결된 예약은 연결로 판정, 연결 없는 완료 예약과 출처 \'창고\' 카드는 같은 날 같은 개수 출고 기록과 짝. 거래처 직배송(출처≠창고)은 뺌. 🔴 = 완료됐는데 뺀 기록 없음.</div>';
       if(!D.checks.length)h+='<div class="trk-note">최근 120일 안에 이 타이어의 예약·카드가 없어요</div>';
       h+=D.checks.map(function(c){ var st=c.ok?'ok':(c.done?'miss':'wait'); return '<div class="trk-ck '+st+'"><div class="c1"><b>'+E(String(c.date||'').slice(5))+'</b><span>'+E(c.kind)+(c.who?' · '+E(c.who):'')+'</span></div><div class="c2">'+E(c.txt)+(c.by?' <span class="by">'+E(c.by)+'</span>':'')+'</div><div class="c3">'+(c.ok?'✅ '+E(c.how):(c.done?'🔴 '+E(c.how):'⏳ '+E(c.how)))+'</div><div class="c4">'+(st==='miss'?'<button class="trk-b red" onclick="trkGoStock(\''+E(p.id)+'\')">📦 재고방에서 빼기</button>':'')+'</div></div>'; }).join(''); } }
@@ -28229,7 +28244,7 @@ var KRV={rows:[],marks:{},at:0,busy:false,err:'',open:false,oldOpen:false,saving
 function krvNo(memo){ var s=String(memo||''), i=s.indexOf('회수송장'); if(i<0)return ''; var out=''; for(var k=i+4;k<s.length;k++){ var c=s.charAt(k); if(c>='0'&&c<='9')out+=c; else if(out)break; else if(k-i>12)break; } return out.length>=10?out:''; }
 async function krvLoad(){ if(KRV.busy)return; KRV.busy=true; KRV.err='';
   try{ var t=getTodayISO(), lo=jhAddDay(t,-60);
-    var q=await sbKd.from('kd_waybills').select('waybill_no,date_str,reg_dt,deli_date,status,return_status,arrive_branch,prod_name,qty,recv_name,memo').like('memo','%회수송장%').gte('date_str',lo).order('date_str',{ascending:true}).order('waybill_no',{ascending:true}).limit(500); if(q&&q.error)throw q.error;
+    var q=await sbKd.from('kd_waybills').select('waybill_no,date_str,reg_dt,deli_date,status,return_status,arrive_branch,prod_name,qty,recv_name,memo').like('memo','%회수송장%').order('date_str',{ascending:true}).order('waybill_no',{ascending:true}).range(0,999); if(q&&q.error)throw q.error;   /* KRA1203 (12/3 호준님 "회수송장이 있는 것들은 전부 다 실물타이어방에서 보이는 걸로") 보낸 날 60일 제한을 뺌 — 1,000줄이 꽉 차면 다음 쪽도 */ for(var _kp=1;_kp<20&&(q.data||[]).length===_kp*1000;_kp++){ var q2=await sbKd.from('kd_waybills').select('waybill_no,date_str,reg_dt,deli_date,status,return_status,arrive_branch,prod_name,qty,recv_name,memo').like('memo','%회수송장%').order('date_str',{ascending:true}).order('waybill_no',{ascending:true}).range(_kp*1000,_kp*1000+999); if(q2&&q2.error)throw q2.error; q.data=(q.data||[]).concat(q2.data||[]); }
     var rows=(q.data||[]).map(function(r){ r._rn=krvNo(r.memo); return r; }).filter(function(r){ return r._rn&&r.status!=='삭제됨'; });
     var m=await sb.from('settings').select('value').eq('key','kd_ret_marks').maybeSingle(); if(m&&m.error)throw m.error; var v=m&&m.data?m.data.value:null;
     KRV.rows=rows; KRV.marks=(v&&typeof v==='object'&&!Array.isArray(v))?v:{}; KRV.at=Date.now();
@@ -29458,7 +29473,7 @@ async function krcSeenSync(){ if(KRC.seenBusy||KRV.err||!(KRV.rows&&KRV.rows.len
   try{ var q=await sb.from('settings').select('value').eq('key',KRC_SEEN_KEY).maybeSingle(); if(q&&q.error)throw q.error; var has=!!(q&&q.data), M=(has&&q.data.value&&typeof q.data.value==='object'&&!Array.isArray(q.data.value))?q.data.value:{};
     var add=KRV.rows.filter(function(r){ return !(r._rn in M); });
     if(add.length&&me){ var now=new Date().toISOString(), cur={}; KRV.rows.forEach(function(r){ cur[r._rn]=1; }); Object.keys(M).forEach(function(k){ if(!cur[k])delete M[k]; });   /* 60일 지나 목록에서 빠진 것은 지움 */
-      add.forEach(function(r){ M[r._rn]=has?now:'old'; });   /* 맨 처음 한 번: 그때 이미 있던 것은 언제 찍혔는지 모름 */
+      var _lo60=jhAddDay(getTodayISO(),-60); add.forEach(function(r){ M[r._rn]=(has&&String(r.date_str||'')>=_lo60)?now:'old'; });   /* KRA1203 60일보다 옛 송장은 처음 봐도 '기록 전부터' */   /* 맨 처음 한 번: 그때 이미 있던 것은 언제 찍혔는지 모름 */
       var w=await sb.from('settings').upsert({key:KRC_SEEN_KEY,value:M,updated_at:now},{onConflict:'key'}); if(w&&w.error)throw w.error; }
     KRC.seen=M; KRC.seenErr=''; }
   catch(e){ KRC.seenErr=String(e&&e.message||e); console.error('경동 회수: 회수송장 본 날 기록',e); }
@@ -29888,6 +29903,55 @@ async function pgxPatsBg(co){ if(PGX.pBusy[co])return; PGX.pBusy[co]=1;
     var had=!!O.pats[co]; await _pp.apply(this,arguments); var P=O.pats[co]; if(!had&&P&&!P.err&&P.list&&P.list.length)pgxPatsPut(co,P.list); };
 })();
 /* ▲PGX1202 */
+/* ▼PNM1203 (12/3 호준님 "택배송장 출력할 때 [---] 이 부분을 메모로 보내고 품목명이 더 많이 보였으면 · 메모에 꼭 제품번호와 함께 남겨줘, 전부 해당 없어도 그렇게 표시 · 넘치는 줄은 들어가는 데까지 넣고 · 제품번호 [---] 나머지 이런 순서로")
+   ① 표시 [EV 흡 런]은 품목명에서 빼고 송장 메모 칸(24번째)에 — 순서: 제품번호 → 표시 → 품목명에 못 들어간 글자 → 그 밖의 메모(전과 같은 순서).
+   ② 한도(54칸, 주문처 글자 몫 제외)를 넘으면: 패턴 속 EV·흡음재 글자 빼기 → '년' 빼기 → 브랜드 빼기 → 패턴 이름을 앞에서부터 들어가는 낱말까지(코드는 꼭 남김 · 자리가 남으면 브랜드를 다시 넣음).
+      못 들어간 낱말·브랜드는 메모로. 이름을 코드 하나로 통째 바꾸던 것(11/3)과 메모에 이름을 통째로 한 번 더 적던 것(11/14 LNM1114)은 이 규칙으로 바뀜.
+   ③ 전기차 차 이름(EVC1124)은 전처럼 표시에 EV가 있으면 안 붙임 — 표시가 메모로 갔어도 같은 조건.
+   옛 규칙 함수는 PNM_OLD_BUILD 에 그대로 둠(비교·되돌리기용). 거래처 양식·패턴을 못 찾은 줄(예전 방식)과 다시 접수(_kdRows)는 손대지 않음. */
+var PN_MARK='', PN_REST='', PNM_OLD_BUILD=null;
+(function(){ if(window._pnmWrapped)return; window._pnmWrapped=true;
+  var WS=new RegExp('['+String.fromCharCode(9,10,13,32)+']+','g');
+  if(typeof pnBuild!=='function'||typeof dlvParcelRows!=='function'){ console.error('PNM1203: 품목명 함수를 못 찾음 — 아무것도 안 바꿈'); return; }
+  PNM_OLD_BUILD=pnBuild;
+  pnBuild=function(ab,mark,brand,pat,size,ply,yy,qty){
+    PN_MARK=String(mark||'').trim(); PN_REST=''; PN_CUT=null;
+    var P=String(pat||'').replace(WS,' ').trim().split(' ').filter(Boolean), Y=yy, B=brand;
+    var j=function(){ return [ab,B,P.join(' '),size,ply,Y,qty].filter(function(x){ return x!==''&&x!=null; }).join(' ').replace(WS,' ').trim(); };
+    var fit=function(s){ return pnW(s)<=PNAME_MAX; };
+    var s=j(); if(fit(s))return s;
+    var P2=P.filter(function(w){ return !PN_FEAT_RE.test(w); }); if(P2.length)P=P2; s=j(); if(fit(s))return s;
+    Y=String(Y||'').replace(/년$/,''); s=j(); if(fit(s))return s;
+    var bs=String(brand||'').trim();
+    if(bs){ B=''; s=j(); if(fit(s)){ PN_REST=bs; return s; } }
+    /* 여기부터: 브랜드를 빼도 넘는 줄 — 낱말을 앞에서부터 들어가는 데까지, 코드는 꼭 남김 */
+    var cd=''; try{ cd=pnCodeOf(P.join(' '))||''; }catch(e){ cd=''; }
+    var ci=-1, i;
+    if(cd){ for(i=P.length-1;i>=0;i--){ if(P[i].toUpperCase()===cd){ ci=i; break; } }
+      if(ci<0){ for(i=P.length-1;i>=0;i--){ var u=P[i].toUpperCase(), k=u.indexOf('('+cd+')'); if(k>=0){ var parts=[P[i].slice(0,k),cd,P[i].slice(k+cd.length+2)].filter(Boolean); P.splice.apply(P,[i,1].concat(parts)); ci=i+parts.indexOf(cd); break; } } } }
+    var all=P.slice(), cand=[]; all.forEach(function(w,x){ if(x!==ci)cand.push(x); });
+    var pick=function(n){ var keep={}; cand.slice(0,n).forEach(function(x){ keep[x]=1; }); if(ci>=0)keep[ci]=1; return all.filter(function(w,x){ return keep[x]; }); };
+    var best=-1, n;
+    for(n=cand.length;n>=0;n--){ if(n===0&&ci<0)break; P=pick(n); s=j(); if(fit(s)){ best=n; break; } }
+    if(best<0){ P=(ci>=0)?pick(0):all.slice(); best=(ci>=0)?0:cand.length; s=j(); }   /* 아무리 줄여도 넘는 줄 — 전처럼 접수 미리보기 맨 위에서 손으로 */
+    var cut=cand.slice(best).map(function(x){ return all[x]; }), backB=false;
+    if(bs&&fit(s)){ B=brand; var s2=j(); if(fit(s2)){ s=s2; backB=true; } else B=''; }
+    PN_REST=((bs&&!backB)?[bs]:[]).concat(cut).join(' ');
+    return s; };
+  if(typeof dlvMemoExtra==='function'){ var _dme=dlvMemoExtra; dlvMemoExtra=function(c,nm){ return _dme.call(this,c,String(nm||'')+(PN_MARK?' '+PN_MARK:'')); }; }
+  var _dprP=dlvParcelRows; dlvParcelRows=function(list){ var out=[], self=this;
+    (list||[]).forEach(function(c){
+      if(c&&c._kdRows){ _dprP.call(self,[c]).forEach(function(r){ out.push(r); }); return; }   /* 다시 접수 — 적혀 있던 품목명·메모 그대로 */
+      PN_MARK=''; PN_REST=''; var rows=_dprP.call(self,[c]); var mk=PN_MARK, rest=PN_REST; PN_MARK=''; PN_REST='';
+      var ins=[mk,rest].filter(Boolean).join(' ');
+      if(ins){ var pno=String((c&&c.code)||'').replace(WS,'').trim(); if(!pno&&c&&c.channel==='ping'&&c.raw_line){ try{ pno=pingPnoOfKey(c.raw_line)||''; }catch(e){ pno=''; } }
+        rows.forEach(function(r){ var m=String(r[23]==null?'':r[23]).trim(); if(mk&&m.indexOf(mk)>=0){ return; }   /* 이미 들어 있으면 두 번 안 넣음 */
+          var at=pno?m.indexOf(pno):-1;
+          r[23]=(at>=0)?(m.slice(0,at+pno.length)+' '+ins+m.slice(at+pno.length)).replace(WS,' ').trim():(ins+(m?' '+m:'')); }); }
+      rows.forEach(function(r){ out.push(r); }); });
+    return out; };
+})();
+/* ▲PNM1203 */
 /* ▼TFD1203 (12/3 호준님 "야 이거 왜 이러냐 이런 일이 생기면 안 돼 · 거래처양식 바로 수정해줘" — 거래처 주문 화면을 열어 둔 사이 직배송방 날짜가 오늘이 아니게 되면(밤을 넘김 · 다른 날짜·기간 보기 · 다른 방으로 감)
    저장이 「직배송방에서 오늘 날짜를 보고 있을 때만 저장할 수 있어요」로 막혔음. 이 화면에서는 날짜를 바꿀 길도 안 보임.
    저장을 누르면: 직배송방이 아니면 직배송방으로, 날짜가 오늘이 아니면 오늘로 스스로 맞추고(오늘 치를 다 읽은 뒤) 그대로 저장. 적은 내용은 그대로.
@@ -29932,6 +29996,297 @@ async function pgxPatsBg(co){ if(PGX.pBusy[co])return; PGX.pBusy[co]=1;
     tfmOpen=function(){ try{ if(tfmCan()&&!dlvEditable())goToday(); }catch(e){ console.error(e); } return _to.apply(this,arguments); }; }
 })();
 /* ▲TFD1203 */
+/* ▼RCV1203 (12/3 호준님 "직배송방에 회수/수거 용으로 집어넣을수있는 기능이 필요하다 · 이게 반품교환방에서 진행해야하는내용이된다 · 회수는 기존의 카드와는 색상이 달라야한다 · 직배송으로 나간것들중에 회수를 해야하는것도 코스짤때 포함 ·
+   주문방 택배방에서 반품을눌렀을때 반품교환방에 등록되면서 직배송으로나갔던건 직배송방에 회수카드로 · 택배로 나갔던거라고 할지라도 직배송으로 회수카드를 만드는것도 가능하게 · 회수카드들은 택배전환에들어가더라도 절대로 경동으로 등록되지않아")
+   ① 회수 카드 = 직배송방 카드 한 장(새 저장 칸 없음). 표식은 손으로 못 고치는 칸 raw_line = 「회수카드 + 반품교환방 줄 번호」, 제품 글 앞에 「↩회수 」(raw_line을 안 읽는 화면용 · 지워지면 다시 붙임). 채널 값은 있던 것(tel)을 씀.
+   ② 만드는 길 셋: 반품 접수 창의 체크 칸(직배송으로 나간 것이면 켜져 있음 · 택배로 나간 것은 꺼져 있고 켤 수 있음) · 반품교환방 줄 상세의 [회수 카드 만들기] · 직배송방 [↩ 회수 추가](반품 줄과 카드를 같이 만듦). 항상 반품교환방 줄이 먼저 있고 카드는 그 줄에 매달림.
+   ③ 색: 초록 점선 테두리·연초록 바탕·초록 번호 칸(기존 「반품 필요」 장미색 강조와 다르게 — 회수 카드에는 그 장미색을 안 입힘). 딱지 「↩ 회수」. 재고 연결 칸·미연결 배지·출고지 빈칸 경고는 안 보임(나가는 타이어가 아니므로). 실물타이어방 「나갈 타이어」에도 안 나옴.
+   ④ 경동: 접수 진입(kdRcptRun)에서 회수 카드를 빼고 알림 · 경동 양식 줄 만들기(dlvParcelRows)도 회수 카드는 줄을 안 만듦 → 택배 전환 탭에 있어도 접수 안 됨.
+   ⑤ 회수 카드를 완료하면 반품교환방 줄에 입고일(=회수됨)을 적음(기록 남김 · 시트에도 감). 완료취소를 누르면 그때 적은 입고일만 지움.
+   되돌리기: python -I patch_1202zg_blk.py RCV1203 rcv1203_block.js undo test */
+var RCV={TAG:'회수카드 ',PRE:'↩회수 ',ret:{},rsig:'',cards:{},csig:'',at:0,p:null,busy:false,syncing:false,again:false,forceOn:false,err:'',cerr:''};
+function rcvRid(c){ var k=String((c&&c.raw_line)||''); return k.indexOf(RCV.TAG)===0?k.slice(RCV.TAG.length).trim():''; }
+function rcvIs(c){ if(!c)return false; return !!rcvRid(c)||String(c.tire||'').indexOf(RCV.PRE)===0; }
+function rcvMD(d){ d=String(d||''); return d.length>=10?(d.slice(5,7)+'/'+d.slice(8,10)):d; }
+function rcvToast(m){ try{ if(typeof stkToast==='function')stkToast(m); else console.log(m); }catch(e){} }
+function rcvTrim(v){ return String(v==null?'':v).trim(); }
+function rcvRet(c){ var rid=rcvRid(c); if(!rid)return null; var R=RCV.ret[rid]; if(R)return R; try{ var L=(typeof RXM!=='undefined'&&RXM&&RXM.rows)||[]; for(var i=0;i<L.length;i++){ if(String(L[i].id)===rid)return L[i]; } }catch(e){} try{ if(typeof rtRow==='function'){ var x=rtRow(rid); if(x)return x; } }catch(e){} return null; }
+function rcvAddr(s){ s=rcvTrim(s); var m=new RegExp('^([0-9]{5}) +(.+)$').exec(s); return m?{zip:m[1],addr:m[2]}:{zip:'',addr:s}; }
+function rcvKstDay(iso){ try{ if(!iso)return ''; var t=new Date(iso).getTime(); if(!isFinite(t))return ''; return new Date(t+9*3600000).toISOString().slice(0,10); }catch(e){ return ''; } }
+function rcvLastLog(R,root){ var L=(R&&Array.isArray(R.logs))?R.logs:[]; for(var i=L.length-1;i>=0;i--){ var l=L[i]; if(l&&(l.rcv==='in'||l.rcv==='out')&&String(l.card)===String(root))return l; } return null; }
+function rcvLocal(rid,up){ try{ var loc=(typeof rtRow==='function')?rtRow(rid):null; if(loc)Object.assign(loc,up); }catch(e){} try{ if(RCV.ret[rid])Object.assign(RCV.ret[rid],up); }catch(e){} }
+
+/* 색 */
+(function(){ try{ if(document.getElementById('rcv-css'))return; var st=document.createElement('style'); st.id='rcv-css';
+  st.textContent='.dcard.rcv-card{background:#ecfdf5!important;border:2px dashed #047857!important;box-shadow:inset 7px 0 0 #047857!important}.dcard.rcv-card.selected{border-style:solid!important;box-shadow:inset 7px 0 0 #047857,0 0 0 3px rgba(4,120,87,.28)!important}.dcard.rcv-card .dc-num{background:#047857!important}.dcard.rcv-card.done .dc-num{background:var(--text3)!important}.dcard.rcv-card .dtag{background:#047857!important}'
+    +'.rcv-n{font-size:11.5px;font-weight:800;color:#065f46;background:#d1fae5;border-radius:6px;padding:3px 8px;margin:4px 0;display:inline-block}'
+    +'.rcv-chk{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px;padding:8px 10px;border:2px dashed #047857;background:#ecfdf5;border-radius:10px;font-weight:800;color:#065f46;font-size:13px;cursor:pointer}.rcv-chk input{width:18px;height:18px}.rcv-chk i{font-style:normal;font-weight:600;color:#047857;font-size:11.5px}'
+    +'.rcv-line{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:8px;padding-top:8px;border-top:1px dashed #6ee7b7}.rcv-tag{background:#d1fae5!important;color:#065f46!important}';
+  document.head.appendChild(st); }catch(e){ console.error('회수 카드 색',e); } })();
+
+/* 회수 카드 만들기 — R = 반품교환방 줄 */
+async function rcvMake(R){ if(!R||!R.id)throw new Error('반품교환방 줄을 못 찾았어요'); if(!me)throw new Error('로그인이 필요해요'); if(RCV.busy){ rcvToast('회수 카드를 만드는 중이에요 — 잠시만요'); return null; } RCV.busy=true;
+  try{ var dr=(typeof tfmRoom==='function')?tfmRoom():null; if(!dr)throw new Error('직배송방을 못 찾았어요');
+    var key=RCV.TAG+R.id, ds=getTodayISO(), who=(me&&me.name)||'?', now=new Date().toISOString();
+    var ex=await sb.from('deliveries').select('id,date_str,tab,done,cancelled').eq('raw_line',key).order('date_str',{ascending:false}).order('id',{ascending:false}).limit(60); if(ex.error)throw ex.error;
+    var live=(ex.data||[]).filter(function(x){ return !x.cancelled&&!x.done; });
+    if(live.length){ rcvToast('이미 회수 카드가 있어요 — 직배송방 '+rcvMD(live[0].date_str)+' (새로 만들지 않음)'); try{ rcvCardsLoad(true); }catch(e){} return {dup:true,card:live[0]}; }
+    var so=Date.now()%100000; try{ var mx=await sb.from('deliveries').select('sort_order').eq('room_id',dr.id).eq('date_str',ds).eq('tab','deliv'); var arr=((mx&&mx.data)||[]).map(function(x){ return parseInt(x.sort_order,10)||0; }); so=(arr.length?Math.max.apply(null,arr):0)+1; }catch(e){}
+    var nm=rcvTrim(R.name), sz=rcvTrim(R.size); if(sz&&nm.indexOf(sz)<0)nm=(nm+' '+sz).trim(); if(nm.indexOf(RCV.PRE)===0)nm=nm.slice(RCV.PRE.length);
+    var ad=rcvAddr(R.addr);
+    var note=('반품교환방 회수'+(R.plat?' · '+R.plat:'')+(R.no?' '+R.no:'')+(rcvTrim(R.why)?' · 사유: '+rcvTrim(R.why):'')+(rcvTrim(R.src)?' · 원래 출고지: '+rcvTrim(R.src):'')).slice(0,220);
+    var row={room_id:dr.id,date_str:ds,tab:'deliv',channel:'tel',code:'',car:1,src:'',tire:RCV.PRE+nm,spec:sz,trade_client:'',unit_price:'',trade_memo:'',brand:'',qty:String(R.qty||''),addr:ad.addr,recv:rcvTrim(R.recv),tel:rcvTrim(R.tel),note:note,raw_line:key,first_date:ds,sort_order:so,user_name:who};
+    if(ad.zip)row.zipcode=ad.zip;
+    var ins=await sb.from('deliveries').insert(row).select('*');
+    if(ins.error&&row.zipcode&&String(ins.error.message||'').indexOf('zipcode')>=0){ delete row.zipcode; ins=await sb.from('deliveries').insert(row).select('*'); }
+    if(ins.error)throw ins.error; var card=ins.data&&ins.data[0]; if(!card)throw new Error('카드가 만들어졌는지 확인하지 못했어요 — 직배송방 오늘 날짜를 봐 주세요');
+    var warn=[];
+    try{ var lg=await sb.from('delivery_logs').insert({room_id:dr.id,date_str:ds,text:who+'님이 ↩ 회수 카드 등록 (반품교환방 줄에서) — '+String(card.tire||'').slice(0,40)+' [#'+String(card.id).slice(0,8)+']',user_name:who}); if(lg&&lg.error)throw lg.error; }catch(e1){ warn.push('직배송방 기록'); console.error('회수 카드 기록',e1); }
+    try{ var fr=await sb.from('returns').select('id,logs').eq('id',R.id).maybeSingle(); if(fr.error)throw fr.error; var L0=(fr.data&&Array.isArray(fr.data.logs))?fr.data.logs:[]; var L1=L0.concat([{t:'직배송 회수 카드 만듦',by:who,at:now,rcv:'card',card:card.id,txt:'직배송방 '+rcvMD(ds)}]); var u=await sb.from('returns').update({logs:L1,updated_at:now}).eq('id',R.id); if(u&&u.error)throw u.error; rcvLocal(R.id,{logs:L1}); }catch(e2){ warn.push('반품교환방 줄 기록'); console.error('회수 카드 → 반품 줄 기록',e2); }
+    try{ logAudit('↩ 회수 카드 만듦',(R.plat||'')+' '+String(card.tire||'').slice(0,50)+' ×'+(R.qty||'')+' · 직배송방 '+ds); }catch(e){}
+    rcvToast('↩ 직배송방에 회수 카드를 만들었어요 — 오늘('+rcvMD(ds)+') 직배송 탭'+(warn.length?' · ⚠ '+warn.join('·')+'은 못 남김':''));
+    try{ rcvCardsLoad(true).then(function(){ try{ if(document.getElementById('rt-root')&&typeof rtRender==='function'&&curRoom&&rtRoom()&&curRoom.id===rtRoom().id)rtRender(); }catch(e){} }); }catch(e){}
+    try{ if(curRoom&&curRoom.id===dr.id&&!window.DLV_PARCEL_ROOM&&typeof loadDeliveries==='function')loadDeliveries(); }catch(e){}
+    return {card:card};
+  } finally{ RCV.busy=false; } }
+async function rcvMakeAsk(rid){ try{ var R=(typeof rtRow==='function')?rtRow(rid):null; if(!R){ alert('반품교환방 줄을 못 찾았어요 — 새로고침 후 다시 눌러 주세요'); return; }
+    var NL=String.fromCharCode(10), w=[]; if(rcvTrim(R.wb))w.push('· 회수 송장('+rcvTrim(R.wb)+')이 이미 있어요 — 택배로 회수 중인 줄이에요'); if(rcvTrim(R.ind))w.push('· 입고일('+rcvTrim(R.ind)+')이 이미 적혀 있어요'); if(rcvTrim(R.done))w.push('· 완료된 줄이에요');
+    if(w.length&&!confirm('이 줄은'+NL+w.join(NL)+NL+NL+'그래도 직배송방에 회수 카드를 만들까요?'))return;
+    await rcvMake(R); }catch(e){ console.error('회수 카드 만들기',e); alert('회수 카드 만들기 실패: '+(e&&e.message||e)); } }
+async function rcvGo(rid){ try{ var k=RCV.cards[rid]; if(!k){ rcvToast('회수 카드를 못 찾았어요 — 새로고침 후 다시 눌러 주세요'); return; } var dr=tfmRoom(); if(!dr)return; if(!curRoom||curRoom.id!==dr.id)await selectRoom(dr); await dlvJumpTo(k.id,k.date_str); }catch(e){ console.error('회수 카드로 가기',e); alert('회수 카드로 가지 못했어요: '+(e&&e.message||e)); } }
+function rcvAdd(){ if(window.DLV_PARCEL_ROOM){ rcvToast('회수 추가는 직배송방에서 눌러 주세요'); return; } if(!me)return; RCV.forceOn=true; try{ rtForm(null,null); }finally{ RCV.forceOn=false; } }
+
+/* 반품교환방 쪽에서 보는 회수 카드(줄 번호 → 가장 최근 카드) */
+function rcvCardsLoad(force){ if(typeof sb==='undefined'||!sb||!me)return Promise.resolve(false); if(RCV.p)return RCV.p; if(!force&&RCV.at&&(Date.now()-RCV.at)<60000)return Promise.resolve(false);
+  RCV.p=(async function(){ var q=await sb.from('deliveries').select('id,origin_id,raw_line,date_str,tab,car,done,cancelled').like('raw_line',RCV.TAG+'%').order('date_str',{ascending:false}).order('id',{ascending:false}).limit(1000); if(q.error)throw q.error;
+      var M={}; (q.data||[]).forEach(function(d){ var rid=rcvRid(d); if(!rid)return; var cur=M[rid]; if(!cur||(cur.cancelled&&!d.cancelled))M[rid]=d; });   /* 최근 날짜부터 — 취소 안 된 것 먼저 */
+      var sig=Object.keys(M).sort().map(function(k){ var d=M[k]; return k+':'+d.id+':'+d.date_str+':'+(d.done?1:0)+(d.cancelled?1:0); }).join('|'); var ch=(sig!==RCV.csig); RCV.csig=sig; RCV.cards=M; return ch; })()
+    .then(function(ch){ RCV.at=Date.now(); RCV.p=null; RCV.cerr=''; return ch; },function(e){ RCV.at=Date.now(); RCV.p=null; var m=String(e&&e.message||e); if(RCV.cerr!==m){ RCV.cerr=m; rcvToast('⚠ 회수 카드 표시를 못 읽었어요 — 반품교환방에 회수 카드 표시가 안 보일 수 있어요: '+m.slice(0,80)); } console.error('회수 카드 읽기',e); return false; });
+  return RCV.p; }
+function rcvRtPaint(){ try{ var root=document.getElementById('rt-root'); if(!root)return; var rows=root.querySelectorAll('tr.row');
+    for(var i=0;i<rows.length;i++){ var tr=rows[i], oc=String(tr.getAttribute('onclick')||''), id=oc.split("'")[1]; if(!id)continue; var k=RCV.cards[id]; if(!k||k.cancelled)continue; var chip=tr.querySelector('.rt-stepchip'); if(!chip||!chip.parentNode||chip.parentNode.querySelector('.rcv-rt'))continue;
+      chip.parentNode.insertAdjacentHTML('beforeend','<br><span class="rt-tag rcv-tag rcv-rt" title="직배송방에 회수 카드가 있어요 — 우리 차로 가지러 가는 줄">🚚 회수 카드 '+esc(rcvMD(k.date_str))+(k.done?' · 완료':'')+'</span>'); } }catch(e){ console.error('회수 카드 표시',e); } }
+function rcvDetLine(o){ var k=RCV.cards[o.id], sid=esc(String(o.id)); if(k&&!k.cancelled)return '<div class="rcv-line"><span class="rt-tag rcv-tag">🚚 직배송 회수 카드 · '+esc(rcvMD(k.date_str))+' · '+(k.done?'완료(가져옴)':(k.tab==='parcel'?'택배 전환 탭':(k.tab==='hold'?'미출고 탭':'아직 안 가져옴')))+'</span><button class="rt-btn" data-id="'+sid+'" onclick="rcvGo(this.dataset.id)">🚚 회수 카드 보기</button>'+(k.done?'<button class="rt-btn" data-id="'+sid+'" onclick="rcvMakeAsk(this.dataset.id)">↩ 회수 카드 다시 만들기</button>':'')+'</div>';
+  return '<div class="rcv-line"><button class="rt-btn" style="background:#ecfdf5;color:#065f46;border-color:#6ee7b7;font-weight:800" data-id="'+sid+'" onclick="rcvMakeAsk(this.dataset.id)" title="우리 차로 가지러 갈 때 — 직배송방 오늘 날짜에 초록 점선 회수 카드가 생겨요. 경동에는 접수되지 않아요">🚚 직배송방에 회수 카드 만들기</button><span style="font-size:11.5px;color:#065f46">우리 차로 가지러 갈 때 · 코스에 같이 들어가요</span></div>'; }
+function rcvDefault(pre){ try{ if(!pre||window.DLV_PARCEL_ROOM)return false; if(pre.from_room==='직배송방'){ var c=(deliveriesCache||[]).find(function(x){ return x.id===pre.from_id; }); return !!(c&&c.tab!=='parcel'&&!rcvIs(c)); } if(pre.from_room==='주문방'||pre.from_room==='택배방'){ var o=(typeof omRowAny==='function')?omRowAny(pre.from_id):null; return !!(o&&o.dtype==='direct'); } }catch(e){} return false; }
+
+/* 직배송방을 읽은 뒤: 표식 고치기 · 반품교환방 줄 읽기 · 완료된 회수 카드 → 입고일 */
+function rcvChip(){ try{ if(document.getElementById('rcv-add'))return; var a=document.querySelector('.jh-chip[onclick="dlvLinkCheckOpen()"]'); if(!a)return; a.insertAdjacentHTML('afterend','<span class="jh-chip" id="rcv-add" onclick="rcvAdd()" style="background:#ecfdf5;color:#065f46;border-color:#6ee7b7" title="회수(수거)하러 갈 곳을 넣어요 — 반품교환방 줄과 초록 점선 회수 카드가 같이 생겨요">↩ 회수 추가</span>'); }catch(e){} }
+async function rcvRetIn(R,c,root){ var who=c.done_by||(me&&me.name)||'?', now=new Date().toISOString(), t=rcvKstDay(c.done_at)||c.date_str||getTodayISO();
+  var lg=(Array.isArray(R.logs)?R.logs:[]).concat([{t:'입고 확인(직배송 회수 카드 완료)',by:who,at:now,diff:[{k:'ind',b:'',a:t}],rcv:'in',card:root}]);
+  var u=await sb.from('returns').update({ind:t,logs:lg,updated_at:now,sheet_dirty:true}).eq('id',R.id); if(u&&u.error)throw u.error;
+  R.ind=t; R.logs=lg; R.sheet_dirty=true; rcvLocal(R.id,{ind:t,logs:lg,sheet_dirty:true});
+  try{ rtPushSoon(); }catch(e){} try{ rxmLoad(true); }catch(e){} try{ logAudit('↩️ 반품 입고 확인','직배송 회수 카드 완료 → 반품교환방 입고일 '+t); }catch(e){}
+  rcvToast('↩ 회수 완료 — 반품교환방 줄에 입고일('+rcvMD(t)+')을 적었어요'); }
+async function rcvRetOut(rid,root){ var who=(me&&me.name)||'?', now=new Date().toISOString();
+  var q=await sb.from('returns').select('id,ind,done,status,logs').eq('id',rid).maybeSingle(); if(q.error)throw q.error; var R=q.data; if(!R)return;
+  var last=rcvLastLog(R,root); if(!last||last.rcv!=='in')return;
+  var t=(last.diff&&last.diff[0]&&last.diff[0].a)||'', clear=!!(t&&!rcvTrim(R.done)&&rcvTrim(R.ind)===t);
+  var lg=(Array.isArray(R.logs)?R.logs:[]).concat([{t:'회수 카드 완료취소'+(clear?' — 입고일 지움':' (입고일은 그대로 둠)'),by:who,at:now,diff:clear?[{k:'ind',b:t,a:''}]:[],rcv:'out',card:root}]);
+  var up={logs:lg,updated_at:now}; if(clear){ up.ind=''; up.sheet_dirty=true; }
+  var u=await sb.from('returns').update(up).eq('id',rid); if(u&&u.error)throw u.error; rcvLocal(rid,up);
+  if(clear){ try{ rtPushSoon(); }catch(e){} try{ rxmLoad(true); }catch(e){} try{ logAudit('↩️ 반품 입고 확인 되돌림','회수 카드 완료취소 → 반품교환방 입고일 '+t+' 지움'); }catch(e){} rcvToast('↩ 회수 카드 완료취소 — 반품교환방 줄의 입고일('+rcvMD(t)+')도 지웠어요'); }
+  else rcvToast('↩ 회수 카드 완료취소 — 반품교환방 줄의 입고일은 그대로 뒀어요(그 뒤에 따로 고쳐졌거나 완료된 줄)'); }
+async function rcvAfterLoad(){ try{ rcvChip(); }catch(e){}
+  if(typeof deliveriesCache==='undefined'||!me||window.DLV_PARCEL_ROOM)return;
+  var P=(deliveriesCache||[]).filter(function(c){ return c&&rcvRid(c)&&!c.cancelled; }); if(!P.length)return;
+  if(RCV.syncing){ RCV.again=true; return; } RCV.syncing=true;
+  try{ var healed=0;
+    for(var i=0;i<P.length;i++){ var c=P[i]; if(String(c.tire||'').indexOf(RCV.PRE)!==0){ var nt=RCV.PRE+String(c.tire||''); var u=await sb.from('deliveries').update({tire:nt}).eq('id',c.id); if(u&&u.error)throw u.error; c.tire=nt; healed++; } }   /* 수정하면서 「↩회수」가 지워졌으면 다시 붙임 */
+    var rids=[]; P.forEach(function(c){ var r=rcvRid(c); if(rids.indexOf(r)<0)rids.push(r); });
+    var M={}; for(var j=0;j<rids.length;j+=80){ var q=await sb.from('returns').select('id,from_room,from_id,plat,recv,name,size,qty,why,wb,ind,done,rd,status,logs,created_at').in('id',rids.slice(j,j+80)); if(q.error)throw q.error; (q.data||[]).forEach(function(R){ M[String(R.id)]=R; }); }
+    for(var k=0;k<rids.length;k++){ var R=M[rids[k]]; if(!R||R.status==='hidden')continue; var dc=null; P.forEach(function(c){ if(rcvRid(c)===rids[k]&&c.done&&!dc)dc=c; }); if(!dc)continue;
+      if(rcvTrim(R.ind)||rcvTrim(R.done))continue; var root=dc.origin_id||dc.id, last=rcvLastLog(R,root); if(last&&last.rcv==='in')continue;   /* 이미 한 번 적었는데 누가 지운 것은 다시 안 적음 */
+      await rcvRetIn(R,dc,root); }
+    Object.keys(M).forEach(function(k2){ RCV.ret[k2]=M[k2]; });
+    var sig=rids.slice().sort().map(function(r){ var x=M[r]; return r+':'+(x?(rcvTrim(x.ind)+'/'+rcvTrim(x.done)+'/'+rcvTrim(x.wb)+'/'+(x.status||'')):'?'); }).join('|');
+    if(sig!==RCV.rsig||healed){ RCV.rsig=sig; try{ rxmRedraw(); }catch(e){} }
+    RCV.err='';
+  }catch(e){ var m=String(e&&e.message||e); console.error('회수 카드 ↔ 반품교환방',e); if(RCV.err!==m){ RCV.err=m; rcvToast('⚠ 회수 카드와 반품교환방 줄을 맞추지 못했어요: '+m.slice(0,90)); } }
+  finally{ RCV.syncing=false; if(RCV.again){ RCV.again=false; setTimeout(function(){ rcvAfterLoad(); },120); } } }
+
+(function(){ if(window._rcvWrapped)return; window._rcvWrapped=true;
+  /* 표시 */
+  if(typeof dchLabelOf==='function'){ var _dl=dchLabelOf; dchLabelOf=function(c){ if(rcvIs(c))return '↩ 회수'; return _dl.apply(this,arguments); }; }
+  if(typeof dlvSrcChip==='function'){ var _sc=dlvSrcChip; dlvSrcChip=function(c){ if(rcvIs(c))return ''; return _sc.apply(this,arguments); }; }
+  if(typeof dibBadge==='function'){ var _db=dibBadge; dibBadge=function(c){ if(rcvIs(c))return ''; return _db.apply(this,arguments); }; }
+  if(typeof dlvStkBox==='function'){ var _sb=dlvStkBox; dlvStkBox=function(c){ if(rcvIs(c))return ''; return _sb.apply(this,arguments); }; }
+  if(typeof dlvNeedLink==='function'){ var _nl=dlvNeedLink; dlvNeedLink=function(c){ if(rcvIs(c))return false; return _nl.apply(this,arguments); }; }
+  if(typeof rxmOfCard==='function'){ var _rc=rxmOfCard; rxmOfCard=function(c){ if(c&&rcvRid(c)){ var R=rcvRet(c); if(R)return R; return null; } return _rc.apply(this,arguments); }; }
+  if(typeof dlvCardHtml==='function'){ var _ch=dlvCardHtml; dlvCardHtml=function(c,idx,list){ var h=_ch.apply(this,arguments);
+      try{ if(rcvIs(c)&&typeof h==='string'){ h=h.replace('class="dcard ','class="dcard rcv-card '); var q0=h.indexOf('>'); if(q0>0)h=h.slice(0,q0).replace(' rxm-need','')+h.slice(q0);
+          var n='<div class="rcv-n">↩ 회수(가져올 타이어) · 완료를 누르면 반품교환방 줄에 입고일이 적혀요'+(c.tab==='parcel'?' · 택배 전환 탭에 있어도 경동에는 접수되지 않아요':'')+'</div>';
+          var p=h.indexOf('<div class="dc-acts">'); if(p>=0)h=h.slice(0,p)+n+h.slice(p); } }catch(e){ console.error('회수 카드 그리기',e); }
+      return h; }; }
+  /* 반품 접수 창 — 체크 칸 */
+  if(typeof rtForm==='function'){ var _rf=rtForm; rtForm=function(id,pre){ var on=RCV.forceOn; var r=_rf.apply(this,arguments);
+      try{ if(!id){ var sh=document.querySelector('#rt-form .sheet'); if(sh&&!document.getElementById('rtf-rcv')&&sh.lastElementChild){ var def=on||rcvDefault(pre);
+            sh.lastElementChild.insertAdjacentHTML('beforebegin','<label class="rcv-chk"><input type="checkbox" id="rtf-rcv"'+(def?' checked':'')+'> 🚚 직배송방에 회수 카드도 만들기 <i>우리 차로 가지러 갈 때 켜세요 · 오늘 날짜 직배송 탭에 초록 점선 카드 · 경동에는 접수 안 됨'+(on?'':(def?' · 직배송으로 나간 것이라 켜 뒀어요':''))+'</i></label>'); } } }catch(e){ console.error('회수 체크 칸',e); }
+      return r; }; }
+  if(typeof rtFormSave==='function'){ var _fs=rtFormSave; rtFormSave=async function(){ var F=window._rtForm, cb=document.getElementById('rtf-rcv'), want=!!(cb&&cb.checked), isNew=!!(F&&!F.id), n0=(RT.rows||[]).length, id0=(RT.rows&&RT.rows[0])?RT.rows[0].id:null;
+      var out=await _fs.apply(this,arguments);
+      if(isNew&&want&&!document.getElementById('rt-form')){   /* 창이 닫혔으면 저장된 것 */
+        var nw=(RT.rows&&RT.rows.length===n0+1&&RT.rows[0]&&RT.rows[0].id!==id0)?RT.rows[0]:null;
+        if(!nw){ alert('반품 줄은 저장됐는데 회수 카드는 만들지 못했어요(새 줄을 못 찾음).'+String.fromCharCode(10)+'반품교환방에서 그 줄을 눌러 [직배송방에 회수 카드 만들기]를 눌러 주세요.'); return out; }
+        try{ await rcvMake(nw); }catch(e){ console.error('회수 카드 만들기',e); alert('반품 줄은 저장됐는데 회수 카드 만들기가 실패했어요: '+(e&&e.message||e)+String.fromCharCode(10)+'반품교환방에서 그 줄을 눌러 [직배송방에 회수 카드 만들기]를 다시 눌러 주세요.'); } }
+      return out; }; }
+  if(typeof rtFrom==='function'){ var _fr=rtFrom; rtFrom=async function(room,id){ try{ if(room==='직배송방'){ var c=(deliveriesCache||[]).find(function(x){ return x.id===id; }); var rid=c?rcvRid(c):''; if(rid){ await rtGoRoom(rid); return; } } }catch(e){ console.error(e); } return _fr.apply(this,arguments); }; }   /* 회수 카드의 [반품] = 그 반품 줄로 */
+  /* 반품교환방 — 줄 표시와 상세 단추 */
+  if(typeof rtDetHtml==='function'){ var _dh=rtDetHtml; rtDetHtml=function(o){ var h=_dh.apply(this,arguments); try{ if(o&&o.id&&typeof h==='string'){ var p=h.lastIndexOf('</div>'); if(p>=0)h=h.slice(0,p)+rcvDetLine(o)+h.slice(p); } }catch(e){ console.error('회수 카드 상세',e); } return h; }; }
+  if(typeof rtRender==='function'){ var _rr=rtRender; rtRender=function(){ var r=_rr.apply(this,arguments);
+      try{ rcvRtPaint(); rcvCardsLoad(false).then(function(ch){ if(!ch)return; try{ var a=document.activeElement, tg=a&&a.tagName; if(!document.getElementById('rt-root'))return; if(tg==='INPUT'||tg==='TEXTAREA'||tg==='SELECT'||document.getElementById('rt-form')){ rcvRtPaint(); return; } rtRender(); }catch(e){ console.error(e); } }); }catch(e){ console.error('회수 카드 표시',e); }
+      return r; }; }
+  /* 직배송방 */
+  if(typeof loadDeliveries==='function'){ var _ld=loadDeliveries; loadDeliveries=async function(){ var r=await _ld.apply(this,arguments); try{ rcvAfterLoad(); }catch(e){ console.error(e); } return r; }; }
+  if(typeof dlvToggleDone==='function'){ var _td=dlvToggleDone; dlvToggleDone=async function(id){ var c0=(deliveriesCache||[]).find(function(x){ return x.id===id; }), rid=c0?rcvRid(c0):'', was=!!(c0&&c0.done), root=c0?(c0.origin_id||c0.id):null;
+      var r=await _td.apply(this,arguments);
+      if(rid&&was){ try{ var c1=(deliveriesCache||[]).find(function(x){ return x.id===id; }); if(c1&&!c1.done)await rcvRetOut(rid,root); }catch(e){ console.error('회수 카드 완료취소',e); rcvToast('⚠ 회수 카드 완료취소는 됐는데 반품교환방 줄의 입고일은 못 고쳤어요 — 반품교환방에서 확인해 주세요: '+String(e&&e.message||e).slice(0,80)); } }
+      return r; }; }
+  /* 실물타이어방 — 나갈 타이어 목록에서 뺌 */
+  if(typeof rtrBuild==='function'){ var _rb=rtrBuild; rtrBuild=function(items,ords,dls){ var A=Array.prototype.slice.call(arguments); try{ if(Array.isArray(dls))A[2]=dls.filter(function(d){ return !rcvIs(d); }); }catch(e){ console.error(e); } return _rb.apply(this,A); }; }
+  /* 경동 — 회수 카드는 접수하지 않음 */
+  if(typeof dlvParcelRows==='function'){ var _pr=dlvParcelRows; dlvParcelRows=function(list){ var L=list; try{ if(Array.isArray(list))L=list.filter(function(c){ return !rcvIs(c); }); }catch(e){ console.error(e); L=[]; } return _pr.call(this,L); }; }
+  var wrapKd=function(){ if(window._rcvKdWrapped||typeof kdRcptRun!=='function')return; window._rcvKdWrapped=true; var _kr=kdRcptRun; kdRcptRun=async function(items){ var keep=[], skip=0, note=function(m,k){ try{ if(typeof kdLabelNote==='function')kdLabelNote(m,k); else rcvToast(m); }catch(e){ rcvToast(m); } };
+      try{ (items||[]).forEach(function(x){ if(x&&x.card&&rcvIs(x.card))skip++; else keep.push(x); }); }
+      catch(e){ console.error('회수 카드 확인',e); note('⚠ 회수 카드가 섞였는지 확인하지 못해 경동 접수를 멈춥니다 — 새로고침 후 다시 해 주세요','bad'); return; }
+      if(skip){ try{ logAudit('↩ 회수 카드 경동 접수 제외',skip+'장 뺌 · 남은 접수 '+keep.length+'건'); }catch(e){}
+        if(!keep.length){ note('↩ 회수 카드는 경동에 접수하지 않아요 ('+skip+'장) — 접수할 다른 카드가 없어요','warn'); return; }
+        note('↩ 회수 카드 '+skip+'장은 빼고 접수해요 (회수 카드는 경동에 접수하지 않음)','warn'); }
+      return _kr.call(this,skip?keep:items); }; };
+  wrapKd(); if(!window._rcvKdWrapped){ try{ document.addEventListener('DOMContentLoaded',wrapKd); window.addEventListener('load',wrapKd); }catch(e){ console.error(e); } }   /* kdRcptRun은 이 덩어리보다 뒤 스크립트에 있음 */
+  try{ rcvChip(); }catch(e){}
+})();
+/* ▲RCV1203 */
+/* ▼USC1203 (12/3 호준님 "상담전화를 하고 견적을 받았는데 예약금을 입금하거나 확실하게 약속을 잡지 않았는데 그냥 올 수도 있어서 상담내용을 톡방에 올리는 경우가 있는데 너무 중구난방 · 불확실한 것들을 위해서 미지정으로 보내야 하는데 · 미지정을 언제 등록했는지 직관적으로 날짜가 보여야 하고 내용도 보여야 해")
+   ① 예약 등록 창에 [📌 날짜 미정으로 저장 (상담·견적만)] — 일시를 안 정해도 같은 창 그대로 저장되어 미지정 보관함으로 감(재고가 연결된 예약은 안 됨: 저장하면 재고가 빠지므로). 날짜 없는 예약을 고칠 때도 날짜 없이 저장 가능.
+   ② 미지정 보관함: 항상 보임 + [➕ 상담·견적만 등록] · 카드마다 맨 위에 등록한 날(요일·며칠 전) · 고객·전화·차량·타이어 · 상담 내용(특이사항) · 등록한 사람. 새로 등록한 것부터.
+   ③ 새 예약은 「견적서형 창」으로 열리므로 그 창 아래 단추 줄에도 [📌 날짜 미정 저장]을 닮(새 예약 · 날짜 없는 예약을 고칠 때만). 저장은 그 창의 저장(qrSave)을 그대로 쓰고 날짜만 비움.
+   새 저장 칸 없음(예약 표의 날짜 빈 줄 = 미지정, 전과 같음). 되돌리기: python -I patch_1202zg_blk.py USC1203 usc1203_block.js undo test */
+var USC={blank:false,fold:false};
+try{ USC.fold=(localStorage.getItem('usc_fold')==='1'); }catch(e){}
+function uscDay(iso){ try{ if(!iso)return ''; var t=new Date(iso).getTime(); if(!isFinite(t))return ''; return new Date(t+9*3600000).toISOString().slice(0,10); }catch(e){ return ''; } }
+function uscAgo(day){ try{ if(!day)return null; var a=Date.parse(getTodayISO()+'T00:00:00Z'), b=Date.parse(day+'T00:00:00Z'); if(!isFinite(a)||!isFinite(b))return null; return Math.round((a-b)/86400000); }catch(e){ return null; } }
+function uscDayTxt(day){ if(!day)return '등록일 모름'; var w='일월화수목금토'.charAt(new Date(day+'T12:00:00Z').getUTCDay()); return day.slice(5,7)+'/'+day.slice(8,10)+' ('+w+')'; }
+(function(){ try{ if(document.getElementById('usc-css'))return; var st=document.createElement('style'); st.id='usc-css';
+  st.textContent='#rsv-unsched .usc-row{display:flex;flex-wrap:wrap;gap:8px;max-height:46vh;overflow-y:auto;padding-bottom:3px;align-items:flex-start}'
+    +'.rsv-unsched-card.usc-card{flex:1 1 230px;min-width:210px;max-width:330px}'
+    +'.usc-date{display:flex;gap:6px;align-items:center;font-size:11.5px;font-weight:800;color:#8a6d00;background:#fff3c4;border-radius:6px;padding:3px 7px;margin-bottom:5px}.usc-date b{font-size:14.5px;font-weight:900;color:#7c2d12}'
+    +'.usc-age{font-style:normal;margin-left:auto;font-size:11px;font-weight:900;color:#64748b;white-space:nowrap}.usc-age.w{color:#c2410c}.usc-age.h{color:#fff;background:#b91c1c;border-radius:5px;padding:0 5px}'
+    +'.usc-card .ruc-name{white-space:normal}.usc-card .ruc-tire,.usc-card .ruc-sub{white-space:normal;overflow:visible}'
+    +'.usc-memo{font-size:12.5px;line-height:1.45;color:#1f2937;white-space:pre-wrap;word-break:break-word;margin-top:5px;background:#fffdf3;border:1px dashed #ead9a0;border-radius:6px;padding:5px 7px;max-height:7.4em;overflow:hidden}.usc-memo.none{color:#b45309;font-weight:800}'
+    +'.usc-who{font-size:10.5px;color:#8a8f9a;margin-top:4px}'
+    +'.usc-btn{border:1.5px solid #d6b53a;background:#fffbe8;color:#8a6d00;border-radius:8px;padding:4px 10px;font-size:12px;font-weight:800;cursor:pointer;font-family:inherit;white-space:nowrap}.usc-btn.pri{background:#8a6d00;color:#fff;border-color:#8a6d00}'
+    +'.qr-bar .usc-qr-save{height:44px;border:1.5px solid #d6b53a;border-radius:10px;background:#fffbe8;color:#8a6d00;font-size:12px;font-weight:900;line-height:1.15;padding:0 9px;cursor:pointer;font-family:inherit;white-space:nowrap;flex:0 0 auto}'
+    +'@media (max-width:700px){.rsv-unsched-card.usc-card{flex:1 1 100%;max-width:none}#rsv-unsched .usc-row{max-height:52vh}}';
+  document.head.appendChild(st); }catch(e){ console.error('미지정 보관함 모양',e); } })();
+function uscAdd(){ if(!me)return; try{ rsvOpenAdd(); }catch(e){ console.error(e); alert('예약 등록 창을 열지 못했어요: '+(e&&e.message||e)); return; } setTimeout(function(){ try{ uscBtnPaint(); var b=document.getElementById('usc-save-btn'); if(b)b.scrollIntoView({block:'nearest'}); var m=document.getElementById('rsv-memo'); if(m)m.focus(); }catch(e){} },80); }
+function uscFoldTog(){ USC.fold=!USC.fold; try{ localStorage.setItem('usc_fold',USC.fold?'1':'0'); }catch(e){} try{ rsvRenderUnscheduled(); }catch(e){} }
+function uscBtnPaint(){ try{ var sb0=document.getElementById('rsv-submit-btn'); if(!sb0)return; var b=document.getElementById('usc-save-btn');
+    if(!b){ sb0.insertAdjacentHTML('afterend','<button type="button" class="rsv-submit" id="usc-save-btn" style="margin-top:6px;background:#fffbe8;color:#8a6d00;border:1.5px solid #d6b53a" onclick="uscSave()"></button>'); b=document.getElementById('usc-save-btn'); if(!b)return; }
+    var ed=(typeof rsvEditId!=='undefined'&&rsvEditId)?rsvEditId:null, r0=ed?(reservations||[]).find(function(x){ return x.id===ed; }):null;
+    if(ed&&r0&&r0.date_str){ b.style.display='none'; return; }   /* 날짜가 있는 예약을 고칠 때는 안 보임 — 예약 상세의 [미지정으로 보내기]가 있음 */
+    b.style.display=''; b.textContent=ed?'📌 날짜 미정인 채로 저장 (미지정 보관함에 그대로)':'📌 날짜 미정으로 저장 (상담·견적만 → 미지정 보관함)'; }catch(e){ console.error('미지정 저장 단추',e); } }
+async function uscSave(){ if(!me)return; if(USC.blank)return; var NL=String.fromCharCode(10), v=function(id){ var e=document.getElementById(id); return e?String(e.value||'').trim():''; };
+  var ed=(typeof rsvEditId!=='undefined'&&rsvEditId)?rsvEditId:null, oi=(typeof rsvOutInfo!=='undefined')?rsvOutInfo:null;
+  if(!ed&&oi&&(oi.product_id||oi.item_id)){ alert('재고가 연결된 예약은 날짜를 정해서 등록해 주세요 — 저장하는 순간 재고가 빠지기 때문이에요.'+NL+'상담·견적만 남기려면 재고 연결 없이 등록해 주세요.'); return; }
+  if(ed){ var r0=(reservations||[]).find(function(x){ return x.id===ed; }); if(r0&&r0.date_str){ alert('날짜가 있는 예약이에요 — 예약 상세의 [미지정으로 보내기]를 눌러 주세요.'); return; } }
+  if(!v('rsv-memo')&&!v('rsv-phone')&&!v('rsv-carno')&&!v('rsv-carname')&&!v('rsv-custname')){ alert('상담 내용을 적어 주세요 — 특이사항 칸에 견적·통화 내용을, 가능하면 전화번호·차량도.'); try{ document.getElementById('rsv-memo').focus(); }catch(e){} return; }
+  USC.blank=true; uscAlertSwap(true); try{ await rsvSubmit(); } finally{ USC.blank=false; uscAlertSwap(false); } }
+function uscAlertSwap(on){ try{ if(on){ if(USC._al)return; var a0=window.alert; USC._al=a0; window.alert=function(m){ var t=String(m==null?'':m); if(t.indexOf('임시 예약으로 등록되었습니다')===0)t='📌 미지정 보관함에 넣었어요.'+String.fromCharCode(10)+'날짜가 정해지면 보관함 카드를 눌러 날짜를 지정해 주세요.'; return a0.call(window,t); }; } else if(USC._al){ window.alert=USC._al; USC._al=null; } }catch(e){ console.error('미지정 안내 글',e); } }
+function uscQrCan(){ var d=(typeof qtCur!=='undefined')?qtCur:null; if(!d||!d.rsv)return false; var R=d.rsv; if(R.id&&R.r&&R.r.date_str)return false; return true; }   /* 새 예약 · 날짜 없는 예약만 */
+function uscQrBtnPaint(){ try{ var bars=document.querySelectorAll('.qr-bar'); for(var i=0;i<bars.length;i++){ var bar=bars[i], old=bar.querySelector('.usc-qr-save'); if(old)old.remove(); var sv=bar.querySelector('button.save'); if(!sv||String(sv.getAttribute('onclick')||'').indexOf('qrSave')<0||!uscQrCan())continue;
+      sv.insertAdjacentHTML('beforebegin','<button type="button" class="usc-qr-save" onclick="uscQrSave()" title="상담·견적만 받은 것 — 날짜 없이 저장해서 미지정 보관함으로">📌 날짜 미정<br>으로 저장</button>'); } }catch(e){ console.error('미지정 저장 단추(견적서형)',e); } }
+async function uscQrSave(){ if(!me||USC.blank)return; var d=(typeof qtCur!=='undefined')?qtCur:null; if(!d||!d.rsv)return; var R=d.rsv, NL=String.fromCharCode(10);
+  if(R.id&&R.r&&R.r.date_str){ alert('날짜가 있는 예약이에요 — 예약 상세의 [미지정으로 보내기]를 눌러 주세요.'); return; }
+  var rows=(d.rows||[]).filter(function(z){ return z&&z.kind!=='align'; });
+  if(!R.id&&((R.out&&(R.out.product_id||R.out.item_id))||rows.some(function(z){ return z&&z._pend; }))){ alert('재고가 연결된 예약은 날짜를 정해서 등록해 주세요 — 저장하는 순간 재고가 빠지기 때문이에요.'+NL+'상담·견적만 남기려면 재고 연결 없이 등록해 주세요.'); return; }
+  var has=!!(String(R.memo||'').trim()||d.tel||d.car_no||d.car_name||d.name||rows.some(function(z){ var n=function(v){ return parseInt(String(v==null?'':v).split(',').join(''),10)||0; }; return !!(String(z.pat||'').trim()||n(z.qty)||n(z.unit)||n(z.labor)||n(z.pamt)||n(z.lunit)); }));   /* 새 창에 기본으로 들어 있는 「타이어 · 타이어 장착」 글자는 내용으로 안 침 */
+  if(!has){ alert('상담 내용을 적어 주세요 — 특이사항 칸에 견적·통화 내용을, 가능하면 전화번호·차량도.'); return; }
+  var d0=d.date, t0=R.time; USC.blank=true; USC.qr=d; uscAlertSwap(true); if(!d.date)d.date=getTodayISO(); if(!R.time)R.time='09:00';   /* 그 창의 저장이 날짜·시간을 요구해서 잠깐 채움 — 실제 저장은 날짜 빈칸(rsvParse12 감싼 것) */
+  try{ await qrSave(); } finally{ USC.blank=false; USC.qr=null; uscAlertSwap(false); d.date=d0; R.time=t0; try{ if(typeof qtCur!=='undefined'&&qtCur===d)qtRender(); }catch(e){} } }
+(function(){ if(window._uscWrapped)return; window._uscWrapped=true;
+  if(typeof rsvParse12==='function'){ var _p=rsvParse12; rsvParse12=function(s){ if(USC.blank)return {date_str:'',time_slot:''}; return _p.apply(this,arguments); }; }
+  if(typeof rsvSubmit==='function'){ var _rs=rsvSubmit; rsvSubmit=async function(){ var q=USC.blank?USC.qr:null; try{ return await _rs.apply(this,arguments); } finally{ if(q)q.date=''; } }; }   /* 견적서형 창이 방금 저장된 줄을 찾을 때 날짜 빈칸으로 찾게 */
+  if(typeof qrRender==='function'){ var _qr=qrRender; qrRender=function(){ var r=_qr.apply(this,arguments); try{ uscQrBtnPaint(); }catch(e){} return r; }; }
+  if(typeof rsvOpenAdd==='function'){ var _oa=rsvOpenAdd; rsvOpenAdd=function(){ var r=_oa.apply(this,arguments); try{ uscBtnPaint(); setTimeout(uscBtnPaint,0); }catch(e){} return r; }; }
+  if(typeof rsvOpenEdit==='function'){ var _oe=rsvOpenEdit; rsvOpenEdit=function(){ var r=_oe.apply(this,arguments); try{ uscBtnPaint(); setTimeout(uscBtnPaint,0); }catch(e){} return r; }; }
+  rsvRenderUnscheduled=function(){ var el=document.getElementById('rsv-unsched'); if(!el)return;
+    var list=(reservations||[]).filter(function(r){ return (!r.date_str||r.date_str==='')&&r.status!=='취소'&&r.status!=='완료'; });
+    list.sort(function(a,b){ var x=String(a.created_at||''), y=String(b.created_at||''); return x<y?1:(x>y?-1:0); });   /* 새로 등록한 것부터 */
+    el.style.display='block';
+    var old7=list.filter(function(r){ var n=uscAgo(uscDay(r.created_at)); return n!=null&&n>=7; }).length;
+    var h='<div class="rsv-unsched-head" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="ruh-t">📌 미지정 (상담·날짜 미정) <b>'+list.length+'</b></span><span class="ruh-s">확실히 약속 안 잡힌 상담·견적은 여기로 · 카드를 눌러 내용 보기·날짜 지정'+(old7?' · <b style="color:#b91c1c">7일 넘은 것 '+old7+'</b>':'')+'</span><span style="flex:1"></span><button class="usc-btn pri" onclick="uscAdd()">➕ 상담·견적만 등록</button>'+(list.length?'<button class="usc-btn" onclick="uscFoldTog()">'+(USC.fold?'▼ 펴기':'▲ 접기')+'</button>':'')+'</div>';
+    if(list.length&&!USC.fold){ h+='<div class="rsv-unsched-row usc-row">';
+      list.forEach(function(r){ var day=uscDay(r.created_at), n=uscAgo(day), age=(n==null?'':(n<=0?'오늘':(n===1?'어제':n+'일 전'))), lv=(n!=null&&n>=14)?' h':((n!=null&&n>=7)?' w':'');
+        var tire=esc(rsvTiresLabel(r)||rsvEngLine(r)||''), who=[r.customer_name,r.phone].filter(function(x){ return x; }).map(esc).join(' · '), car=[r.car_name,r.car_no].filter(function(x){ return x; }).map(esc).join(' · '), memo=String(r.memo||'').trim();
+        h+='<div class="rsv-unsched-card usc-card" draggable="true" data-id="'+esc(String(r.id))+'" onclick="rsvOpenEdit(this.dataset.id)" ondragstart="rsvUnschedDragStart(event,this.dataset.id)" ondragend="rsvUnschedDragEnd(event)">';
+        h+='<div class="usc-date"><b>'+esc(uscDayTxt(day))+'</b> 등록'+(age?'<i class="usc-age'+lv+'">'+age+'</i>':'')+'</div>';
+        h+='<div class="ruc-name">'+(who||'<span style="color:#b45309">고객·전화 안 적힘</span>')+(rsvTagOn(r)?' '+rsvTagChip(r):'')+'</div>';
+        if(car)h+='<div class="ruc-sub">🚗 '+car+'</div>';
+        if(tire)h+='<div class="ruc-tire">🛞 '+tire+'</div>';
+        h+='<div class="usc-memo'+(memo?'':' none')+'">'+(memo?esc(memo):'내용 안 적힘')+'</div>';
+        h+='<div class="usc-who">등록 '+esc(r.user_name||'?')+'</div>';
+        h+='<div class="ruc-edit">✎ 내용 보기 · 날짜 지정</div></div>'; });
+      h+='</div>'; }
+    el.innerHTML=h; };
+  try{ uscBtnPaint(); }catch(e){}
+})();
+/* ▲USC1203 */
+/* ▼RMD1203 (12/3 호준님 "방정리버튼이 있을꺼면 위아래로 화살표가아니라 드래그로 움직일수있게해줘 그럼 보이는버튼하나만있으면되자나 · 이렇게해서 정본에 적용해주고")
+   방 목록 맨 아래 [방 정리]를 눌렀을 때만 작은 단추가 보이고, 그때 방을 끌어서 순서를 바꿈(대표만). ▲▼ 화살표는 없앰 — 남는 것은 보이기/감추기(눈) 단추와 시작 방 핀.
+   마우스는 방 줄 아무 데나 잡고 끌기 · 손가락(폰·태블릿)은 왼쪽 ≡ 손잡이를 잡고 끌기(목록을 밀어 올리는 동작과 안 겹치게). 저장하는 곳은 전과 같음(settings 'room_order' · 변경 기록 「방 순서 변경」). 끌어 놓은 직후 [↩ 방금 순서 되돌리기].
+   되돌리기: python -I patch_1202zg_blk.py RMD1203 rmd1203_block.js undo test|prod */
+var RMD={on:false,moved:false,i:-1,to:-1,x:0,y:0,pid:null,busy:false,skip:0,prev:null};
+(function(){ try{ if(document.getElementById('rmd-css'))return; var st=document.createElement('style'); st.id='rmd-css';
+  st.textContent='#sb-rooms:not(.rmt-on) .room-tools{display:none}#sb-rooms:not(.rmt-on) .room-pin:not(.on){display:none}'
+    +'.room-tools span[title="위로"],.room-tools span[title="아래로"]{display:none!important}'
+    +'#rmt-t{margin:8px 8px 2px;padding:5px 8px;border:1px dashed rgba(255,255,255,.28);border-radius:8px;color:rgba(255,255,255,.65);font-size:11.5px;font-weight:700;text-align:center;cursor:pointer;white-space:normal}#rmt-t.on{color:#fff;border-style:solid;background:rgba(255,255,255,.12)}'
+    +'#rmd-undo{margin:4px 8px 2px;padding:4px 8px;border-radius:8px;background:rgba(251,191,36,.18);color:#fde68a;font-size:11.5px;font-weight:800;text-align:center;cursor:pointer}'
+    +'.rmd-grip{flex-shrink:0;font-size:15px;line-height:1;padding:3px 5px;margin:-3px 0 -3px -5px;opacity:.55;cursor:grab;touch-action:none;border-radius:6px}.rmd-grip:hover{opacity:1;background:rgba(255,255,255,.15)}'
+    +'#sb-rooms:not(.rmt-on) .rmd-grip,#sb-rooms:not(.rmd-adm) .rmd-grip{display:none}'
+    +'#sb-rooms.rmt-on.rmd-adm .room-btn{cursor:grab;user-select:none;-webkit-user-select:none}'
+    +'.room-btn.rmd-drag{opacity:.35}.room-btn.rmd-top{box-shadow:inset 0 3px 0 #fbbf24}.room-btn.rmd-bot{box-shadow:inset 0 -3px 0 #fbbf24}'
+    +'body.rmd-ing,body.rmd-ing *{cursor:grabbing!important;user-select:none!important;-webkit-user-select:none!important}';
+  document.head.appendChild(st); }catch(e){ console.error('방 정리 모양',e); } })();
+function rmdAdm(){ return !!(typeof me!=='undefined'&&me&&typeof ADMIN_NAME!=='undefined'&&me.name===ADMIN_NAME); }
+function rmdBtns(){ return [].slice.call(document.querySelectorAll('#sb-rooms .room-btn')); }
+function rmdCan(){ return !!(window.RMT_ON&&rmdAdm()&&!RMD.busy); }
+function rmdClear(){ rmdBtns().forEach(function(b){ b.classList.remove('rmd-drag','rmd-top','rmd-bot'); }); document.body.classList.remove('rmd-ing'); }
+function rmdMark(y){ var L=rmdBtns(), k=L.length; for(var i=0;i<L.length;i++){ var r=L[i].getBoundingClientRect(); if(y<r.top+r.height/2){ k=i; break; } }
+  L.forEach(function(b){ b.classList.remove('rmd-top','rmd-bot'); }); if(k<L.length)L[k].classList.add('rmd-top'); else if(L.length)L[L.length-1].classList.add('rmd-bot'); RMD.to=k;
+  try{ var box=document.getElementById('sb-rooms'), br=box.getBoundingClientRect(); if(y<br.top+28)box.scrollTop-=14; else if(y>br.bottom-28)box.scrollTop+=14; }catch(e){} }
+async function rmdSaveNames(names,arr,keepPrev){ if(!rmdAdm()||RMD.busy)return false; RMD.busy=true;
+  try{ var before=rooms.map(function(r){ return r.name; });
+    var up=await sb.from('settings').upsert({key:'room_order',value:names,updated_at:new Date().toISOString()},{onConflict:'key'}); if(up&&up.error){ alert('순서 저장 실패: '+up.error.message); return false; }
+    ROOM_ORDER=names; rooms=arr; RMD.prev=keepPrev?null:before; renderSidebar(); try{ logAudit('방 순서 변경',names.join(' > ')); }catch(e){} return true;
+  }catch(e){ alert('순서 저장 실패: '+(e&&e.message||e)); return false; } finally{ RMD.busy=false; } }
+async function rmdMove(from,to){ if(!rmdAdm())return false; if(from<0||to<0||from>=rooms.length||to>=rooms.length||from===to)return false; var arr=rooms.slice(), x=arr.splice(from,1)[0]; arr.splice(to,0,x); return await rmdSaveNames(arr.map(function(r){ return r.name; }),arr,false); }
+async function rmdUndo(){ if(!rmdAdm()||!RMD.prev)return false; var ord=RMD.prev, arr=rooms.slice().sort(function(a,b){ var x=ord.indexOf(a.name), y=ord.indexOf(b.name); return (x<0?999:x)-(y<0?999:y); }); return await rmdSaveNames(arr.map(function(r){ return r.name; }),arr,true); }
+(function(){ var had=(typeof window.rmtApply==='function');   /* 테스트판에는 [방 정리] 단추가 이미 있음(UIX1202) — 그 함수를 이 것으로 바꿈 */
+  if(typeof window.RMT_ON==='undefined')window.RMT_ON=false;
+  window.rmtApply=function(){ var el=document.getElementById('sb-rooms'); if(!el)return; var adm=rmdAdm(); el.classList.toggle('rmt-on',!!RMT_ON); el.classList.toggle('rmd-adm',adm);
+    var t=document.getElementById('rmt-t'); if(!t){ t=document.createElement('div'); t.id='rmt-t'; t.onclick=function(){ rmtToggle(); }; el.appendChild(t); }
+    t.className=RMT_ON?'on':''; t.textContent=RMT_ON?(adm?'✓ 방 정리 끝내기 — 방을 끌어서 순서 바꾸기':'✓ 끝내기'):(adm?'⚙ 방 정리 (끌어서 순서 · 감추기 · 시작 방)':'⚙ 시작 방 정하기');
+    var u=document.getElementById('rmd-undo'); if(u)u.remove();
+    if(!(RMT_ON&&adm))[].slice.call(el.querySelectorAll('.rmd-grip')).forEach(function(g){ g.remove(); });
+    if(RMT_ON&&adm){ rmdBtns().forEach(function(b){ if(!b.querySelector('.rmd-grip'))b.insertAdjacentHTML('afterbegin','<span class="rmd-grip" title="끌어서 순서 바꾸기">≡</span>'); });
+      if(RMD.prev){ u=document.createElement('div'); u.id='rmd-undo'; u.textContent='↩ 방금 순서 되돌리기'; u.onclick=function(){ rmdUndo(); }; el.appendChild(u); } } };
+  window.rmtToggle=function(){ RMT_ON=!RMT_ON; if(!RMT_ON)RMD.prev=null; rmtApply(); };
+  if(!had&&typeof renderSidebar==='function'){ var _rs=renderSidebar; renderSidebar=function(){ var r=_rs.apply(this,arguments); try{ rmtApply(); }catch(e){ console.error('방 정리',e); } return r; }; }
+  if(window._rmdBound)return; window._rmdBound=true;
+  document.addEventListener('pointerdown',function(e){ if(!rmdCan()||RMD.on)return; var tg=e.target; if(!tg||!tg.closest)return; var b=tg.closest('#sb-rooms .room-btn'); if(!b)return; if(tg.closest('.room-tools')||tg.closest('.room-pin'))return;
+    var grip=!!tg.closest('.rmd-grip'); if(e.pointerType==='mouse'){ if(e.button!==0)return; } else if(!grip)return;   /* 손가락은 손잡이만 */
+    RMD.on=true; RMD.moved=false; RMD.i=rmdBtns().indexOf(b); RMD.to=-1; RMD.x=e.clientX; RMD.y=e.clientY; RMD.pid=e.pointerId; if(grip)e.preventDefault(); },true);
+  document.addEventListener('pointermove',function(e){ if(!RMD.on||e.pointerId!==RMD.pid)return;
+    if(!RMD.moved){ if(Math.abs(e.clientX-RMD.x)+Math.abs(e.clientY-RMD.y)<7)return; RMD.moved=true; var L=rmdBtns(); if(L[RMD.i])L[RMD.i].classList.add('rmd-drag'); document.body.classList.add('rmd-ing'); }
+    try{ e.preventDefault(); }catch(_e){} rmdMark(e.clientY); },{capture:true,passive:false});
+  var end=function(e,cancel){ if(!RMD.on||(e&&e.pointerId!==RMD.pid))return; var moved=RMD.moved, from=RMD.i, k=RMD.to; RMD.on=false; RMD.moved=false; RMD.pid=null; rmdClear(); if(!moved)return; RMD.skip=Date.now(); if(cancel||k<0)return; var to=(k>from)?k-1:k; if(to!==from)rmdMove(from,to); };
+  document.addEventListener('pointerup',function(e){ end(e,false); },true);
+  document.addEventListener('pointercancel',function(e){ end(e,true); },true);
+  document.addEventListener('click',function(e){ if(Date.now()-RMD.skip<450&&e.target&&e.target.closest&&e.target.closest('#sb-rooms')){ e.stopPropagation(); e.preventDefault(); } },true);   /* 끌어 놓은 직후의 누름은 방 열기로 안 침 */
+  try{ rmtApply(); }catch(e){}
+})();
+/* ▲RMD1203 */
 function jsrHas(v){ v=String(v||'').trim(); return v==='재고있음'||(/^\d+$/.test(v)&&+v>0); }
 /* ── 할인율 찾기: 한국 = ② 할인율마스터 한국본사전산 줄(M코드 > 사이즈 > 인치·P수·원산지 > 기본/계절/주문시기 · 수량 조건은 설명에만) · 넥센 = 기본DC가 기준 ── */
 function jsrRateOf(it){ if(!it.main2)return null;
