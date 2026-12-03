@@ -29237,7 +29237,7 @@ function pgfBar(){ if(!pgfOn())return ''; var O=PGQ.o, f=PGQ.f; if(!O.brands&&!O
   var D=(O.dots&&O.dots.length)?O.dots:pgfYears();
   h+='<select onchange="pgfSet(&quot;dot&quot;,this.value)" style="'+st+'" title="핑에만 적용 — 생산년도"><option value="">연식 전체</option>'+D.map(function(d){ return '<option value="'+esc(d.v)+'"'+(f.dot===d.v?' selected':'')+'>'+esc(d.t)+'</option>'; }).join('')+'</select>';
   if(f.co||f.pt||f.ptName||f.dot)h+='<span onclick="pgfReset()" style="cursor:pointer;font-size:12px;color:#1d4ed8;text-decoration:underline">고르기 풀기</span>';
-  h+='<span style="font-size:11px;color:#94a3b8">핑에만 적용 · 고르면 핑만 다시 조회'+(JSR.sel==='pg'?' · 브랜드만 골라도 조회':'')+'</span></div>'; return h; }
+  h+='<span style="font-size:11px;color:#94a3b8">핑에만 적용 · 고르면 핑만 다시 조회'+pgxNote()+(JSR.sel==='pg'?' · 브랜드만 골라도 조회':'')+'</span></div>'; return h; }
 /* ▲PGF1201 */
 /* ▼NXO1202 (12/2 호준님 "넥센 주문내역을 정본에서 확인이 가능하게 해서 대조를 해 봐야 · 이월로 주문한 것들도 확인")
    전산재고방(넥센·통합)에 [📋 넥센 주문현황 · 입고방 대조]. 넥센 수집기의 주문현황(act=orderList — 주문조회 화면과 같은 요청, 읽기만)을 받아
@@ -29269,20 +29269,20 @@ async function nxoLoad(){ if(NXO.busy)return; NXO.busy=true; NXO.err=''; nxoPain
   }catch(e){ NXO.err=String(e&&e.message||e); console.error('넥센 주문현황',e); }
   NXO.busy=false; nxoPaint(); }
 function nxoOpen(){ var o=document.getElementById('nxo-ov'); if(!o){ o=document.createElement('div'); o.id='nxo-ov'; o.style.cssText='position:fixed;left:0;top:0;right:0;bottom:0;z-index:100000;background:rgba(15,23,42,.5);display:flex;align-items:flex-start;justify-content:center;padding:14px;overflow:auto'; o.addEventListener('click',function(e){ if(e.target===o)nxoClose(); }); document.body.appendChild(o); }
-  o.style.display='flex'; nxoPaint(); if(!NXO.data||Date.now()-NXO.at>120000)nxoLoad(); }
+  o.style.display='flex'; nxoPaint(); nxvShow();   /* NXV1202 저장해 둔 것을 먼저 — 넥센 전산은 [넥센에서 새로 읽기]·기간 바꿀 때만 */ }
 function nxoClose(){ var o=document.getElementById('nxo-ov'); if(o)o.style.display='none'; }
 function nxoSet(k,v){ if(k==='days'){ NXO.days=parseInt(v,10)||14; nxoLoad(); return; } if(k==='only'){ NXO.only=(NXO.only===v)?'':v; nxoPaint(); } }
 function nxoPaint(){ var o=document.getElementById('nxo-ov'); if(!o||o.style.display==='none')return; var e=esc, D=NXO.data, rows=(D&&D.rows)||[];
   var th='padding:6px 8px;text-align:left;font-size:12px;color:#475569;border-bottom:2px solid #e2e8f0;white-space:nowrap', td='padding:6px 8px;border-bottom:1px solid #f1f5f9;font-size:13px;vertical-align:top';
   var h='<div style="background:#fff;border-radius:12px;max-width:1180px;width:100%;padding:14px 16px;font-size:13px;color:#0f172a"><div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><b style="font-size:16px">📋 넥센 주문현황 · 입고방 대조</b>';
   h+='<select onchange="nxoSet(&quot;days&quot;,this.value)" style="padding:5px 8px;border:1.5px solid #cbd5e1;border-radius:8px;font-family:inherit;font-size:13px">'+[7,14,31,62].map(function(n){ return '<option value="'+n+'"'+(NXO.days===n?' selected':'')+'>최근 '+n+'일</option>'; }).join('')+'</select>';
-  h+=oscInput('nxo'); h+='<button class="jsr-btn" onclick="nxoLoad()"'+(NXO.busy?' disabled':'')+'>'+(NXO.busy?'⏳ 읽는 중…':'↻ 다시 읽기')+'</button><span style="flex:1"></span><button class="jsr-btn" onclick="nxoClose()">닫기</button></div>';
+  h+=oscInput('nxo'); h+='<button class="jsr-btn" onclick="nxoLoad()"'+(NXO.busy?' disabled':'')+'>'+(NXO.busy?'⏳ 읽는 중…':'🔄 넥센에서 새로 읽기')+'</button><span style="flex:1"></span><button class="jsr-btn" onclick="nxoClose()">닫기</button></div>';
   if(NXO.saveErr)h+='<div style="margin-top:10px;padding:7px 11px;border:1.5px solid #d97706;border-radius:9px;background:#fffbeb;color:#92400e;font-weight:700">⚠ 읽은 주문현황을 저장하지 못했어요 — 실물타이어방에는 옛 값이 보입니다 ('+e(NXO.saveErr.slice(0,100))+')</div>'; if(NXO.err)h+='<div style="margin-top:10px;padding:9px 11px;border:2px solid #dc2626;border-radius:9px;background:#fef2f2;color:#b91c1c;font-weight:700">⚠ '+e(NXO.err)+'</div>';
-  if(!D){ h+='<div style="padding:22px 4px;color:#64748b">'+(NXO.busy?'넥센에서 주문현황을 읽는 중… (주문이 많으면 20초쯤 걸려요)':'아직 읽은 것이 없어요')+'</div></div>'; o.innerHTML=h; return; }
+  if(!D){ h+='<div style="padding:22px 4px;color:#64748b">'+(NXV.busy?'저장해 둔 주문현황과 입고방을 읽는 중…':(NXO.busy?'넥센에서 주문현황을 읽는 중… (기간이 길수록 오래 걸려요)':'아직 읽은 것이 없어요'))+'</div></div>'; o.innerHTML=h; return; }
   var live=rows.filter(function(r){ return r.code&&r.stNm!=='취소'; }), miss=live.filter(function(r){ return !r._m; }), canc=rows.filter(function(r){ return r.stNm==='취소'; }), bad=rows.filter(function(r){ return r.err; });
   var chip=function(k,lab,n,col){ return '<span onclick="nxoSet(&quot;only&quot;,&quot;'+k+'&quot;)" style="cursor:pointer;padding:4px 10px;border-radius:999px;font-weight:800;font-size:12.5px;border:1.5px solid '+col+';'+(NXO.only===k?'background:'+col+';color:#fff':'color:'+col)+'">'+lab+' '+n+'</span>'; };
-  h+='<div style="margin:10px 0 6px;display:flex;flex-wrap:wrap;gap:6px;align-items:center"><span style="color:#64748b">'+e(nxoIso(D.from))+' ~ '+e(nxoIso(D.to))+' · 주문 '+D.orders+'건 · 품목 '+live.length+'줄</span>'+chip('miss','입고방에 없음',miss.length,'#dc2626')+chip('ok','입고방에 있음',live.length-miss.length,'#16a34a')+chip('canc','취소',canc.length,'#64748b')+chip('warn','⚠ 안 맞음',oscWarnN(rows),'#d97706')+(bad.length?'<span style="color:#b91c1c;font-weight:800">상세를 못 받은 주문 '+bad.length+'건</span>':'')+(D.cut?'<span style="color:#b45309;font-weight:800">주문이 많아 앞쪽만 받음</span>':'')+'</div>';
-  h+='<div style="font-size:11.5px;color:#94a3b8;margin-bottom:6px">맞추는 기준(참고용): 같은 사이즈 · 입고방 날짜가 주문일 −2일 ~ +10일 · 수량 같은 줄 먼저. 넥센 주문내역에는 연식이 없어 연식은 못 맞춥니다. 입고방 넥센 줄 = 출처에 「넥」이 든 줄 '+NXO.items.length+'개.</div>';
+  h+='<div style="margin:10px 0 6px;display:flex;flex-wrap:wrap;gap:6px;align-items:center">'+nxvStamp()+'<span style="color:#64748b">'+e(nxoIso(D.from))+' ~ '+e(nxoIso(D.to))+' · 주문 '+D.orders+'건 · 품목 '+live.length+'줄</span>'+chip('miss','입고방에 없음',miss.length,'#dc2626')+chip('ok','입고방에 있음',live.length-miss.length,'#16a34a')+chip('canc','취소',canc.length,'#64748b')+chip('warn','⚠ 안 맞음',oscWarnN(rows),'#d97706')+(bad.length?'<span style="color:#b91c1c;font-weight:800">상세를 못 받은 주문 '+bad.length+'건</span>':'')+(D.cut?'<span style="color:#b45309;font-weight:800">주문이 많아 앞쪽만 받음</span>':'')+'</div>';
+  h+='<div style="font-size:11.5px;color:#94a3b8;margin-bottom:6px">맞추는 기준(참고용): 같은 사이즈 · 입고방 날짜가 주문일 −2일 ~ +10일 · 수량 같은 줄 먼저. 넥센 주문내역에는 연식이 없어 연식은 못 맞춥니다. '+nxvNote()+'입고방 넥센 줄 = 출처에 「넥」이 든 줄 '+NXO.items.length+'개.</div>';
   var show=rows.filter(function(r){ if(NXO.only==='miss')return r.code&&r.stNm!=='취소'&&!r._m; if(NXO.only==='ok')return !!r._m; if(NXO.only==='canc')return r.stNm==='취소'; if(NXO.only==='warn')return !!(r._w&&r._w.length); return true; });
   h+='<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse"><tr>'+['주문일','배송요청일','주문번호','상태','주문유형','제품코드','패턴','규격','주문','확정','송장','입고방'].map(function(x){ return '<th style="'+th+'">'+x+'</th>'; }).join('')+'</tr>';
   show.forEach(function(r){ var m=r._m, c=(r.stNm==='취소'); var cell=c?'<span style="color:#94a3b8">취소</span>':(r.err?'<span style="color:#b91c1c">'+e(r.err)+'</span>':(r.empty?'<span style="color:#94a3b8">품목 없음</span>':(m?'<span style="color:#166534;font-weight:800">✓ '+e(String(m.date_str).slice(5))+' · '+e(String(m.src||''))+' · '+nxoQty(m)+'개'+oscState(m)+'</span>'+oscWarn(r)+'<div style="font-size:11.5px;color:#64748b">'+e(String(m.model||''))+' '+e(String(m.spec||''))+(m.user_name?' · '+e(m.user_name):'')+'</div>':'<b style="color:#dc2626">입고방에 없음</b>')));
@@ -29552,7 +29552,8 @@ function sfrNormText(s){ s=String(s||''); if(s.toLowerCase().indexOf('sfp')<0)re
 function sfrOf(w,asName){ var t=String(w||'').split(' ').join(''); if(t.toLowerCase().indexOf('sfp')<0)return null; t=sfrNormText(t).split(' ').join(''); var m=t.match(sfrRx().one); if(!m)return null; var reg=sfrCanonReg(m[2]);
   if(!asName&&reg==='천안'&&!m[1])return null;   /* 10/28 호준님 확답: 「천안SFP」라고만 적힌 것은 천안미쉐린 — 그대로 */
   var note=String(m[4]||''); if(sfrCanonReg(note)===reg)note=''; return {src:reg+'SFP',reg:reg,note:note,pick:sfrPickList().indexOf(reg)>=0}; }
-function sfrGroup(src){ var f=null; try{ f=sfrOf(src,true); if(!f){ var nm=srcCanon(src); if(nm&&nm!==src)f=sfrOf(nm,true); } if(!f){ var t=String(src||'').split(' ').join(''), t2=t.replace(new RegExp('([0-9]{2,4}년식?|[0-9]+(개|본))+$'),''); if(t2&&t2!==t)f=sfrOf(t2,true); } }catch(e){ console.error('SFP 묶음 판정',e); } return f?(f.pick?'recv':'order'):null; }   /* SFG1202 (12/2 호준님 "택배로 받는 곳은 받아오기 묶음으로 가면 안 돼") 직접수령 지점만 받아오기 · 그 밖의 SFP 지점은 거래처발주 */   /* 직접수령 지역 = 무조건 받아오기 · 그 밖은 전과 같은 규칙으로 */
+function sfrSameAs(nm){ try{ if(isRecvSrc(nm))return 'recv'; var hit=(srcList||[]).find(function(it){ return it.name===nm; }); if(hit&&(hit.group==='recv'||hit.group==='order'||hit.group==='arr'))return hit.group; if(isOrderSrc(nm))return 'order'; if(isArrSrc(nm))return 'arr'; }catch(e){ console.error('출고지 묶음 따라가기',e); } return 'etc'; }   /* CHM1202 (12/2 호준님 "천안SFP 이게 천안미쉐린이야 맞아 동일한거야") 그 이름의 출고지가 속한 묶음 그대로 */
+function sfrGroup(src){ var f=null; try{ f=sfrOf(src,true); if(!f){ var nm=srcCanon(src); if(nm&&nm!==src)f=sfrOf(nm,true); } if(!f){ var t=String(src||'').split(' ').join(''), t2=t.replace(new RegExp('([0-9]{2,4}년식?|[0-9]+(개|본))+$'),''); if(t2&&t2!==t)f=sfrOf(t2,true); } }catch(e){ console.error('SFP 묶음 판정',e); } if(f&&f.reg==='천안')return sfrSameAs('천안미쉐린');   /* CHM1202 천안SFP = 천안미쉐린(같은 곳) → 같은 묶음 */ return f?(f.pick?'recv':'order'):null; }   /* SFG1202 (12/2 호준님 "택배로 받는 곳은 받아오기 묶음으로 가면 안 돼") 직접수령 지점만 받아오기 · 그 밖의 SFP 지점은 거래처발주 */   /* 직접수령 지역 = 무조건 받아오기 · 그 밖은 전과 같은 규칙으로 */
 function sfrLegacy(name){ try{ if(!name||String(name).toLowerCase().indexOf('sfp')>=0||typeof srcList==='undefined'||!srcList)return name; var hit=srcList.find(function(it){ return it&&it.name===name; }); if(!hit)return name; var key=sfrKey(name), out=name;
     (hit.aliases||[]).some(function(a){ var f=sfrOf(a,true); if(f&&f.reg===key){ out=f.src; return true; } return false; }); return out; }catch(e){ console.error('SFP 옛 이름 묶기',e); return name; } }
 (function(){ if(window._sfrWrapped)return; window._sfrWrapped=true; var _c=srcCanon; srcCanon=function(src){ var f=null; try{ f=sfrOf(src,true); }catch(e){ console.error('SFP 이름 맞추기',e); } if(f)return f.src; return sfrLegacy(_c.apply(this,arguments)); }; })();
@@ -29798,6 +29799,139 @@ async function fndUndo(i,ctx){ var u=FND.undo[i]; if(!u||FND.busy)return; if(!st
   try{ var st=document.createElement('style'); st.id='fnd1202-css'; st.textContent='.fnd-wrap{margin-top:8px;border-top:2px dashed #cbd5e1;padding-top:8px}.fnd-wrap.big{margin:10px 10px 0}.fnd-hd{display:block;width:100%;text-align:left;border:1px solid #c7d2fe;background:#eef2ff;color:#3730a3;border-radius:10px;padding:9px 11px;font-size:13px;font-weight:800;cursor:pointer;margin-top:6px}.fnd-hd.tmp{border-color:#fcd34d;background:#fffbeb;color:#92400e}.fnd-wrap.big .fnd-hd{font-size:15px;padding:13px 12px}.fnd-row{border:1px solid #e2e8f0;border-radius:10px;background:#fff;margin-top:6px;padding:8px 10px;font-size:12.5px;color:#0f172a}.fnd-wrap.big .fnd-row{font-size:14px;padding:11px 12px}.fnd-sz{font-weight:800;color:#4338ca}.fnd-cd{color:#94a3b8;font-weight:600}.fnd-tag{display:inline-block;border-radius:6px;padding:1px 6px;font-size:11px;font-weight:800;background:#fee2e2;color:#b91c1c}.fnd-tag.in{background:#dcfce7;color:#166534}.fnd-tag.neg{background:#ffedd5;color:#9a3412}.fnd-dots{margin-top:4px;font-size:11.5px;color:#64748b}.fnd-chip{display:inline-block;border:1px solid #cbd5e1;border-radius:999px;padding:2px 9px;margin-left:4px;font-weight:700;color:#334155;background:#f8fafc;cursor:pointer}.fnd-wrap.big .fnd-chip{padding:5px 12px;font-size:13px}.fnd-in{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}.fnd-in input{flex:1;min-width:86px;padding:7px 8px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px}.fnd-wrap.big .fnd-in input{font-size:16px;padding:11px 10px}.fnd-go{border:0;border-radius:8px;background:#4f46e5;color:#fff;font-weight:800;padding:7px 12px;font-size:13px;cursor:pointer;white-space:nowrap}.fnd-wrap.big .fnd-go{font-size:15px;padding:12px 14px}.fnd-go.wide{display:block;width:100%;margin-top:8px;background:#b45309}.fnd-more{padding:8px;color:#94a3b8;font-size:12px;text-align:center}.fnd-form{border:1px solid #fcd34d;border-radius:10px;background:#fffdf5;margin-top:6px;padding:10px}.fnd-note{font-size:12px;color:#78350f;line-height:1.45;margin-bottom:8px}.fnd-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.fnd-form input{width:100%;box-sizing:border-box;padding:8px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px}.fnd-wrap.big .fnd-form input{font-size:16px;padding:11px 10px}.fnd-memo{margin-top:6px}.fnd-done{border:1px solid #bbf7d0;background:#f0fdf4;border-radius:10px;padding:8px 10px;font-size:12.5px;color:#14532d}.fnd-u{display:flex;gap:8px;align-items:center;margin-top:5px}.fnd-u span{flex:1}.fnd-u em{font-style:normal;font-weight:800;color:#b45309}.fnd-u button{border:1px solid #86efac;background:#fff;border-radius:8px;padding:5px 10px;font-weight:800;color:#166534;cursor:pointer;white-space:nowrap}.fnd-wrap.big .fnd-u button{padding:9px 12px;font-size:14px}'; document.head.appendChild(st); }catch(e){ console.error('찾은 타이어 넣기 모양',e); }
 })();
 /* ▲FND1202 */
+/* ▼NXV1202 (12/2 호준님 "한국은 주문현황이랑 바로 나오는데 넥센은 안 나와 이건 왜 이러는 거야 · 조금 오래 걸렸나 이거")
+   넥센 주문현황 창 — 한국 창처럼 저장해 둔 것(설정 nx_order_status · 자동 읽기가 30분마다 새로 채움)을 먼저 바로 보여 준다.
+   넥센 전산에 새로 묻는 것(주문 한 건마다 상세를 따로 읽어 오래 걸림)은 [넥센에서 새로 읽기]를 누르거나 기간을 바꿀 때만. 저장해 둔 것이 없을 때만 전처럼 바로 전산을 읽는다. */
+var NXV={busy:false,want:false,saved:false,at:'',by:'',err:''};
+async function nxvItems(from,to){ var lo=jhAddDay(nxoIso(from),-3), hi=jhAddDay(nxoIso(to),11), rid=jhInboundRoomId(); if(!rid)throw new Error('입고방을 못 찾았어요');
+  var its=await sbFetchAll(function(){ return sb.from('items').select('id,date_str,src,model,spec,qty,cancel_qty,cancelled,use_note,arrived,recv_done,out_done,user_name').eq('room_id',rid).gte('date_str',lo).lte('date_str',hi).order('id',{ascending:true}); });
+  return (its||[]).filter(function(it){ return it&&!it.cancelled&&String(it.src||'').indexOf('넥')>=0&&nxoQty(it)>0; }); }
+async function nxvShow(){ if(NXV.busy||NXO.busy)return; NXV.busy=true; NXV.err=''; nxoPaint(); var live=false;
+  try{ var v=await jsrSetGet(OSC_NX_KEY); if(typeof v==='string'){ try{ v=JSON.parse(v); }catch(e0){ v=null; } }
+    var ok=!!(v&&Array.isArray(v.rows)&&v.rows.length&&v.from&&v.to), sAt=ok?Date.parse(v.at||''):NaN;
+    if(ok&&(!NXO.data||(!isNaN(sAt)&&sAt>NXO.at+5000))){   /* 저장해 둔 것이 화면에 있는 것보다 새것(또는 화면에 아직 아무것도 없음) */
+      var rows=v.rows.map(function(r){ return Object.assign({},r); }), its=await nxvItems(v.from,v.to), on={}; rows.forEach(function(r){ on[r.no]=1; });
+      NXO.items=its; NXO.data={ok:true,from:v.from,to:v.to,rows:rows,orders:Object.keys(on).length,saved:true}; NXO.at=isNaN(sAt)?Date.now():sAt; NXO.err='';
+      NXV.saved=true; NXV.at=String(v.at||''); NXV.by=String(v.by||''); var d=parseInt(v.days,10); if(d)NXO.days=d; nxoMatch(); }
+    else if(NXO.data){ NXO.items=await nxvItems(NXO.data.from,NXO.data.to); nxoMatch(); }   /* 화면에 있는 것이 더 새것 — 입고방만 다시 읽어 맞춤 */
+    else live=true;   /* 저장해 둔 것이 없음 — 전처럼 넥센에서 바로 읽음 */
+  }catch(e){ NXV.err=String(e&&e.message||e); console.error('넥센 주문현황 저장분 읽기',e); if(!NXO.data)live=true; }
+  NXV.busy=false; var want=NXV.want; NXV.want=false; if(live||want){ nxoLoad(); return; } nxoPaint(); }
+function nxvStamp(){ var e=esc, h='';
+  if(NXV.err)h+='<span style="color:#b45309;font-weight:800">⚠ 저장해 둔 주문현황을 못 읽었어요 ('+e(NXV.err.slice(0,80))+')</span>';
+  var ms=Date.parse(NXV.at||''); if(!isNaN(ms)){ var old=(typeof stkOrdAgo==='function')?stkOrdAgo(NXV.at):'', stale=(Date.now()-ms)>6*3600000;
+    h+='<span style="color:'+(stale?'#b45309;font-weight:800':'#64748b')+'">넥센에서 읽은 때: '+e(kstMDHMof(NXV.at))+(old?' ('+e(old)+')':'')+(NXV.by?' · '+e(NXV.by):'')+(NXV.saved?' · 저장해 둔 것':'')+(stale?' — 그 뒤 주문은 여기 없어요':'')+'</span>'; }
+  if(NXO.busy)h+='<span style="color:#0369a1;font-weight:800">⏳ 넥센에서 새로 읽는 중 — 끝나면 바뀝니다 (기간이 길수록 오래 걸려요)</span>';
+  return h; }
+function nxvNote(){ return (NXO.data&&NXO.data.saved)?'<b style="color:#64748b">저장해 둔 것에는 취소된 주문이 빠져 있어요 — 보려면 [넥센에서 새로 읽기].</b> ':''; }
+(function(){ if(window._nxvWrapped)return; window._nxvWrapped=true;
+  var _nl=nxoLoad; nxoLoad=async function(){ if(NXV.busy){ NXV.want=true; return; }   /* 저장분을 읽는 중에 누르면 끝난 뒤 한 번 실행 */
+    var before=NXO.data, r=await _nl.apply(this,arguments);
+    if(NXO.data&&NXO.data!==before&&!NXO.data.saved){ NXV.saved=false; NXV.at=new Date(NXO.at).toISOString(); NXV.by=(me&&me.name)||''; NXV.err=''; try{ nxoPaint(); }catch(e){ console.error('넥센 주문현황 그리기',e); } }
+    return r; };
+})();
+/* ▲NXV1202 */
+/* ▼PGX1202 (12/2 호준님 "핑에서 수집하는 속도를 더 높일 수 있는 방법 · 검색 한 번 할 때 그리고 검색해서 나온 거 눌러서 업체들 정보 한 번에 볼 때 · 드롭다운 불러오는 속도도 줄여야 해 · 1번 2번 둘 다 괜찮긴 할 텐데 봐야지 알겠는데")
+   ① 검색: 첫 쪽(20줄)을 먼저 받아 바로 보여 주고, 전체(최대 6쪽)는 전처럼 받아 바꿔 끼움 — 수집기는 그대로(검색 한 번에 핑 1쪽을 한 번 더 읽음)
+   ② 판매점 표: 검색 결과가 오면 핑 재고가 있는 위쪽 10줄의 판매점 표를 수집기의 「여러 개 한 번에」로 미리 받아 둠 → 누르면 바로(3분 동안 · 그 뒤나 11번째 줄부터는 전처럼 누를 때 읽음)
+   ③ 고르기 칸: 브랜드·패턴 목록을 이 기기에 기억 — 하루가 지난 것도 먼저 보여 주고 뒤에서 새로 받음(기다리는 것은 그 기기에서 그 브랜드를 처음 고를 때 한 번뿐)
+   끄는 법(시험용): PGX.first=false · PGX.pre=false */
+var PGX={first:true,pre:true,N:10,gen:0,preBusy:false,preAgain:false,bBusy:false,pBusy:{},optErr:''};
+var PGX_PATS_KEY='tg_pgx_pats', PGX_DAY=86400000;
+function pgxSleep(ms){ return new Promise(function(r){ setTimeout(r,ms); }); }
+function pgxLs(k){ try{ return JSON.parse(tgLsGet(k)||'null'); }catch(e){ return null; } }
+/* ① 첫 쪽 먼저 */
+async function pgxFirst(pq,seq){ var gen=++PGX.gen;
+  try{ var j=await jsrCall('pg',pgfParams('pg',pq,{act:'search',q:pq.send,urgent:0,all:0}),110);
+    if(gen!==PGX.gen||seq!==JSR.seq||!JSR.busy.pg||!JSR.res)return;   /* 전체가 먼저 왔거나 그 사이 다른 조회가 시작됨 — 버림 */
+    if(!j||!j.ok){ console.error('핑 첫 쪽 먼저 받기',j&&j.error); return; }   /* 실패 알림은 전체 조회 쪽이 화면에 띄움 */
+    var rows=j.rows||[]; JSR.res.pg=jsrMakeOne('pg',pq,rows,j.at,false); JSR.res.pg.ms=j.ms; JSR.res.pg.pgTotal=j.total; JSR.res.pg.pgCut=false; JSR.res.pg.pgPart=(j.total>rows.length);
+    jsrRender(); pgxPre();
+  }catch(e){ console.error('핑 첫 쪽 먼저 받기',e); } }
+/* ② 판매점 표 미리 받기 */
+function pgxFail(it,msg){ var d=PGQ.det[it.pid]; if(!(d&&d.busy&&d.pre))return; if(PGQ.open[it.pid])PGQ.det[it.pid]={err:msg}; else delete PGQ.det[it.pid]; }   /* 펼쳐 놓고 기다리던 줄에만 오류를 보임 — 나머지는 누를 때 전처럼 읽음 */
+async function pgxPre(){ if(!PGX.pre)return; if(PGX.preBusy){ PGX.preAgain=true; return; } var R=JSR.res; if(!R||!R.pg||!R.pg.items||!(JSR.sel==='pg'||JSR.sel==='all'))return;
+  var now=Date.now(), L=R.pg.items.filter(function(it){ return it.pgId&&(it.mainQ===''||(+it.mainQ>0)); }).slice(0,PGX.N).filter(function(it){ var d=PGQ.det[it.pid]; return !(d&&(d.busy||(d.ok&&now-d._t<180000))); });
+  if(!L.length)return; PGX.preBusy=true; L.forEach(function(it){ PGQ.det[it.pid]={busy:true,pre:true}; });
+  try{ var j=await jsrCall('pg',{act:'details',ids:L.map(function(it){ return String(it.pgId)+':'+String(it.pgDot||'0'); }).join(',')},90);
+    if(!j||!j.ok||!Array.isArray(j.list))throw new Error((j&&j.error)||'응답 없음');
+    L.forEach(function(it,k){ var o=j.list[k], d=PGQ.det[it.pid]; if(!(d&&d.busy&&d.pre))return;   /* 그 사이 [다시]로 따로 읽었으면 그쪽 것을 둠 */
+      if(o&&o.ok){ o._t=Date.now(); o.pre=true; PGQ.det[it.pid]=o; } else pgxFail(it,(o&&o.error)||'상세를 못 받았어요'); }); }
+  catch(e){ console.error('핑 판매점 표 미리 받기',e); var m=String(e&&e.message||e); L.forEach(function(it){ pgxFail(it,m); }); }
+  PGX.preBusy=false; if(L.some(function(it){ return PGQ.open[it.pid]; }))jsrRender();   /* 펼쳐 놓고 기다리던 줄이 있을 때만 다시 그림 */
+  if(PGX.preAgain){ PGX.preAgain=false; pgxPre(); } }
+/* ③ 고르기 칸 */
+function pgxNote(){ return PGX.optErr?' · <span style="color:#b45309;font-weight:800">⚠ 고르기 목록을 새로 못 받아 기억해 둔 목록을 씀 ('+esc(PGX.optErr.slice(0,60))+')</span>':''; }
+async function pgxBrandsBg(){ if(PGX.bBusy)return; PGX.bBusy=true; var O=PGQ.o;
+  try{ var j=await jsrCall('pg',{act:'opts',company:0},60); if(!j||!j.ok)throw new Error((j&&j.error)||'응답 없음'); var b=pgfPick(j.selects,['company'],['한국','금호']); if(!b)throw new Error('브랜드 고르기 칸을 못 찾음');
+    var L=pgfList(b); if(!L.length)throw new Error('브랜드 0개'); var d=pgfPick(j.selects,['dot','year']); O.brands=L; O.dots=d?pgfList(d):null; tgLsSet('tg_pgf_opts',JSON.stringify({at:Date.now(),brands:O.brands,dots:O.dots})); PGX.optErr=''; }
+  catch(e){ PGX.optErr='브랜드: '+String(e&&e.message||e); console.error('핑 브랜드 목록 뒤에서 새로 받기',e); }
+  PGX.bBusy=false; }
+function pgxPatsPut(co,list){ var all=pgxLs(PGX_PATS_KEY)||{}; all[co]={at:Date.now(),list:list}; var ks=Object.keys(all).sort(function(a,b){ return (all[b].at||0)-(all[a].at||0); }); ks.slice(40).forEach(function(k){ delete all[k]; }); tgLsSet(PGX_PATS_KEY,JSON.stringify(all)); }
+async function pgxPatsBg(co){ if(PGX.pBusy[co])return; PGX.pBusy[co]=1;
+  try{ var j=await jsrCall('pg',{act:'opts',company:co},60); if(!j||!j.ok)throw new Error((j&&j.error)||'응답 없음'); var p=pgfPick(j.selects,['pattern']), L=p?pgfList(p):[]; if(!L.length)throw new Error('패턴 0개');
+    PGQ.o.pats[co]={list:L,err:''}; pgxPatsPut(co,L); PGX.optErr=''; }
+  catch(e){ PGX.optErr='패턴: '+String(e&&e.message||e); console.error('핑 패턴 목록 뒤에서 새로 받기',e); }
+  delete PGX.pBusy[co]; }
+(function(){ if(window._pgxWrapped)return; window._pgxWrapped=true;
+  var _fo=jsrFetchOne; jsrFetchOne=async function(src,pq,seq,quiet){ if(src!=='pg'||quiet)return _fo.apply(this,arguments);
+    if(PGX.first){ JSR.busy.pg=true; jsrRender(); pgxFirst(pq,seq); await pgxSleep(350); }   /* 첫 쪽 요청이 수집기의 줄(한 번에 하나)에 먼저 서게 조금 띄움 */
+    var out=await _fo.apply(this,arguments);
+    if(seq===JSR.seq&&JSR.res&&JSR.res.pg&&JSR.res.pg.pgPart){ JSR.res.pg.pgPart=false; JSR.res.pg.pgCut=true; jsrRender(); }   /* 전체 조회가 실패 — 먼저 받은 앞쪽만 남음(오류 글은 전체 조회가 띄움) */
+    if(seq===JSR.seq)pgxPre();
+    return out; };
+  var _pl=pgfLoad; pgfLoad=function(force){ var O=PGQ.o;
+    if(!force&&!O.brands&&!O.busy){ var c=pgxLs('tg_pgf_opts'); if(c&&c.brands&&c.brands.length&&c.at&&Date.now()-c.at>=PGX_DAY){ O.brands=c.brands; O.dots=c.dots||null; pgxBrandsBg(); return Promise.resolve(); } }   /* 하루 지난 목록도 먼저 쓰고 뒤에서 새로 */
+    return _pl.apply(this,arguments); };
+  var _pp=pgfPats; pgfPats=async function(co){ var O=PGQ.o; co=String(co||''); if(!co)return;
+    if(!O.pats[co]&&O.patBusy!==co){ var all=pgxLs(PGX_PATS_KEY)||{}, c=all[co]; if(c&&c.list&&c.list.length){ O.pats[co]={list:c.list,err:''}; if(!(c.at&&Date.now()-c.at<PGX_DAY))pgxPatsBg(co); return; } }   /* 기억해 둔 패턴 목록 — 바로 */
+    var had=!!O.pats[co]; await _pp.apply(this,arguments); var P=O.pats[co]; if(!had&&P&&!P.err&&P.list&&P.list.length)pgxPatsPut(co,P.list); };
+})();
+/* ▲PGX1202 */
+/* ▼TFD1203 (12/3 호준님 "야 이거 왜 이러냐 이런 일이 생기면 안 돼 · 거래처양식 바로 수정해줘" — 거래처 주문 화면을 열어 둔 사이 직배송방 날짜가 오늘이 아니게 되면(밤을 넘김 · 다른 날짜·기간 보기 · 다른 방으로 감)
+   저장이 「직배송방에서 오늘 날짜를 보고 있을 때만 저장할 수 있어요」로 막혔음. 이 화면에서는 날짜를 바꿀 길도 안 보임.
+   저장을 누르면: 직배송방이 아니면 직배송방으로, 날짜가 오늘이 아니면 오늘로 스스로 맞추고(오늘 치를 다 읽은 뒤) 그대로 저장. 적은 내용은 그대로.
+   (같은 날 호준님 "날짜는 다른 날짜를 보고 있어도 무조건 저장한 날짜로 저장이 되면 되는 거야") 대표가 지난 날짜를 보고 있어도 오늘로 저장.
+   그대로 둔 것: 카드 고치는 중·재고표에서 새 카드 만드는 중에는 전처럼 막음 · 자정 이월 1분 잠금. */
+(function(){ if(window._tfdWrapped||typeof tfmSave!=='function')return; window._tfdWrapped=true;
+  var _ts=tfmSave;
+  tfmSave=async function(){
+    var moved=[];
+    try{ if(TFM.on&&!TFM.busy&&!TFM.waiting&&!TFM.early&&me&&(!tfmCan()||!dlvEditable())){
+        var r=tfmRoom(), bt=tfmEl('tfm-save'), t0=bt?bt.textContent:'';
+        if(r){ TFM.waiting=true; if(bt)bt.textContent='직배송방을 오늘 날짜로 맞추는 중…';
+          try{ var fl=(typeof _SR_INFLIGHT!=='undefined'&&_SR_INFLIGHT&&_SR_INFLIGHT.p)?_SR_INFLIGHT.p:null; if(fl){ try{ await fl; }catch(e0){} }
+            var here=function(){ return !!(curRoom&&curRoom.id===r.id&&curRoom.name===r.name); };
+            if(!here()){ var from=(curRoom&&curRoom.name)||''; await selectRoom(r); if(here())moved.push((from?from+'에서 ':'')+'직배송방으로 옮기고'); }
+            if(here()&&!dlvEditId&&!(typeof SDV!=='undefined'&&SDV&&SDV.mode==='new')&&!dlvEditable()){
+              var was=await toToday();   /* 날짜 칸만 오늘로 — 읽기는 한 번, 끝날 때까지 기다림 */
+              if(dlvEditable())moved.push('날짜를 '+was+' → 오늘('+getTodayISO()+')로 바꿔'); }
+          } finally{ TFM.waiting=false; if(bt)bt.textContent=t0; } } } }
+    catch(e){ console.error('거래처 양식: 오늘 날짜로 맞추기 실패 — 전처럼 진행',e); }
+    var out=await _ts.apply(this,arguments);
+    try{ if(moved.length){ var box=tfmEl('tfm-res'), dn=tfmEl('tfm-v-done');
+        if(box&&dn&&!dn.classList.contains('hide'))box.insertAdjacentHTML('beforeend','<div style="color:#64748b">· 직배송방 '+esc(moved.join(' '))+' 저장했어요</div>');
+        try{ logAudit('거래처 양식 저장 전 직배송방 맞춤',moved.join(' '),'',''); }catch(e1){} } }catch(e){}
+    return out; };
+  /* 날짜 칸만 오늘로 바꾸고 오늘 치를 다 읽을 때까지 기다림 — 미리보기에 담아 둔 줄은 그대로 */
+  async function toToday(){ var keepP=(typeof dlvParsed!=='undefined'&&Array.isArray(dlvParsed))?dlvParsed.slice():null, sel=getSelectedRange(), was=String(sel.from||'')+((sel.to&&sel.to!==sel.from)?'~'+sel.to:''), keep=onDateChange;
+    onDateChange=function(){}; try{ goToday(); } finally{ onDateChange=keep; }
+    await loadDeliveries(); if(keepP&&keepP.length&&!(Array.isArray(dlvParsed)&&dlvParsed.length))dlvParsed=keepP; return was; }
+  /* 직배송방 안 거래처 양식(예전 양식)·폰 화면 둘 다 지나는 등록 길: 새로 적는 거래처 줄이면, 보고 있는 날짜와 상관없이 오늘로 맞춘 뒤 등록 → 카드·입고방 자동 등록·기록이 모두 오늘 날짜 */
+  if(typeof dlvPasteRegister==='function'){ var _pr=dlvPasteRegister;
+    dlvPasteRegister=async function(){
+      try{ var isRoom=!!(curRoom&&curRoom.name==='직배송방'&&!window.DLV_PARCEL_ROOM), P=(typeof dlvParsed!=='undefined'&&Array.isArray(dlvParsed))?dlvParsed:[];
+        var trade=(dlvPasteFmt==='trade')||(P.length>0&&P.every(function(d){ return d&&d.channel==='trade'; }));
+        if(isRoom&&trade&&me&&!dlvEditId&&!(typeof SDV!=='undefined'&&SDV&&SDV.mode==='new')&&!dlvEditable()){
+          var was=await toToday();
+          if(dlvEditable()){ try{ logAudit('거래처 양식 등록 전 직배송방 날짜 맞춤',was+' → '+getTodayISO(),'',''); }catch(e1){} if(typeof stkToast==='function')stkToast('보고 있던 날짜('+was+')와 상관없이 오늘 날짜로 등록해요'); } } }
+      catch(e){ console.error('거래처 양식: 등록 전 오늘 날짜로 맞추기 실패 — 전처럼 진행',e); }
+      return _pr.apply(this,arguments); }; }
+  /* 직배송방에서 지난 날짜를 보다가 폰 화면 거래처 주문을 열 때: 「과거 날짜는 보기 전용」으로 막지 않고 오늘로 맞춰 엶 */
+  if(typeof tfmOpen==='function'){ var _to=tfmOpen;
+    tfmOpen=function(){ try{ if(tfmCan()&&!dlvEditable())goToday(); }catch(e){ console.error(e); } return _to.apply(this,arguments); }; }
+})();
+/* ▲TFD1203 */
 function jsrHas(v){ v=String(v||'').trim(); return v==='재고있음'||(/^\d+$/.test(v)&&+v>0); }
 /* ── 할인율 찾기: 한국 = ② 할인율마스터 한국본사전산 줄(M코드 > 사이즈 > 인치·P수·원산지 > 기본/계절/주문시기 · 수량 조건은 설명에만) · 넥센 = 기본DC가 기준 ── */
 function jsrRateOf(it){ if(!it.main2)return null;
@@ -30103,7 +30237,7 @@ function jsrRender(){ var root=document.getElementById('jsr-root'); if(!root)ret
     if(nxL.length)h+='<div class="jsr-sec" style="margin-top:'+(M.length?'14px':'0')+'">● 넥센 '+nxL.length+'개</div>'+(JSR.view==='s'?'<div class="jsr-grid">'+nxL.map(jsrCard).join('')+'</div>':jsrTable(nxL,'nx'));
     if(sbL.length)h+='<div class="jsr-sec" style="margin-top:'+((M.length||nxL.length)?'14px':'0')+'">● 썬베이 '+sbL.length+'개</div>'+(JSR.view==='s'?'<div class="jsr-grid">'+sbL.map(jsrCard).join('')+'</div>':jsrTable(sbL,'sb'));
     if(apL.length)h+='<div class="jsr-sec" style="margin-top:'+((M.length||nxL.length||sbL.length)?'14px':'0')+'">● 아파치 '+apL.length+'개'+(APM.busy?' <span style="font-weight:600;color:#64748b">(재고방 금액 읽는 중…)</span>':(APM.err?' <span style="font-weight:600;color:#b91c1c">(재고방 금액을 못 읽음: '+esc(APM.err)+')</span>':''))+'</div>'+(JSR.view==='s'?'<div class="jsr-grid">'+apL.map(jsrCard).join('')+'</div>':jsrTable(apL,'ap'));
-    if(pgL.length)h+='<div class="jsr-sec" style="margin-top:'+((M.length||nxL.length||sbL.length||apL.length)?'14px':'0')+'">● 핑 '+pgL.length+'개 <span style="font-weight:600;color:#64748b">(줄을 누르면 판매점 정보 · 실원가 = 핑 최저가'+((R.pg&&R.pg.pgCut)?' · 핑 전체 '+R.pg.pgTotal+'개 중 앞쪽 '+R.pg.total+'개만 — 검색어를 더 좁혀 주세요':'')+')</span></div>'+(JSR.view==='s'?'<div class="jsr-grid">'+pgL.map(jsrCard).join('')+'</div>':jsrTable(pgL,'pg'));
+    if(pgL.length)h+='<div class="jsr-sec" style="margin-top:'+((M.length||nxL.length||sbL.length||apL.length)?'14px':'0')+'">● 핑 '+pgL.length+'개 <span style="font-weight:600;color:#64748b">(줄을 누르면 판매점 정보 · 실원가 = 핑 최저가'+((R.pg&&R.pg.pgPart)?' · ⏳ 앞쪽 '+R.pg.total+'줄 먼저 — 나머지 받는 중':'')+((R.pg&&R.pg.pgCut)?' · 핑 전체 '+R.pg.pgTotal+'개 중 앞쪽 '+R.pg.total+'개만 — 검색어를 더 좁혀 주세요':'')+')</span></div>'+(JSR.view==='s'?'<div class="jsr-grid">'+pgL.map(jsrCard).join('')+'</div>':jsrTable(pgL,'pg'));
     h+=jsrOthers(O); if(fL.length&&JSR.sel!=='file')h+='<div class="jsr-sec" style="margin-top:14px">● 📄 파일 재고 '+fL.length+'개 <span style="font-weight:600;color:#64748b">(거래처가 준 파일 기준)</span></div><div class="jsr-grid">'+fL.map(jsrFCard).join('')+'</div>'; }
   else if(!jsrBusyAny()){ var ks=Object.keys(JSR.cache||{}); h+='<div class="jsr-busy">검색어를 넣고 [조회] — '+(JSR.sel==='file'?'📄 올려 둔 파일 재고에서 찾습니다':'그때 '+jsrSelList().map(function(s){return JSR_SRC[s].name;}).join('·')+'에서 바로 받아옵니다')+(ks.length?'<div style="margin-top:8px">최근 조회: '+ks.slice(0,12).map(function(k){ return '<a href="javascript:void(0)" onclick="document.getElementById(\'jsr-q\').value=\''+esc(k).replace(/'/g,'')+'\';jsrSearch(false)" style="margin:0 4px;color:#1d4ed8;font-weight:800">'+esc(k)+'</a>'; }).join('')+'</div>':'')+'</div>'; }
   h+='</div>'; var y=root.scrollTop, _qi=document.getElementById('jsr-q'), _qv=_qi?_qi.value:null, _qf=(_qi&&document.activeElement===_qi); root.innerHTML=h; root.scrollTop=y; var _qn=document.getElementById('jsr-q'); if(_qn&&_qv!=null&&_qv!==_qn.value)_qn.value=_qv; if(_qn&&_qf){ try{ _qn.focus(); }catch(e){} } }
@@ -39017,7 +39151,8 @@ function kdLabelPcReal(v){ if(!v)return false; if(v.sdk===true)return true; var 
   kdLabelRun=async function(v){ try{ return await _r.apply(this,arguments); }catch(e){ var m=String(e&&e.message||e); console.error('라벨 인쇄 준비 실패',e); return await kdLabelFinish(v,[],((v&&v.wbs)||[]).map(function(w){ return {prodCode:w,error:'인쇄 준비 실패: '+m}; })); } }; })();
 /* ▲LPL1202 */
 async function kdLabelPcs(){ try{ var r=await sb.from('settings').select('value').like('key','kd_label_pc:%'); return (r.data||[]).map(function(x){return x.value;}).filter(function(v){return v&&v.at;}).sort(function(a,b){ return a.at<b.at?1:-1; }); }catch(e){ return []; } }
-function kdLabelPcRecent(list){ var L=(list||[]).filter(function(v){ return v&&v.at&&Date.now()-Date.parse(v.at)<7*86400000; }); L=L.filter(kdLabelPcReal);   /* LPL1202 빅솔론이 응답한 적 있는 컴퓨터만 */ var cnt={}; L.forEach(function(v){ var n=v.name||'?'; cnt[n]=(cnt[n]||0)+1; }); L.forEach(function(v){ var n=v.name||'?'; v.nm=n+' 컴퓨터'+(cnt[n]>1?' ('+String(v.pc||'').slice(-4)+')':''); }); return L.sort(function(a,b){ return a.nm<b.nm?-1:(a.nm>b.nm?1:0); }); }
+function kdLabelPcTwo(L){ try{ var ok=L.filter(function(v){ return kdLabelPcState(v).ok; }); if(ok.length>=2)return ok; }catch(e){ console.error('라벨기 목록 추리기',e); } return L; }   /* LPT1202 (12/2 호준님 "정상 신호 두 개 잡히면 나머지는 정상 신호가 아니라는 거야 · 두 개만 가능 · 빼줘") 라벨기는 2대뿐 — 정상이 2대 이상이면 정상인 것만 */
+function kdLabelPcRecent(list){ var L=(list||[]).filter(function(v){ return v&&v.at&&Date.now()-Date.parse(v.at)<7*86400000; }); L=L.filter(kdLabelPcReal);   /* LPL1202 빅솔론이 응답한 적 있는 컴퓨터만 */ L=kdLabelPcTwo(L);   /* LPT1202 */ var cnt={}; L.forEach(function(v){ var n=v.name||'?'; cnt[n]=(cnt[n]||0)+1; }); L.forEach(function(v){ var n=v.name||'?'; v.nm=n+' 컴퓨터'+(cnt[n]>1?' ('+String(v.pc||'').slice(-4)+')':''); }); return L.sort(function(a,b){ return a.nm<b.nm?-1:(a.nm>b.nm?1:0); }); }
 function kdLabelPcState(v){ var s=Math.round((Date.now()-Date.parse(v.at))/1000); var ago=s<90?s+'초 전':(s<5400?Math.round(s/60)+'분 전':Math.round(s/3600)+'시간 전'); var nm=v.nm||((v.name||'?')+' 컴퓨터');
   if(s>120)return {ok:false,on:false,nm:nm,txt:'⚠ '+nm+' 꺼짐? (마지막 신호 '+ago+' — 컴퓨터 꺼짐·절전·메신저 닫힘·라벨기 컴퓨터 꺼 둠)'};
   if(!v.sdk)return {ok:false,on:true,nm:nm,txt:'⚠ '+nm+' 켜져 있지만 빅솔론 인쇄 프로그램 응답 없음 (신호 '+ago+')'};
