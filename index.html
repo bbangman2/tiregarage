@@ -30041,7 +30041,7 @@ function lzMore(k){ LZ[k]=lzSig(k); if(k==='om')omDrawBody(); else pmDrawBody();
 })();
 /* ▲AUK1202 */
 /* ▼VER1202 (12/2 호준님 "전부 다 테스트에") 지금 화면이 어느 판인지 방 목록 맨 아래에 보이고, 켜 둔 화면보다 새 판이 사이트에 올라오면 알려 줌(10분마다 + 화면으로 돌아올 때 · 파일 머리 정보만 물음) */
-var TG_BUILD='2026-12-04 MAT1204';
+var TG_BUILD='2026-12-04 JUI1204';
 (function(){ if(window._verOn)return; window._verOn=1; var V={base:null,newer:false,busy:false,err:''}; window.TG_VER=V;
   var sigOf=async function(){ if(!/^https?:$/.test(location.protocol))return null; var r=await fetch(location.pathname+'?_v='+Date.now(),{method:'HEAD',cache:'no-store'}); if(!r||!r.ok)throw new Error('사이트 응답 '+(r?r.status:'없음'));
     var e=r.headers.get('etag')||'', l=r.headers.get('content-length')||'', m=r.headers.get('last-modified')||''; return (e||m||l)?(e+'|'+m+'|'+l):null; };
@@ -31709,6 +31709,173 @@ function matInit(){ if(window._matOn)return; window._matOn=1;
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',matInit); else matInit();
 /* ▲MAT1204 */
+/* ▼RQT1204 (12/4) 할인율 탭 — 호준님 12/4 "추가를 했으면 추가한 곳에 바로 보이게 해야지 · 이러면 뭘 추가했는지 안 했는지 구분도 안 돼" · "엔블루인 경우 그걸 눌러서 거기서 가산 규칙을 만들려고 · 마우스 올리면 보이게 · 20개 이상 되면 54퍼센트가 된다는 내용을 숫자로 깔끔하게"
+   ① 검색이 줄 단위로: 같은 줄(브랜드·패턴·조건)의 규칙 하나라도 검색에 걸리면 그 줄의 다른 거래처 칸도 다 보임.
+      (원인 12/4 재현: 원래 넥센 줄은 한글 이름 「엔블루 4시즌 2」가 세부 칸에만 있고, [＋ 거래처]로 만든 줄은 세부가 비어 「엔블루」 검색에서 빠졌음)
+   ② 방금 넣은 칸(＋ 거래처 · 빈 칸 채우기)은 노란 칸 + 「새로」 딱지로 12초 동안 표시하고 그 칸으로 화면을 옮김.
+   ③ 수량 할인(상품별): 적힌 할인율 칸을 누르면 작은 창 — [할인율 고치기](원래 기능) · [수량 할인 넣기](몇 개 이상 → 할인율 %) · 넣은 수량 할인 목록과 [지우기].
+      칸 오른쪽에 「20↑54」처럼 작게 보이고 마우스를 올리면 「20개 이상이면 54%」. 저장은 설정 표 'rate_qty_tiers'(단가표 price_rules는 안 건드림 → 원가 계산·바깥 도구에 영향 없음).
+      값은 실제 값으로 넣고, 안전 보기에서는 다른 칸처럼 안전값으로 보임. 권한 = 할인율 관리 권한(stkSafeCanToggle). 넣기·지우기는 기록(%수량할인추가/지움)에 남음. */
+var RQT={key:'rate_qty_tiers',rows:null,busy:false,flash:{},flashAt:0};
+function rqtKeyOf(r){ return String(r.brand||'')+'|'+String(r.code||r.pattern_name||'')+'|'+stkRateCond(r)+(r.dot_cond?(' · '+r.dot_cond):''); }
+function rqtLoad(force){ if(RQT.rows&&!force)return Promise.resolve(RQT.rows); return sb.from('settings').select('value').eq('key',RQT.key).maybeSingle().then(function(r){ if(r&&r.error)throw r.error; var v=r&&r.data&&r.data.value; RQT.rows=(v&&Array.isArray(v.rows))?v.rows:[]; return RQT.rows; }); }
+async function rqtSave(fn){ var r=await sb.from('settings').select('value').eq('key',RQT.key).maybeSingle(); if(r&&r.error)throw r.error; var v=r&&r.data&&r.data.value; var rows=(v&&Array.isArray(v.rows))?v.rows.slice():[]; rows=fn(rows);
+  var w=await sb.from('settings').upsert({key:RQT.key,value:{rows:rows},updated_at:new Date().toISOString()},{onConflict:'key'}); if(w&&w.error)throw w.error; RQT.rows=rows; return rows; }
+function rqtFor(brand,pat,cond,sup){ return (RQT.rows||[]).filter(function(t){ return t.brand===brand&&t.pat===pat&&t.cond===cond&&t.sup===sup; }).sort(function(a,b){ return a.n-b.n; }); }
+function rqtDisp(t){ return STK_RATE.real?t.rate:stkSafeRateFor(t.rate,t.brand); }
+/* ① 줄 단위 검색 */
+var _rqtHit0=null, _rqtRender0=null, _rqtEdit0=null;
+function rqtInstall(){ if(window._rqtOn)return; window._rqtOn=true; _rqtHit0=stkRateHit; _rqtRender0=stkRateRender; _rqtEdit0=stkRateEditAsk;
+stkRateRender=function(){ var q=((document.getElementById('stk-rateq')||{}).value||'').trim().toLowerCase(), keys=null;
+  if(q){ keys={}; (STK_RATE.rules||[]).forEach(function(r){ try{ if(_rqtHit0(r,q))keys[rqtKeyOf(r)]=1; }catch(e){} }); stkRateHit=function(r,qq){ if(_rqtHit0(r,qq))return true; try{ return !!keys[rqtKeyOf(r)]; }catch(e){ return false; } }; }
+  try{ _rqtRender0.apply(this,arguments); } finally { stkRateHit=_rqtHit0; }
+  try{ rqtPaint(); }catch(e){ console.error('RQT 칸 표시',e); }
+  if(!RQT.rows&&!RQT.busy){ RQT.busy=true; rqtLoad().then(function(){ RQT.busy=false; try{ rqtPaint(); }catch(e){} }).catch(function(e){ RQT.busy=false; RQT.rows=[]; RQT.err=String((e&&e.message)||e); try{ stkToast('수량 할인 목록을 못 읽었어요: '+RQT.err); }catch(_e){} }); } };
+rqtWrapAdd('stkRateAddSup'); rqtWrapAdd('stkRateBlankFill');
+stkRateEditAsk=function(el){ try{ rqtMenu(el); }catch(e){ console.error('RQT 창',e); _rqtEdit0(el); } };
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',rqtInstall); else rqtInstall();
+function rqtPaint(){ var el=document.getElementById('stk-rateTable'); if(!el)return; var O=STK_RATE.lastOrder||[], S=STK_RATE.lastSups||[]; var trs=el.querySelectorAll('tbody tr'); var now=Date.now(), fl=(now-RQT.flashAt<12000)?RQT.flash:{}; var first=null;
+  for(var i=0;i<trs.length&&i<O.length;i++){ var R=O[i], tds=trs[i].children;
+    for(var j=0;j<S.length;j++){ var td=tds[3+j]; if(!td)continue; var old=td.querySelector('.rqt-tag'); if(old)old.remove(); var c=R.cells[S[j]];
+      if(c&&fl[String(c.id)]){ td.classList.add('rqt-new'); if(!td.querySelector('.rqt-newb')){ var nb=document.createElement('span'); nb.className='rqt-newb'; nb.textContent='새로'; td.appendChild(nb); } if(!first)first=td; }
+      var T=c?rqtFor(R.brand,R.pat,R.cond,S[j]):[]; if(!T.length)continue;
+      var g=document.createElement('span'); g.className='rqt-tag'; g.textContent=T.map(function(t){ return t.n+'↑'+rqtDisp(t); }).join(' '); g.title=T.map(function(t){ return t.n+'개 이상이면 '+rqtDisp(t)+'%'; }).join(' · ')+(STK_RATE.real?'':' (안전값)'); td.appendChild(g); } }
+  if(first&&!RQT.scrolled){ RQT.scrolled=true; try{ first.scrollIntoView({block:'center',inline:'center'}); }catch(e){} } }
+/* ② 방금 넣은 칸 표시 */
+function rqtWrapAdd(name){ var o=window[name]; if(typeof o!=='function'||o._rqt)return; var w=async function(){ var before={}; (STK_RATE.rules||[]).forEach(function(r){ if(r)before[r.id]=1; }); var res=await o.apply(this,arguments); try{ var nw=(STK_RATE.rules||[]).filter(function(r){ return r&&!before[r.id]; }); if(nw.length){ RQT.flash={}; nw.forEach(function(r){ RQT.flash[String(r.id)]=1; }); RQT.flashAt=Date.now(); RQT.scrolled=false; stkRateRender(); setTimeout(function(){ try{ stkRateRender(); }catch(e){} },12500); } }catch(e){ console.error('RQT 새 칸',e); } return res; }; w._rqt=true; window[name]=w; }
+/* ③ 칸 누르면 작은 창 */
+function rqtCellOf(el){ var td=el.closest('td'), tr=td&&td.parentNode; if(!tr)return null; var i=[].indexOf.call(tr.parentNode.children,tr), j=[].indexOf.call(tr.children,td)-3; var R=(STK_RATE.lastOrder||[])[i], s=(STK_RATE.lastSups||[])[j]; if(!R||!s||!R.cells[s])return null; return {R:R,s:s,c:R.cells[s]}; }
+function rqtClose(){ var m=document.getElementById('rqt-menu'); if(m)m.remove(); }
+function rqtMenu(el){ rqtClose(); var C=rqtCellOf(el); if(!C){ _rqtEdit0(el); return; } RQT.cur={el:el,C:C};
+  var T=rqtFor(C.R.brand,C.R.pat,C.R.cond,C.s), lab=C.s+' · '+C.R.brand+' '+(C.R.name||C.R.pat)+(C.R.cond?' ('+C.R.cond+')':'');
+  var m=document.createElement('div'); m.id='rqt-menu'; m.className='rqt-menu';
+  var h='<div class="rqt-t">'+stkEsc(lab)+'</div><div class="rqt-r">지금 할인율 <b>'+stkEsc(String(el.getAttribute('data-disp')||''))+'%</b>'+(STK_RATE.real?'':' <span class="rqt-s">(안전값)</span>')+'</div>';
+  h+='<div class="rqt-r">'+(T.length?'<b>수량 할인</b>'+T.map(function(t){ return '<div class="rqt-li">'+t.n+'개 이상 → <b>'+rqtDisp(t)+'%</b> <span class="rqt-s">'+stkEsc(String(t.by||''))+'</span> <button data-id="'+stkEsc(String(t.id))+'" onclick="rqtDel(this.dataset.id)">지우기</button></div>'; }).join(''):'<span class="rqt-s">수량 할인 없음</span>')+'</div>';
+  h+='<div class="rqt-b"><button onclick="rqtEditGo()">✏ 할인율 고치기</button><button class="pri" onclick="rqtAdd()">＋ 수량 할인 넣기</button><button onclick="rqtClose()">닫기</button></div>';
+  m.innerHTML=h; document.body.appendChild(m); var b=el.getBoundingClientRect(); var x=Math.min(b.left,window.innerWidth-300), y=b.bottom+6; if(y+220>window.innerHeight)y=Math.max(8,b.top-226); m.style.left=Math.max(6,x)+'px'; m.style.top=y+'px'; }
+function rqtEditGo(){ var c=RQT.cur; rqtClose(); if(c)_rqtEdit0(c.el); }
+async function rqtAdd(){ var cur=RQT.cur; if(!cur)return; if(!stkSafeCanToggle()){ stkToast('할인율 관리 권한이 없습니다 (관리자에게 요청)'); return; } var C=cur.C, NL=String.fromCharCode(10);
+  var lab=C.s+' · '+C.R.brand+' '+(C.R.name||C.R.pat)+(C.R.cond?' ('+C.R.cond+')':'');
+  var n=prompt(lab+NL+NL+'수량 할인 — 몇 개 이상일 때? (숫자만, 예: 20)',''); if(n===null)return; n=parseInt(String(n).replace(/[^0-9]/g,''),10); if(!(n>0&&n<100000)){ stkToast('개수는 1 이상 숫자만'); return; }
+  var v=prompt(lab+NL+NL+n+'개 이상일 때 할인율 % — 실제 값(단가표 원본)으로 (0~100)',''); if(v===null)return; v=parseFloat(String(v).replace(/[^0-9.]/g,'')); if(isNaN(v)||v<0||v>100){ stkToast('0~100 사이 숫자만'); return; }
+  rqtClose(); var row={id:'q'+Date.now().toString(36)+Math.floor(Math.random()*1000),brand:C.R.brand,pat:C.R.pat,name:C.R.name||'',cond:C.R.cond||'',sup:C.s,n:n,rate:v,by:(me&&me.name)||'',at:new Date().toISOString()};
+  try{ await rqtSave(function(rows){ rows=rows.filter(function(t){ return !(t.brand===row.brand&&t.pat===row.pat&&t.cond===row.cond&&t.sup===row.sup&&t.n===row.n); }); rows.push(row); return rows; });
+    try{ await stkLog('%수량할인추가',row.brand+' '+row.sup+' '+(row.name||row.pat)+(row.cond?' ('+row.cond+')':'')+' '+n+'개↑ '+v+'%',{detail:JSON.stringify(row)},true); }catch(_e){}
+    stkToast('수량 할인 넣음: '+C.s+' '+(row.name||row.pat)+' '+n+'개 이상 '+v+'%'); stkRateRender(); }
+  catch(e){ stkToast('수량 할인 저장 실패: '+((e&&e.message)||e)); } }
+async function rqtDel(id){ if(!stkSafeCanToggle()){ stkToast('할인율 관리 권한이 없습니다'); return; } var t=(RQT.rows||[]).find(function(x){ return String(x.id)===String(id); }); if(!t)return; if(!confirm(t.sup+' · '+(t.name||t.pat)+' — '+t.n+'개 이상 수량 할인을 지울까요?'))return;
+  rqtClose(); try{ await rqtSave(function(rows){ return rows.filter(function(x){ return String(x.id)!==String(id); }); }); try{ await stkLog('%수량할인지움',t.brand+' '+t.sup+' '+(t.name||t.pat)+' '+t.n+'개↑ '+t.rate+'%',{detail:JSON.stringify(t)},true); }catch(_e){} stkToast('수량 할인 지움: '+(t.name||t.pat)+' '+t.n+'개↑'); stkRateRender(); }
+  catch(e){ stkToast('지우기 실패: '+((e&&e.message)||e)); } }
+document.addEventListener('mousedown',function(e){ var m=document.getElementById('rqt-menu'); if(m&&!m.contains(e.target))rqtClose(); },true);
+(function(){ if(document.getElementById('rqt-css'))return; var s=document.createElement('style'); s.id='rqt-css';
+  s.textContent='#stk-rateTable td.rqt-new{background:#fef08a!important;outline:2px solid #ca8a04;outline-offset:-2px}.rqt-newb{display:inline-block;margin-left:3px;background:#ca8a04;color:#fff;border-radius:4px;font-size:9px;font-weight:900;padding:0 4px;vertical-align:middle}'
+  +'.rqt-tag{display:inline-block;margin-left:4px;background:#ede9fe;color:#6d28d9;border:1px solid #c4b5fd;border-radius:4px;font-size:9.5px;font-weight:800;padding:0 4px;vertical-align:middle;cursor:help;white-space:nowrap}'
+  +'.rqt-menu{position:fixed;z-index:9999;width:290px;background:#fff;border:1px solid #94a3b8;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.2);padding:10px 12px;font-size:12.5px;line-height:1.6;color:#0f172a}'
+  +'.rqt-menu .rqt-t{font-weight:900;font-size:13px;margin-bottom:4px}.rqt-menu .rqt-r{margin:4px 0}.rqt-menu .rqt-s{color:#64748b;font-size:11px}.rqt-menu .rqt-li{margin:2px 0}'
+  +'.rqt-menu .rqt-li button{height:22px;font-size:11px;border:1px solid #fca5a5;color:#b91c1c;background:#fff;border-radius:5px;cursor:pointer;font-family:inherit}'
+  +'.rqt-menu .rqt-b{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}.rqt-menu .rqt-b button{height:30px;border:1px solid #cbd5e1;background:#fff;border-radius:7px;font-weight:800;font-size:12px;padding:0 9px;cursor:pointer;font-family:inherit}.rqt-menu .rqt-b button.pri{background:#6d28d9;border-color:#6d28d9;color:#fff}';
+  document.head.appendChild(s); })();
+/* ▲RQT1204 */
+/* ▼JUI1204 (12/4 · 테스트) 전산재고방 단추 정리 — 호준님 12/4 "주문현황과 주문 창 열기가 잘 안 보임 · 담은 게 직관적으로 바로 표시돼서 바로 구매 가능해야" · "접속됨·접속 확인·새로고침·로그인 단추 너무 크게 차지 · 로그인된 기록은 보여야" · "주문 단추 세 개 아래, 담기 단추 제일 위보다 조금 위에 주문하기 · 장바구니에 몇 개가 얼마나 남았나" · "인증번호는 스크립트로 처리한 건데" · 목업 「시험_전산재고방_단추정리_목업_1204.html」 "오케이 목업 좋다 이렇게 진행하자"
+   그려진 화면만 다시 배치(기존 함수·창·저장은 그대로 씀):
+   ① 맨 위 검은 줄: 「거래처 전산 조회 / 이월재고」 작은 두 칸 + 전산마다 작은 알약(「한국 ● 10일 전」) — 누르면 작은 창(로그인·살리기 기록 · [🔑 로그인] [✓ 접속 확인] [⟲ 처음부터 다시 접속] · 대표만 ⚙ 수집기 주소). 끊기면 빨간 알약 + 옆에 노란 [🔑 로그인]. ⚙ 수집기 5개 → ⚙ 하나(대표만).
+   ② 로그인 중이면 노란 줄 「로그인 중 — 인증번호는 수집기가 자동」(번호 칸은 수집기가 못 찾았을 때만 — 원래 기능 그대로).
+   ③ 전산 고르기 줄에 [검색/재고표] + 초록 「주문」 묶음 [📋 한국 주문현황] [📋 한국·입고방 대조] [📋 넥센·입고방 대조]. 옛 초록 주문 줄·파란 주문현황 줄은 감춤(이월재고 화면의 주문현황 줄은 그대로).
+   ④ 걸러 보기 체크 세 줄 → 칩 세 개(같은 값 JSR.fAny·fUrg·fHas).
+   ⑤ 한국 결과 바로 위(첫 [담기] 위)에 담은 것 줄 — 몇 종·몇 개·공장도 합계·상품마다 ✕ · [🛒 주문하기 (n개) →](원래 주문 창의 주문 탭). 표를 내려도 위에 붙어 따라옴. 담은 상품 줄은 초록 + [− n개 +].
+   폰 화면은 따로 정리 예정(목업 먼저). */
+var JUI={pop:'',col:false};
+function juiAdm(){ return !!(me&&me.name===ADMIN_NAME); }
+function juiAgo(s){ var d=JSR.diag[s]; if(!d||!d.loginAt)return ''; var a=String(jsrAgo(d.loginAt)||''); var m=a.match(new RegExp('[(]([^)]+)[)]')); return m?m[1]:a; }
+function juiState(s){ if(!JSR.urls[s])return 'none'; if(JSR.lgn[s])return 'lgn'; if(s==='hk'&&JSR.needCode)return 'code'; var d=JSR.diag[s]; if(!d)return 'chk'; if(!d.ok)return 'down'; return jsrOn(s)?'on':'off'; }
+function juiPill(s){ var st=juiState(s), nm=JSR_SRC[s].short, sm={none:'주소 없음',lgn:'로그인 중…',code:'번호 기다림',chk:'확인 중…',down:'연결 안 됨',off:'끊김',on:(juiAgo(s)||'접속됨')}[st];
+  var cls=(st==='on')?'':((st==='chk'||st==='lgn')?' wait':((st==='none')?' none':' no'));
+  var h='<span class="jui-pill'+cls+'" data-s="'+s+'" onclick="juiTog(this.dataset.s,event)" title="눌러서 접속 기록·접속 확인"><span class="dot"></span>'+esc(nm)+' <small>'+esc(sm)+'</small>';
+  if(JUI.pop===s){ var isOn=(st==='on'), busy=JSR.lgn[s]||JSR.chk[s];
+    h+='<div class="jui-pop" onclick="event.stopPropagation()"><div class="t">'+esc(JSR_SRC[s].name)+' 전산</div><div class="st">'+jsrSrcStatus(s)+'</div><div class="row">'
+      +((JSR.urls[s]&&!isOn)?'<button class="jsr-btn pri" data-s="'+s+'" data-k="login" onclick="juiDo(this.dataset.k,this.dataset.s)"'+(busy?' disabled':'')+'>🔑 로그인</button>':'')
+      +(JSR.urls[s]?'<button class="jsr-btn" data-s="'+s+'" data-k="check" onclick="juiDo(this.dataset.k,this.dataset.s)"'+(busy?' disabled':'')+'>'+(JSR.chk[s]?'확인 중…':'✓ 접속 확인')+'</button><button class="jsr-btn" data-s="'+s+'" data-k="reset" onclick="juiDo(this.dataset.k,this.dataset.s)"'+(busy?' disabled':'')+' title="쿠키·로그인 기록을 전부 버리고 처음부터 다시 접속 — 사이트가 꼬였을 때">⟲ 처음부터 다시 접속</button>':'')
+      +'</div>'+(juiAdm()?'<div class="adm">대표만: <a href="javascript:void(0)" data-s="'+s+'" data-k="url" onclick="juiDo(this.dataset.k,this.dataset.s)">⚙ '+esc(nm)+' 수집기 주소</a></div>':'')+'</div>'; }
+  h+='</span>';
+  if(JSR.urls[s]&&(st==='off'||st==='down'))h+='<button class="jui-login" data-s="'+s+'" data-k="login" onclick="juiDo(this.dataset.k,this.dataset.s)"'+(JSR.lgn[s]?' disabled':'')+'>🔑 '+esc(nm)+' 로그인</button>';
+  return h; }
+function juiTog(s,e){ if(e)e.stopPropagation(); JUI.pop=(JUI.pop===s?'':s); JUI.col=false; jsrRender(); }
+function juiDo(k,s){ JUI.pop=''; JUI.col=false; if(k==='login')return jsrLogin(s); if(k==='check')return jsrCheck(s); if(k==='reset')return jsrReset(s); if(k==='url')return jsrUrlAsk(s); }
+function juiColTog(e){ if(e)e.stopPropagation(); JUI.col=!JUI.col; JUI.pop=''; jsrRender(); }
+function juiCartDec(pid){ if(JSR.ord.busy){ stkToast('주문을 처리하는 중이에요 — 끝난 뒤에'); return; } var c=JSR.ord.cart.find(function(x){ return x.id===String(pid); }); if(!c)return; c.qty-=1; if(c.qty<=0)JSR.ord.cart=JSR.ord.cart.filter(function(x){ return x!==c; }); jsrOrdDirty(); jsrOrdSave(); stkToast(c.qty>0?('🛒 '+c.id+' '+c.qty+'개'):('담은 것에서 뺐어요: '+c.id)); jsrOrdRefresh(); }
+function juiCartDel(pid){ if(JSR.ord.busy){ stkToast('주문을 처리하는 중이에요 — 끝난 뒤에'); return; } JSR.ord.cart=JSR.ord.cart.filter(function(x){ return x.id!==String(pid); }); jsrOrdDirty(); jsrOrdSave(); stkToast('담은 것에서 뺐어요: '+pid); jsrOrdRefresh(); }
+function juiCartClear(){ if(JSR.ord.busy){ stkToast('주문을 처리하는 중이에요 — 끝난 뒤에'); return; } if(!JSR.ord.cart.length)return; if(!confirm('담은 것 '+JSR.ord.cart.length+'종을 전부 비울까요?'))return; JSR.ord.cart=[]; jsrOrdDirty(); jsrOrdSave(); jsrOrdRefresh(); }
+function juiCartGo(){ if(!JSR.ord.cart.length){ stkToast('먼저 [담기]를 눌러 주세요'); return; } JSR.ord.tab='cart'; jsrOrdOpen(); }
+function juiStrip(){ var C=JSR.ord.cart, S=jsrOrdSum(), n=C.length; var d=document.createElement('div'); d.className='jui-strip'+(n?' has':'');
+  var h='<span class="sum">🛒 '+(n?'한국 주문 담은 것 <b>'+n+'종 '+S.q+'개</b> <small>· 공장도 합계 '+S.a.toLocaleString()+'원</small>':'담은 것 없음 <small>— 아래 [🛒 담기]를 누르면 여기에 바로 쌓입니다</small>')+'</span>';
+  h+=n?'<span class="items">'+C.map(function(c){ return '<span class="it" title="'+esc(c.nm||c.id)+'">'+esc(String(c.nm||c.id).replace(new RegExp('^(한국|라우펜) '),''))+' × '+c.qty+'<button data-id="'+esc(c.id)+'" onclick="juiCartDel(this.dataset.id)" title="빼기">✕</button></span>'; }).join('')+'</span><button class="clr" onclick="juiCartClear()">비우기</button>':'<span style="flex:1"></span>';
+  h+='<button class="go" onclick="juiCartGo()"'+(n?'':' disabled')+'>🛒 주문하기'+(n?' ('+S.q+'개)':'')+' →</button>'; d.innerHTML=h; return d; }
+function juiPost(){ var root=document.getElementById('jsr-root'); if(!root)return; var hd=root.querySelector('.jsr-hd'); if(!hd)return; root.classList.add('jui');
+  /* ① 머리줄 */
+  var hs=hd.querySelectorAll('span'); for(var i=0;i<hs.length;i++){ if(!hs[i].classList.contains('t'))hs[i].style.display='none'; }
+  var mo=document.createElement('span'); mo.className='jui-mode'; mo.innerHTML='<b class="on">거래처 전산 조회</b><b onclick="jsrManualOpen()">이월재고</b>'; hd.appendChild(mo);
+  var cn=document.createElement('span'); cn.className='jui-conn'; cn.innerHTML=JSR_ORDER.map(juiPill).join('')+(juiAdm()?'<span class="jui-gearw"><button class="jui-gear" onclick="juiColTog(event)" title="수집기 주소 (대표만)">⚙</button>'+(JUI.col?'<div class="jui-pop" onclick="event.stopPropagation()"><div class="t">⚙ 수집기 주소 (대표만)</div>'+JSR_ORDER.map(function(s){ return '<div class="row"><button class="jsr-btn" data-s="'+s+'" data-k="url" onclick="juiDo(this.dataset.k,this.dataset.s)">'+esc(JSR_SRC[s].name)+' 수집기</button> <small>'+(JSR.urls[s]?'등록됨':'없음')+'</small></div>'; }).join('')+'</div>':'')+'</span>':''); hd.appendChild(cn);
+  /* ② 로그인 중 */
+  var lg=JSR_ORDER.filter(function(s){ return JSR.lgn[s]; }); if(lg.length&&!JSR.needCode){ var w=document.createElement('div'); w.className='jui-warn'; w.innerHTML='🔑 <b>'+lg.map(function(s){ return esc(JSR_SRC[s].name); }).join(' · ')+' 전산 로그인 중…</b>'+(lg.indexOf('hk')>=0?' 인증번호는 수집기가 문자에서 자동으로 읽어 넣습니다 <small>(못 찾으면 그때만 번호 칸이 나옵니다)</small>':''); hd.parentNode.insertBefore(w,hd.nextSibling); }
+  /* ③ 전산 고르기 줄 + 주문 묶음 */
+  var sel=root.querySelector('.jsr-seltabs'), tb=root.querySelector('.jsr-tabs');
+  if(sel){ var lab=sel.querySelector('.lab'); if(lab)lab.style.display='none'; if(tb){ var tw=document.createElement('span'); tw.className='jui-tabs'; while(tb.firstChild)tw.appendChild(tb.firstChild); sel.appendChild(tw); tb.remove(); }
+    var og=document.createElement('span'); og.className='jui-ord'; og.innerHTML='<span>주문</span>'+((jsrOrdCan()&&JSR.urls.hk)?'<button class="jsr-btn" onclick="jsrOrdListOpen()">📋 한국 주문현황</button>':'')+'<button class="jsr-btn" data-k="hk" onclick="osbOpen(this.dataset.k)">📋 한국·입고방 대조</button><button class="jsr-btn" data-k="nx" onclick="osbOpen(this.dataset.k)">📋 넥센·입고방 대조</button>'; sel.appendChild(og); }
+  /* ④ 걸러 보기 칩 */
+  var srch=root.querySelector('.jsr-search'); if(srch){ var F=[['fAny','⚡ 긴급·관할 있음'],['fUrg','⚡ 긴급만'],['fHas','관할 있음만']]; var labs=srch.querySelectorAll('label.jsr-f'); var cw=document.createElement('span'); cw.className='jui-fchips';
+    F.forEach(function(f,k){ var t=labs[k]?labs[k].textContent.replace(new RegExp('[ ]+','g'),' ').trim():''; cw.innerHTML+='<button class="jui-fchip'+(JSR[f[0]]?' on':'')+'" data-k="'+f[0]+'" title="'+esc(t)+'" onclick="JSR[this.dataset.k]=!JSR[this.dataset.k];jsrRender()">'+f[1]+'</button>'; });
+    for(var q=0;q<labs.length;q++)labs[q].style.display='none'; var ref=srch.querySelector('label.jsr-f'); if(ref)srch.insertBefore(cw,ref); else srch.appendChild(cw); }
+  /* ⑤ 담은 것 줄 + 담은 상품 표시 */
+  if(jsrOrdCan()&&JSR.urls.hk){ var secs=root.querySelectorAll('.jsr-sec'), hk=null; for(var j=0;j<secs.length;j++){ if(secs[j].textContent.indexOf('한국')>=0){ hk=secs[j]; break; } }
+    var st=juiStrip(); if(hk)hk.parentNode.insertBefore(st,hk.nextSibling); else if(JSR.ord.cart.length&&srch)srch.parentNode.insertBefore(st,srch.nextSibling);
+    var re=new RegExp("jsrOrdAdd[(]'([A-Za-z0-9]+)'"); [].forEach.call(root.querySelectorAll('button.jsr-ordadd'),function(b){ var m=String(b.getAttribute('onclick')||'').match(re); if(!m)return; var c=JSR.ord.cart.find(function(x){ return x.id===m[1]; });
+      if(!c){ b.innerHTML='🛒 담기'; return; } var sp=document.createElement('span'); sp.className='jui-step'; sp.innerHTML='<button data-id="'+m[1]+'" onclick="juiCartDec(this.dataset.id)" title="하나 빼기">−</button><span>'+c.qty+'개</span><button data-id="'+m[1]+'" onclick="jsrOrdAdd(this.dataset.id)" title="하나 더">+</button>'; b.parentNode.replaceChild(sp,b);
+      var tr=sp.closest('tr'); if(tr)tr.classList.add('jui-in'); }); }
+}
+document.addEventListener('click',function(e){ if((JUI.pop||JUI.col)&&!(e.target.closest&&e.target.closest('.jui-pop,.jui-pill,.jui-gear'))){ JUI.pop=''; JUI.col=false; try{ jsrRender(); }catch(_e){} } });
+var _juiRender0=null;
+function juiInstall(){ if(window._juiOn)return; window._juiOn=true; _juiRender0=jsrRender; jsrRender=function(){ _juiRender0.apply(this,arguments); try{ juiPost(); }catch(e){ console.error('JUI 전산재고방 배치',e); } }; }
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',juiInstall); else juiInstall();
+(function(){ if(document.getElementById('jui-css'))return; var s=document.createElement('style'); s.id='jui-css';
+  s.textContent='#jsr-root.jui .jsr-bar,#jsr-root.jui .jsr-ordbar,#jsr-root.jui .jsr-modes,#jsr-root.jui .osb-bar{display:none!important}'
+  +'#jsr-root.jui .jsr-hd{flex-wrap:wrap;row-gap:8px}'
+  +'.jui-mode{display:inline-flex;border:1px solid #334155;border-radius:8px;overflow:hidden}.jui-mode b{padding:5px 10px;font-size:12.5px;cursor:pointer;color:#cbd5e1;font-weight:700}.jui-mode b.on{background:#fff;color:#0f172a;cursor:default}'
+  +'.jui-conn{display:flex;gap:5px;flex-wrap:wrap;align-items:center;margin-left:auto}'
+  +'.jui-pill{position:relative;display:inline-flex;align-items:center;gap:5px;height:26px;border-radius:999px;padding:0 9px;font-size:12px;font-weight:700;cursor:pointer;border:1px solid #334155;background:#1e293b;color:#e2e8f0;white-space:nowrap}'
+  +'.jui-pill .dot{width:8px;height:8px;border-radius:50%;background:#22c55e;flex:none}.jui-pill small{font-weight:600;color:#94a3b8}'
+  +'.jui-pill.no{background:#7f1d1d;border-color:#b91c1c;color:#fff}.jui-pill.no .dot{background:#fca5a5}.jui-pill.no small{color:#fecaca}'
+  +'.jui-pill.wait .dot{background:#fbbf24}.jui-pill.none{opacity:.6}.jui-pill.none .dot{background:#64748b}'
+  +'.jui-login{height:26px;border-radius:999px;border:0;background:#f59e0b;color:#1c1917;font-weight:900;font-size:12px;padding:0 10px;cursor:pointer;font-family:inherit}'
+  +'.jui-gearw{position:relative}.jui-gear{height:26px;width:30px;border-radius:999px;border:1px solid #475569;background:transparent;color:#cbd5e1;cursor:pointer;font-size:13px}'
+  +'.jui-pop{position:absolute;top:32px;right:0;z-index:60;width:290px;background:#fff;color:#0f172a;border:1px solid #cbd5e1;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.25);padding:10px 12px;font-size:12.5px;line-height:1.6;cursor:default;white-space:normal;text-align:left}'
+  +'.jui-pop .t{font-weight:900;font-size:13.5px}.jui-pop .st{color:#334155}.jui-pop .row{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;align-items:center}.jui-pop .jsr-btn{height:30px;font-size:12px;padding:0 9px}.jui-pop .adm{margin-top:8px;padding-top:8px;border-top:1px dashed #cbd5e1;color:#64748b}'
+  +'.jui-warn{display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:#fef3c7;border-bottom:1px solid #fcd34d;padding:7px 14px;font-size:13px}'
+  +'#jsr-root.jui .jsr-seltabs{display:flex;flex-wrap:wrap;gap:8px;align-items:center}'
+  +'.jui-tabs{display:inline-flex;gap:4px;align-items:center}'
+  +'.jui-ord{display:inline-flex;align-items:center;gap:4px;margin-left:auto;border:1px solid #a7f3d0;background:#ecfdf5;border-radius:10px;padding:3px 4px 3px 9px;flex-wrap:wrap}.jui-ord>span{font-size:12px;font-weight:800;color:#065f46;margin-right:2px}.jui-ord .jsr-btn{height:30px;font-size:12.5px;padding:0 9px;border-color:#a7f3d0}'
+  +'.jui-fchips{display:inline-flex;gap:5px;flex-wrap:wrap;align-items:center}.jui-fchip{height:30px;border-radius:999px;border:1px solid #cbd5e1;background:#fff;font-size:12.5px;font-weight:700;padding:0 11px;cursor:pointer;font-family:inherit;color:#334155}.jui-fchip.on{background:#0f766e;border-color:#0f766e;color:#fff}'
+  +'.jui-strip{position:sticky;top:0;z-index:20;display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:4px 0 6px;padding:7px 10px;border:1.5px dashed #a7f3d0;border-radius:10px;background:#f0fdf4;font-size:13px;color:#065f46}'
+  +'.jui-strip.has{border:2px solid #059669;background:#ecfdf5;box-shadow:0 3px 10px rgba(5,150,105,.18)}.jui-strip .sum small{color:#047857;font-weight:600}'
+  +'.jui-strip .items{display:flex;gap:5px;flex-wrap:wrap;flex:1;min-width:0}.jui-strip .it{background:#fff;border:1px solid #10b981;border-radius:999px;padding:2px 4px 2px 9px;font-size:12px;font-weight:700;display:inline-flex;align-items:center;gap:4px}'
+  +'.jui-strip .it button{border:0;background:transparent;color:#b91c1c;cursor:pointer;font-size:12px;font-weight:900}'
+  +'.jui-strip .go{height:38px;border-radius:10px;border:0;background:#059669;color:#fff;font-weight:900;font-size:14.5px;padding:0 16px;cursor:pointer;font-family:inherit}.jui-strip .go:disabled{background:#cbd5e1;cursor:default}'
+  +'.jui-strip .clr{height:32px;border-radius:8px;border:1px solid #a7f3d0;background:#fff;color:#065f46;font-weight:700;font-size:12px;padding:0 10px;cursor:pointer;font-family:inherit}'
+  +'.jui-step{display:inline-flex;align-items:center;border:1.5px solid #059669;border-radius:8px;overflow:hidden;background:#059669}.jui-step button{width:28px;height:28px;border:0;background:#059669;color:#fff;font-size:16px;font-weight:900;cursor:pointer}.jui-step span{min-width:44px;text-align:center;background:#fff;color:#065f46;font-weight:900;font-size:12.5px;height:28px;line-height:28px;padding:0 4px}'
+  +'#jsr-root.jui tr.jui-in td{background:#ecfdf5}'
+  +'#jsr-root.jui table:has(.jsr-ordadd,.jui-step) tr>*:last-child{position:sticky;right:0;z-index:2;background:#fff;box-shadow:-6px 0 8px -6px rgba(15,23,42,.35)}#jsr-root.jui table:has(.jsr-ordadd,.jui-step) tr.jui-in>*:last-child{background:#ecfdf5}'
+  +'@media (max-width:640px){'
+  +'#jsr-root.jui .jsr-hd{padding:8px 10px;gap:8px}#jsr-root.jui .jsr-hd .t{font-size:15px}.jui-mode b{padding:4px 8px;font-size:12px}'
+  +'.jui-conn{flex-basis:100%;margin-left:0;flex-wrap:nowrap;overflow-x:auto;padding-bottom:2px;-webkit-overflow-scrolling:touch}.jui-conn>*{flex:none}'
+  +'.jui-pop{position:fixed;left:8px!important;right:8px!important;top:96px;width:auto}'
+  +'#jsr-root.jui .jsr-seltabs{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}#jsr-root.jui .jsr-seltabs>*{flex:none}'
+  +'.jui-ord{margin-left:0}.jui-ord .jsr-btn{height:28px;font-size:11.5px;padding:0 7px}'
+  +'.jui-fchips{flex-wrap:nowrap;overflow-x:auto;max-width:100%}.jui-fchip{flex:none;height:28px;font-size:12px;padding:0 9px}'
+  +'.jui-strip{padding:7px 8px;gap:6px}.jui-strip .sum{flex-basis:100%}.jui-strip .items{flex:1 1 100%;flex-wrap:nowrap;overflow-x:auto}.jui-strip .it{flex:none;white-space:nowrap}'
+  +'.jui-strip .clr{flex:none}.jui-strip .go{flex:1;height:42px}'
+  +'}';
+  document.head.appendChild(s); })();
+/* ▲JUI1204 */
 function jsrHas(v){ v=String(v||'').trim(); return v==='재고있음'||(/^\d+$/.test(v)&&+v>0); }
 /* ── 할인율 찾기: 한국 = ② 할인율마스터 한국본사전산 줄(M코드 > 사이즈 > 인치·P수·원산지 > 기본/계절/주문시기 · 수량 조건은 설명에만) · 넥센 = 기본DC가 기준 ── */
 function jsrRateOf(it){ if(!it.main2)return null;
