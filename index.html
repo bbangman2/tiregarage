@@ -6074,7 +6074,7 @@ function rxmRedraw(){ try{ var a=document.activeElement, tg=a&&a.tagName; if(tg=
     var m=(ROOM_META[(curRoom||{}).name]||{}).mode; if(m==='kd')kdRender(); else if(m==='orders')otRender(); else if(m==='parcel2')pmRender(); else if(m==='delivery'||m==='parcel')renderDelivery(); }catch(e){ console.error('반품·회수 표시 다시 그리기',e); } }
 /* ── 경동택배방 ── */
 var KGA={past:[],from:'',to:'',err:''};
-var KGA_SEL='waybill_no,reg_dt,date_str,status,return_status,nonarrival_status,overarrival_status,repair_status,deli_date,acct_name,send_branch,arrive_branch,sender_name,sender_tel,sender_addr,recv_name,recv_tel,recv_etc_tel,recv_zip,recv_addr,prod_name,qty,pay_type,pay_method,total_pay,memo,pickup_driver,channel,fetched_at,cust_chk:raw->>moProdScanYn';
+var KGA_SEL='waybill_no,reg_dt,date_str,status,return_status,nonarrival_status,overarrival_status,repair_status,deli_date,acct_name,send_branch,arrive_branch,sender_name,sender_tel,sender_addr,recv_name,recv_tel,recv_etc_tel,recv_zip,recv_addr,prod_name,qty,pay_type,pay_method,total_pay,memo,pickup_driver,channel,fetched_at,cust_chk:raw->>moProdScanYn,alerm:raw->>alerm';
 function kgaScanY(r){ return String((r&&r.cust_chk)||'').trim().toUpperCase()==='Y'; }
 function kgaMoved(st){ st=String(st||''); return ['노선','상차','터미널','도착','배송','배달','완료','집하','이동','인수'].some(function(w){ return st.indexOf(w)>=0; }); }   /* 경동 상태가 '발송'(접수만 됨)에서 움직였는가 */
 function kgaPast(r){ return !!(r&&r.status!=='삭제됨'&&String(r.date_str||'')<getTodayISO()&&String(r.date_str||'')); }
@@ -23343,7 +23343,11 @@ function rsvEngLine(r){
 }
 var RSV_QF='';   // (10/19) 예약방 견적서 칩: ''=전체, 'done'=작성됨, 'none'=미작성
 function rsvSetQF(v){ RSV_QF=(RSV_QF===v)?'':v; renderReserve(); }
-function rsvQChipsHtml(){ var b=function(v,lab,col){ var on=RSV_QF===v; return '<button onclick="rsvSetQF(\''+v+'\')" style="border:1.5px solid '+(on?col:'#cbd5e1')+';background:'+(on?col:'#fff')+';color:'+(on?'#fff':'#334155')+';border-radius:16px;padding:4px 11px;font-size:12px;font-weight:800;cursor:pointer">'+lab+'</button>'; }; return '<div id="rsv-qchips" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:6px 0 2px"><span style="font-size:11px;color:#94a3b8;font-weight:800">견적서</span>'+b('','전체','#0f172a')+b('done','🧾 작성됨','#15803d')+b('none','🧾 미작성','#dc2626')+b('old','🧾 구견적서','#64748b')+b('extra','➕ 추가작업','#7c3aed')+(RSV_QF?'<span style="font-size:11px;color:#64748b">— 날짜 상관없이 모두 · 이름을 검색칸에 쓰면 그 사람 것만</span>':'')+'</div>'; }
+/* RTD1203 (12/3 호준님) 미완료 칩 — 완료도 취소도 아닌 예약만 · 견적서 칩·검색어·기간과 같이 쓸 수 있음 */
+var RSV_TODO=false; function rsvSetTodo(){ RSV_TODO=!RSV_TODO; renderReserve(); } function rsvIsTodo(r){ return !!r&&r.status!=='완료'&&r.status!=='취소'; }
+function rsvTodoChipHtml(){ var n=(reservations||[]).filter(rsvIsTodo).length, on=RSV_TODO, col='#ea580c'; return '<button id="rsv-todo-chip" onclick="rsvSetTodo()" title="완료도 취소도 아닌 예약만 — 날짜 상관없이 모두 · 견적서 칩·검색어·기간과 같이 쓸 수 있어요 · 다시 누르면 꺼져요" style="border:1.5px solid '+((on||n)?col:'#cbd5e1')+';background:'+(on?col:'#fff')+';color:'+(on?'#fff':(n?'#c2410c':'#334155'))+';border-radius:16px;padding:4px 11px;font-size:12px;font-weight:800;cursor:pointer">⏳ 미완료 '+n+'</button>'; }
+function rsvTodoSplit(list){ var t=getTodayISO(), a=0, b=0, c=0, d=0; (list||[]).forEach(function(r){ var ds=String(r.date_str||''); if(!ds)d++; else if(ds<t)a++; else if(ds===t)b++; else c++; }); return ' · <b style="color:#c2410c">지난 날짜 '+a+'건</b> · 오늘 '+b+'건 · 앞으로 '+c+'건'+(d?' · 날짜 미지정 '+d+'건':''); }
+function rsvQChipsHtml(){ var b=function(v,lab,col){ var on=RSV_QF===v; return '<button onclick="rsvSetQF(\''+v+'\')" style="border:1.5px solid '+(on?col:'#cbd5e1')+';background:'+(on?col:'#fff')+';color:'+(on?'#fff':'#334155')+';border-radius:16px;padding:4px 11px;font-size:12px;font-weight:800;cursor:pointer">'+lab+'</button>'; }; return '<div id="rsv-qchips" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:6px 0 2px">'+rsvTodoChipHtml()+'<span style="font-size:11px;color:#94a3b8;font-weight:800">견적서</span>'+b('','전체','#0f172a')+b('done','🧾 작성됨','#15803d')+b('none','🧾 미작성','#dc2626')+b('old','🧾 구견적서','#64748b')+b('extra','➕ 추가작업','#7c3aed')+((RSV_QF||RSV_TODO)?'<span style="font-size:11px;color:#64748b">— 날짜 상관없이 모두 · 이름을 검색칸에 쓰면 그 사람 것만</span>':'')+'</div>'; }
 function renderReserve(){
   rsvFillTimeOptions();
   (function(){ var si=document.getElementById('rsv-search'); if(!si)return; var ex=document.getElementById('rsv-qchips'); var hh=rsvQChipsHtml(); if(ex)ex.outerHTML=hh; else si.insertAdjacentHTML('afterend',hh); })();   // (10/19) 견적서 칩
@@ -23356,7 +23360,7 @@ function renderReserve(){
   rsvRenderUnscheduled();
   var sq=((document.getElementById('rsv-search')||{}).value||'').trim();
   var _hasRange=((document.getElementById('rsv-srch-from')||{}).value)||((document.getElementById('rsv-srch-to')||{}).value);
-  if(sq||_hasRange||RSV_QF){ rsvRenderSearchList(sq); return; }   // (10/19) 칩만 눌러도 목록
+  if(sq||_hasRange||RSV_QF||RSV_TODO){ rsvRenderSearchList(sq); return; }   // (10/19) 칩만 눌러도 목록
   if(reserveView==='month')renderReserveMonth();
   else if(reserveView==='day')renderReserveDay();
   else renderReserveWeek();
@@ -23407,16 +23411,16 @@ function rsvRenderSearchList(q){
       var hay=[r.memo,r.work_note,r.tire_spec,r.tire_pattern,r.phone,r.car_no,r.car_name,r.user_name,r.date_str,r.time_slot,r.status].concat(_amts).concat(_chk).filter(Boolean).join(' ').toLowerCase(); hay=tgAliasHay(hay);
       if(!tgSearchHit(hay,ql)/* USR1125 */) return false;   // (10/19) 띄어 쓴 낱말 모두
     }
-    if(RSV_QF==='bank'){ if(r.pay_method!=='이체'||r.status==='취소')return false; } else if(RSV_QF){ var _q2=rsvQuoteState(r); if(RSV_QF==='done'&&_q2!=='done')return false; if(RSV_QF==='none'&&(_q2==='done'||_q2==='old'))return false; if(RSV_QF==='old'&&_q2!=='old')return false; if(RSV_QF==='extra'&&!rsvExtraTxt(r))return false; if(r.status==='취소')return false; }   // (10/19) 견적서 칩
+    if(RSV_QF==='bank'){ if(r.pay_method!=='이체'||r.status==='취소')return false; } else if(RSV_QF){ var _q2=rsvQuoteState(r); if(RSV_QF==='done'&&_q2!=='done')return false; if(RSV_QF==='none'&&(_q2==='done'||_q2==='old'))return false; if(RSV_QF==='old'&&_q2!=='old')return false; if(RSV_QF==='extra'&&!rsvExtraTxt(r))return false; if(r.status==='취소')return false; } if(RSV_TODO&&!rsvIsTodo(r))return false;   // (10/19) 견적서 칩 · RTD1203 미완료 칩
     return true;
   });
   list.sort(function(a,b){return (b.date_str+(b.time_slot||'')).localeCompare(a.date_str+(a.time_slot||''));});
   var el=document.getElementById('rsv-cal'); if(!el)return;
-  document.getElementById('rsv-title').textContent=RSV_QF?(RSV_QF==='bank'?'🏦 이체로 받은 예약':(RSV_QF==='none'?'견적서 미작성':(RSV_QF==='old'?'구견적서 작성 (10/19 전 · 예약에 금액이 적힌 것)':(RSV_QF==='extra'?'➕ 추가작업이 있었던 예약':'견적서 작성됨')))):'검색';
+  document.getElementById('rsv-title').textContent=RSV_QF?(RSV_QF==='bank'?'🏦 이체로 받은 예약':(RSV_QF==='none'?'견적서 미작성':(RSV_QF==='old'?'구견적서 작성 (10/19 전 · 예약에 금액이 적힌 것)':(RSV_QF==='extra'?'➕ 추가작업이 있었던 예약':'견적서 작성됨')))):(RSV_TODO?'⏳ 미완료 예약 — 완료·취소 뺀 것':'검색'); if(RSV_TODO&&RSV_QF)document.getElementById('rsv-title').textContent+=' · 미완료만';   /* RTD1203 */
   if(!list.length&&!schH){el.innerHTML='<div style="text-align:center;color:#aaa;padding:24px 0;font-size:13px">검색 결과 없음'+(q?' — "'+esc(q)+'"':'')+'</div>';return;}
-  var h=schH+'<div style="font-size:12px;color:#888;margin-bottom:8px">📅 예약 '+list.length+'건</div>'+(list.length?'':'<div style="text-align:center;color:#aaa;padding:12px 0;font-size:12.5px">예약 검색 결과 없음</div>');
+  var h=schH+'<div style="font-size:12px;color:#888;margin-bottom:8px">📅 예약 '+list.length+'건'+(RSV_TODO?rsvTodoSplit(list):'')+'</div>'+(list.length?'':'<div style="text-align:center;color:#aaa;padding:12px 0;font-size:12.5px">예약 검색 결과 없음</div>');
   var _lastD=null;
-  var _lzK=[q,_f,_t,RSV_QF].join('|'), _lzAll=list.length, _lzN=(window._rsvLzAll===_lzK||_lzAll<=RSV_LZ_LIM+30)?_lzAll:RSV_LZ_LIM, _lzC={}; window._rsvLzKey=_lzK; list.forEach(function(x){ var d=x.date_str||''; _lzC[d]=(_lzC[d]||0)+1; });   /* LZRSV 검색 결과가 많으면 150건만 먼저 · 날짜 머리줄의 건수는 전체 그대로 */
+  var _lzK=[q,_f,_t,RSV_QF,RSV_TODO?'todo':''].join('|'), _lzAll=list.length, _lzN=(window._rsvLzAll===_lzK||_lzAll<=RSV_LZ_LIM+30)?_lzAll:RSV_LZ_LIM, _lzC={}; window._rsvLzKey=_lzK; list.forEach(function(x){ var d=x.date_str||''; _lzC[d]=(_lzC[d]||0)+1; });   /* LZRSV 검색 결과가 많으면 150건만 먼저 · 날짜 머리줄의 건수는 전체 그대로 */
   list.slice(0,_lzN).forEach(function(r){
     if((r.date_str||'')!==_lastD){ _lastD=r.date_str||''; var _n=_lzC[_lastD]||0; h+='<div style="font-weight:800;color:#334155;margin:12px 0 5px;font-size:13px;border-bottom:1px solid #e2e8f0;padding-bottom:3px">📅 '+esc(_lastD||'미지정')+' <span style="color:#94a3b8;font-weight:600">'+_n+'건</span></div>'; }   // (10/19) 날짜별 머리줄
     var _pv=r.pay_amount?(parseInt(String(r.pay_amount).replace(/[^0-9]/g,''),10)||0):0;
@@ -30037,7 +30041,7 @@ function lzMore(k){ LZ[k]=lzSig(k); if(k==='om')omDrawBody(); else pmDrawBody();
 })();
 /* ▲AUK1202 */
 /* ▼VER1202 (12/2 호준님 "전부 다 테스트에") 지금 화면이 어느 판인지 방 목록 맨 아래에 보이고, 켜 둔 화면보다 새 판이 사이트에 올라오면 알려 줌(10분마다 + 화면으로 돌아올 때 · 파일 머리 정보만 물음) */
-var TG_BUILD='2026-12-03 WBP1203';
+var TG_BUILD='2026-12-04 KDA1204';
 (function(){ if(window._verOn)return; window._verOn=1; var V={base:null,newer:false,busy:false,err:''}; window.TG_VER=V;
   var sigOf=async function(){ if(!/^https?:$/.test(location.protocol))return null; var r=await fetch(location.pathname+'?_v='+Date.now(),{method:'HEAD',cache:'no-store'}); if(!r||!r.ok)throw new Error('사이트 응답 '+(r?r.status:'없음'));
     var e=r.headers.get('etag')||'', l=r.headers.get('content-length')||'', m=r.headers.get('last-modified')||''; return (e||m||l)?(e+'|'+m+'|'+l):null; };
@@ -30914,6 +30918,401 @@ function wbpOut(){ var S=WBP.more; if(!S)return; var id=S.id; wbpClose('wbp-more
   var d0=wbDraw; wbDraw=function(){ d0(); try{ if(wbpPhone()){ var h=document.querySelector('#wm-root .wb-hint'); if(h)h.textContent='◀ ▶ 옆으로 밀면 나머지 칸이 보여요 · 칸을 누르면 그 칸이 열립니다'; } }catch(e){} };
 })();
 /* ▲WBP1203 */
+/* ▼KDD1203 (12/3 시험 · 테스트판만) 경동택배방: [🔎 물품상세] 창(스캔 이력·코멘트) + 「💬 코멘트 n」 칩·줄 표시.
+   · 코멘트 요약은 경동 수집기가 settings 표 kd_cmt 한 줄에 적어 둔 것을 읽기만 함(수집기 추가분 = 시험_경동수집_물품상세_추가분.gs).
+   · 물품상세 창은 [지금 최신화]와 같은 수집기 주소에 detail=운송장 을 붙여 부름 — 경동에는 읽기 요청만 감. */
+var KDD={map:{},at:'',saved:'',err:'',errAt:'',left:0,sig:'',loadErr:'',busy:false,no:''};
+async function kddLoad(){ var old=KDD.sig;
+  try{ var r=await sbKd.from('settings').select('value').eq('key','kd_cmt').maybeSingle(); if(r&&r.error)throw r.error; var v=(r&&r.data)?r.data.value:null; if(typeof v==='string'){ try{ v=JSON.parse(v); }catch(e){ v=null; } }
+    if(v&&typeof v==='object'&&v.items&&typeof v.items==='object'){ KDD.map=v.items; KDD.at=String(v.at||''); KDD.saved=String(v.saved||''); KDD.err=String(v.err||''); KDD.errAt=String(v.errAt||''); KDD.left=Number(v.left)||0; }
+    else { KDD.map={}; KDD.at=''; KDD.saved=''; KDD.err=''; KDD.left=0; }
+    KDD.loadErr=''; }
+  catch(e){ KDD.loadErr=String((e&&e.message)||e).slice(0,140); console.error('경동 코멘트 요약 읽기 실패',e); }
+  KDD.sig=KDD.saved+'|'+KDD.at+'|'+KDD.err+'|'+KDD.loadErr+'|'+Object.keys(KDD.map).length; return KDD.sig!==old; }
+function kddOf(no){ var e=KDD.map[String(no||'')]; return (e&&typeof e==='object')?e:null; }
+function kddHas(r){ var e=r?kddOf(r.waybill_no):null; return !!(e&&Number(e.n)>0&&r.status!=='삭제됨'); }
+function kddNew(r){ var e=r?kddOf(r.waybill_no):null; return !!(e&&Number(e.n)>0&&Number(e.nn)>0); }
+function kddAgo(iso){ var t=Date.parse(iso||'')||0; if(!t)return ''; var m=Math.round((Date.now()-t)/60000); if(m<1)return '방금'; if(m<60)return m+'분 전'; if(m<1440)return Math.round(m/60)+'시간 전'; return Math.round(m/1440)+'일 전'; }
+function kddDt(s){ s=String(s||''); return s.length>=16?(s.slice(5,10).split('-').join('/')+' '+s.slice(11,16)):s; }
+function kddLocal(iso){ var t=Date.parse(iso||'')||0; if(!t)return ''; var d=new Date(t), z=function(n){ return (n<10?'0':'')+n; }; return z(d.getMonth()+1)+'/'+z(d.getDate())+' '+z(d.getHours())+':'+z(d.getMinutes()); }
+function kddChipHtml(r){ if(!kddHas(r))return ''; var e=kddOf(r.waybill_no), nw=Number(e.nn)>0;
+  return '<span class="kd-st kdd-cm'+(nw?' kdd-new':'')+'" title="경동 물품상세에 달린 코멘트 '+e.n+'개'+(nw?' · 새 글 '+e.nn:'')+' — 마지막 확인 '+esc(kddAgo(e.ck))+'">💬 코멘트 '+e.n+(nw?' · 새 글':'')+'</span>'; }
+function kddLineHtml(r){ if(!kddHas(r))return ''; var e=kddOf(r.waybill_no);
+  return '<div class="kdd-line" data-wb="'+esc(String(r.waybill_no))+'" onclick="kddOpen(this.dataset.wb)" title="눌러서 물품상세(스캔 이력·코멘트 전체) 보기"><b>💬'+(e.k&&e.k!=='일반'?' ['+esc(e.k)+']':'')+'</b> '+esc(String(e.t||''))+' <span class="kdd-by">— '+esc(String(e.by||''))+' · '+esc(kddDt(e.dt))+(Number(e.n)>1?' · 외 '+(Number(e.n)-1)+'개':'')+'</span></div>'; }
+function kddBtnHtml(r){ if(!r||r.status==='삭제됨')return ''; return '<button data-wb="'+esc(String(r.waybill_no))+'" onclick="kddOpen(this.dataset.wb)" title="경동 물품상세 — 스캔 이력·코멘트를 지금 경동에서 읽어 와요(카드를 두 번 눌러도 열려요)">🔎 물품상세</button>'; }
+function kddClose(){ var o=document.getElementById('kdd-ov'); if(o&&o.parentNode)o.parentNode.removeChild(o); KDD.no=''; }
+function kddShell(no){ kddClose(); KDD.no=String(no); var r=(kdCache||[]).concat((KGA&&KGA.past)||[]).filter(function(x){ return String(x.waybill_no)===String(no); })[0]||null;
+  var o=document.createElement('div'); o.id='kdd-ov'; o.className='kdd-ov'; o.onclick=function(ev){ if(ev.target===o)kddClose(); };
+  o.innerHTML='<div class="kdd-pn"><div class="kdd-hd"><div><b>🔎 물품상세</b> <span class="kdd-no">운송장 '+esc(String(no))+'</span></div><button onclick="kddClose()" title="닫기">✕</button></div>'
+    +(r?'<div class="kdd-sub">'+esc(String(r.recv_name||''))+' · '+esc(String(r.prod_name||''))+(r.qty?' · '+esc(String(r.qty))+'개':'')+' <span>'+kdStChips(r)+'</span></div>':'')
+    +'<div id="kdd-bd" class="kdd-bd"><div class="kdd-wait">경동에서 읽어 오는 중… (보통 3~10초)</div></div>'
+    +'<div class="kdd-ft"><button data-wb="'+esc(String(no))+'" onclick="kddOpen(this.dataset.wb)">↻ 다시 읽기</button><button data-wb="'+esc(String(no))+'" onclick="kdCopy(this.dataset.wb)">운송장 복사</button><button onclick="kddClose()">닫기</button></div></div>';
+  document.body.appendChild(o); try{ var rb=document.getElementById('refresh-banner'); if(rb&&rb.classList.contains('on'))o.style.paddingTop=(Math.max(0,Math.round(rb.getBoundingClientRect().bottom))+10)+'px'; }catch(e){} }   /* 빨간 「새로고침 필요」 띠가 떠 있으면 그 아래부터 */
+function kddMsg(h){ var b=document.getElementById('kdd-bd'); if(b)b.innerHTML='<div class="kdd-wait" style="color:#b91c1c">'+h+'</div>'; }
+function kddBodyHtml(d){ var h='', sc=d.sc||[], cm=d.cm||[];
+  h+='<div class="kdd-sec">📦 스캔 이력 <span>'+sc.length+'줄</span></div>';
+  if(!sc.length)h+='<div class="kdd-none">스캔 기록이 없어요 — 아직 한 번도 안 찍힌 송장</div>';
+  else h+='<div class="kdd-sc">'+sc.map(function(s){ return '<div class="kdd-row"><span class="kdd-t">'+esc(kddDt(s.dt))+'</span><span class="kd-st '+kdStCls(s.ty)+'">'+esc(String(s.ty||'?'))+'</span><span class="kdd-who">'+esc([s.trm,s.drv,s.tel].filter(function(x){ return !!x; }).join(' · '))+'</span></div>'; }).join('')+'</div>';
+  h+='<div class="kdd-sec">💬 코멘트 <span>'+cm.length+'개'+(Number(d.newCnt)>0?' · 새 글 '+d.newCnt:'')+'</span></div>';
+  if(!cm.length)h+='<div class="kdd-none">코멘트가 없어요</div>';
+  else h+=cm.map(function(c){ return '<div class="kdd-c'+(c.re?' kdd-re':'')+(c.nw?' kdd-cnew':'')+'"><div class="kdd-ch"><span class="kd-st '+(c.k==='미착'||c.k==='과착'?'bad':(c.k==='회수'?'warn':''))+'">'+esc(String(c.k||''))+'</span> <b>'+esc(String(c.by||''))+'</b> <span class="kdd-t">'+esc(kddDt(c.dt))+'</span>'+(c.nw?' <span class="kdd-nw">새 글</span>':'')+'</div><div class="kdd-ct">'+esc(String(c.t||''))+'</div></div>'; }).join('');
+  var etc=[]; if(Number(d.nonOver)>0)etc.push('미착·과착 접수 줄 '+d.nonOver); if(Number(d.kakao)>0)etc.push('알림톡 '+d.kakao+'건'); if(d.deliTel)etc.push('배송 기사 전화 '+esc(String(d.deliTel)));
+  if(etc.length)h+='<div class="kdd-etc">'+etc.join(' · ')+'</div>';
+  h+='<div class="kdd-etc">읽은 때: '+esc(kddLocal(d.at))+' (경동에서 방금 읽은 것 · 우리는 읽기만 해요)</div>'; return h; }
+async function kddOpen(no){ no=String(no||''); if(!/^[0-9]{10,14}$/.test(no)){ if(typeof stkToast==='function')stkToast('운송장 번호가 아니에요'); return; } if(KDD.busy)return; KDD.busy=true; kddShell(no);
+  try{ var url=''; try{ url=await kdRefreshUrl(); }catch(e){ url=''; }
+    if(!url){ kddMsg('경동 수집기 주소가 아직 없어요 — [지금 최신화] 단추를 한 번 눌러 주소를 먼저 넣어 주세요.'); return; }
+    var ctl=new AbortController(), tm=setTimeout(function(){ ctl.abort(); },60000), j=null, res=null;
+    try{ res=await fetch(url+(url.indexOf('?')>=0?'&':'?')+'detail='+encodeURIComponent(no),{signal:ctl.signal,redirect:'follow'}); try{ j=await res.json(); }catch(e){ j=null; } } finally{ clearTimeout(tm); }
+    if(KDD.no!==no)return;   /* 그사이 창을 닫았거나 다른 송장을 엶 */
+    if(!j){ kddMsg('수집기 응답을 읽지 못했어요 (HTTP '+(res?res.status:'?')+') — 잠시 뒤 [↻ 다시 읽기]'); return; }
+    if(!j.kdd){ kddMsg(j.error?('수집기 답: '+esc(String(j.error).slice(0,200))):'수집기가 아직 물품상세를 모르는 옛 판이에요 — 「시험_경동수집_물품상세_추가분.gs」를 붙이고 새 버전으로 배포해야 열려요.'); return; }
+    var d=(j.items||[]).filter(function(x){ return String(x.no)===no; })[0];
+    if(!d){ var f=(j.fails||[])[0]||{}; kddMsg('경동에서 읽지 못했어요: '+esc(String(f.error||j.error||'까닭 모름').slice(0,220))); return; }
+    var b=document.getElementById('kdd-bd'); if(b)b.innerHTML=kddBodyHtml(d)+((j.fails||[]).length?'<div class="kdd-etc" style="color:#b91c1c">⚠ '+esc(String((j.fails[0]||{}).error||'').slice(0,160))+'</div>':'');
+    var cm=d.cm||[], e={ck:String(d.at||new Date().toISOString()),n:cm.length}; if(cm.length){ var L=cm[cm.length-1]; e.t=String(L.t||'').slice(0,140); e.by=L.by; e.dt=L.dt; e.k=L.k; e.nn=Math.max(Number(d.newCnt)||0,cm.filter(function(x){ return x.nw; }).length); }
+    KDD.map[no]=e; try{ if((ROOM_META[(curRoom||{}).name]||{}).mode==='kd')kdRender(); }catch(e2){}   /* 방금 본 것으로 칩·줄을 바로 맞춤(DB 요약은 수집기가 같이 고침) */
+  }catch(e){ if(KDD.no===no)kddMsg(((e&&e.name)==='AbortError')?'60초 안에 답이 없어요 — 수집이 돌고 있을 수 있어요. 잠시 뒤 [↻ 다시 읽기]':('읽기 실패: '+esc(String((e&&e.message)||e).slice(0,200)))); }
+  finally{ KDD.busy=false; } }
+function kddStale(){ if(KDD.loadErr)return '⚠ 코멘트 요약을 못 읽었어요: '+KDD.loadErr; if(!KDD.at&&!Object.keys(KDD.map).length)return '아직 수집기가 코멘트를 모은 적이 없어요(수집기 추가분 ②를 넣어야 모여요) — 지금은 [🔎 물품상세]로 연 송장만 표시돼요';
+  if(KDD.err)return '⚠ 코멘트 확인이 멈춰 있어요('+kddAgo(KDD.errAt||KDD.at)+'): '+KDD.err; var m=KDD.at?Math.round((Date.now()-(Date.parse(KDD.at)||0))/60000):0; if(KDD.at&&m>30)return '⚠ 코멘트 확인이 '+kddAgo(KDD.at)+'에 멈춰 있어요 — 그 뒤 달린 글은 안 보일 수 있어요'; return ''; }
+(function(){ if(window._kddWrapped)return; window._kddWrapped=true;
+  var st=document.createElement('style'); st.id='kdd1203-css';
+  st.textContent='.kd-st.kdd-cm{background:#ede9fe;color:#5b21b6}.kd-st.kdd-cm.kdd-new{background:#dc2626;color:#fff}'
+    +'.kdd-line{margin:4px 0 2px;padding:5px 9px;background:#f5f3ff;border:1.5px solid #c4b5fd;border-radius:8px;font-size:12.5px;color:#3b0764;cursor:pointer;line-height:1.45;word-break:break-all}.kdd-line .kdd-by{color:#7c6aa8;font-size:11.5px;white-space:nowrap}'
+    +'.kdd-ov{position:fixed;left:0;top:0;right:0;bottom:0;z-index:950;background:rgba(15,23,42,.55);display:flex;align-items:flex-start;justify-content:center;padding:56px 10px 10px;overflow:auto}'
+    +'.kdd-pn{background:#fff;border-radius:14px;width:100%;max-width:560px;box-shadow:0 12px 40px rgba(0,0,0,.3);display:flex;flex-direction:column;max-height:calc(100% - 10px)}'
+    +'.kdd-hd{display:flex;justify-content:space-between;align-items:center;padding:12px 14px 8px;font-size:15px}.kdd-hd button{border:0;background:#e2e8f0;border-radius:8px;width:34px;height:34px;font-size:15px;cursor:pointer}.kdd-no{font-weight:800;color:#4338ca;margin-left:6px;letter-spacing:.3px}'
+    +'.kdd-sub{padding:0 14px 8px;font-size:12.5px;color:#475569;border-bottom:1px solid #e2e8f0}.kdd-bd{padding:4px 14px 10px;overflow:auto;min-height:120px}'
+    +'.kdd-wait{text-align:center;color:#64748b;padding:34px 6px;font-size:13.5px;line-height:1.6}.kdd-sec{font-size:13px;font-weight:900;color:#0f172a;margin:12px 0 6px}.kdd-sec span{font-weight:700;color:#64748b;font-size:12px;margin-left:4px}'
+    +'.kdd-none{font-size:12.5px;color:#94a3b8;padding:4px 2px}.kdd-row{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;padding:6px 0;border-bottom:1px dashed #e2e8f0;font-size:12.5px}.kdd-t{color:#64748b;font-size:12px;white-space:nowrap}.kdd-who{color:#334155}'
+    +'.kdd-c{border:1.5px solid #ddd6fe;background:#faf5ff;border-radius:9px;padding:7px 10px;margin-bottom:6px}.kdd-c.kdd-re{margin-left:18px;background:#f8fafc;border-color:#e2e8f0}.kdd-c.kdd-cnew{border-color:#dc2626}.kdd-ch{font-size:12px;color:#334155}.kdd-ct{font-size:13.5px;color:#0f172a;margin-top:3px;white-space:pre-wrap;word-break:break-all;line-height:1.5}.kdd-nw{background:#dc2626;color:#fff;border-radius:5px;padding:0 5px;font-size:10.5px;font-weight:800}'
+    +'.kdd-etc{font-size:11.5px;color:#64748b;margin-top:8px}.kdd-ft{display:flex;gap:6px;justify-content:flex-end;padding:8px 14px 12px;border-top:1px solid #e2e8f0}.kdd-ft button{border:1.5px solid #cbd5e1;background:#fff;border-radius:8px;padding:7px 12px;font-size:12.5px;font-weight:800;cursor:pointer}';
+  document.head.appendChild(st);
+  var l0=kdLoad; kdLoad=async function(){ var p=kddLoad(), r=await l0.apply(this,arguments), ch=false; try{ ch=await p; }catch(e){} if(ch){ try{ if(document.getElementById('kd-list'))kdRender(); }catch(e){} } return r; };
+  var s0=kdStChips; kdStChips=function(r){ return s0(r)+kddChipHtml(r); };
+  var m0=kdxMemoLine; kdxMemoLine=function(r){ return m0(r)+kddLineHtml(r); };
+  var b0=kdxBtn; kdxBtn=function(r){ return b0(r)+kddBtnHtml(r); };
+  var c0=kdxChips; kdxChips=function(live){ var X=KD_CHIPS.x||{}, n=live.filter(kddHas).length+KGA.past.filter(kddHas).length, nw=live.filter(kddNew).length+KGA.past.filter(kddNew).length, wn=kddStale();
+    return c0(live)+'<button class="'+(X.cm?'on':'')+'" onclick="kdSetChip(this.dataset.g,this.dataset.v)" data-g="x" data-v="cm" style="'+(nw?'border-color:#dc2626;color:#b91c1c;font-weight:900':(n?'border-color:#7c3aed;color:#5b21b6;font-weight:900':''))+'" title="경동 물품상세에 코멘트가 달린 송장 — 내용은 줄의 보라색 띠에 보여요'+(wn?' · '+esc(wn):'')+'">💬 코멘트 '+n+(nw?' · 새 글 '+nw:'')+(wn&&wn.charAt(0)==='⚠'?' ⚠':'')+'</button>'; };
+  var p0=kdxPass; kdxPass=function(r){ var X=KD_CHIPS.x||{}; if(!X.cm)return p0(r); var others=Object.keys(X).some(function(k){ return k!=='cm'&&X[k]; }); return !!((others&&p0(r))||kddHas(r)); };
+  document.addEventListener('dblclick',function(ev){ var t=ev.target; if(!t||!t.closest)return; if(t.closest('button,input,a,select,textarea,label,.kdd-line'))return; var c=t.closest('#kd-list .kd-card[data-kd]'); if(c&&c.dataset.kd)kddOpen(c.dataset.kd); });
+})();
+/* ▲KDD1203 */
+/* ▼KKO1203 (12/3 시험 · 테스트판만) 입고방 [💬 카톡 대조] — 호준님 "마지막에 주문한 카톡 내용을 대조하는 것 … 우리가 주문한 게 제대로 들어갔는지 아닌지 확인 가능하니까 그것만이라도"
+   거래처 카톡방의 마지막 주문 글을 붙여 넣으면 입고방의 그 거래처 줄과 맞춰 ① 입고방에 있는데 카톡에 없음(= 주문 안 넣은 것) ② 카톡에만 있음 ③ 수량·연식 다름 을 보여 줌.
+   · 맞추는 열쇠 = 사이즈(+수량·연식). 사이즈 읽기는 전산 주문 대조와 같은 규칙(nxoSz · 185R14 = 185 80 14).
+   · 매일은 글의 「오전/오후」 구역 ↔ 입고방 「매일오전/매일오후」. 날짜는 같은 날 먼저, 없으면 하루 전~3일 뒤.
+   · 같은 구역 글이 여러 번 붙으면(누적 명단) 줄이 가장 많은 것(같으면 나중 것)만 봄. 「주문(1)」「주문(2)」처럼 번호가 다르면 따로 봄.
+   · 쓰는 것은 설정 kko_chk 한 줄뿐(누가·언제 대조했는지 · 맞은 입고방 줄 번호 · 「확인함」 표시 — 14일 지나면 지움 · [확인 취소] 가능). 입고방 줄은 안 건드림.
+   되돌리기: python -I -X utf8 patch_1202zg_blk.py KKO1203 x undo test */
+var KKO_KEY='kko_chk';
+var KKO_VENDS=[{n:'미치다',k:['미치다','미차다']},{n:'매일',k:['매일'],kinds:1},{n:'극동',k:['극동','극도']},{n:'황제',k:['황제']},{n:'그랜드',k:['그랜드']},{n:'하나타이어',k:['하나타이어','하나']},{n:'천안',k:['천안']},{n:'북원주',k:['북원주']},{n:'안나이트',k:['안나이트']},{n:'하빌리드',k:['하빌']}];
+var KKO={vend:'미치다',date:'',res:null,busy:false,store:null,stat:null,statAt:0,statT:null,err:'',saveMsg:''};
+var KKO_RE={lead:new RegExp('^ +'),head:new RegExp('^ *([0-9]{1,2}) */ *([0-9]{1,2}) *(?:[(][^)]*[)])? *(주문|오전|오후)(.*)$'),no:new RegExp('^ *[(]([0-9]+)[)]'),
+  s7:new RegExp('([0-9]{3}) *[/ -]? *([0-9]{2}) *(?:ZR|R|/| |-)? *([0-9]{2})(?![0-9])','gi'),s5:new RegExp('([0-9]{3})(?: *R *| +|[/-])([0-9]{2})(?![0-9])','gi'),
+  zip:new RegExp('^ *[0-9]{5} '),tel:new RegExp('0[0-9]{1,2}[- .][0-9]{3,4}[- .][0-9]{4}'),yr:new RegExp('^(20[0-9]{2}|[0-9]{2})년'),ply:new RegExp('^([0-9]{1,2})(p|pr)$','i'),li:new RegExp('^[0-9]{2,3}(/[0-9]{2,3})*/?[a-z]{1,2}$','i'),qty:new RegExp('^([0-9]{1,2})(개|본|짝|장|ea)?$','i'),dash:new RegExp('^[-=_ ]+$'),sp:new RegExp(' +','g')};
+var KKO_ADDR=['로 ','길 ','번길','동 ','아파트','번지','층 ','호 '];
+var KKO_ORD=['출고 부탁','출고부탁','주문해주세요','주문해 주세요','주문 부탁','주문부탁','주문드립니다','주문 드립니다','주문할게요','발주'];
+function kkoIsRetHead(t){ var u=String(t||'').split(' ').join(''); if(u.indexOf('반품')<0||u.length>14)return false; return !kkoSize(t); }   /* 「반품」「[반품]」「반품입니다」 — 사이즈 없는 짧은 줄 */
+var KKO_ASK=['?','재고문의','재고 문의','문의드','문의 드','재고 가능','재고가능','재고 있','재고있','가능할','가능하실','있을까요','있나요','될까요','확인 부탁','확인부탁'];
+function kkoNorm(s){ return String(s||'').toLowerCase().split(' ').join(''); }
+function kkoVend(n){ return KKO_VENDS.filter(function(v){ return v.n===n; })[0]||null; }
+function kkoVendHit(v,src){ var s=kkoNorm(src); return !!v&&v.k.some(function(k){ return s.indexOf(kkoNorm(k))>=0; }); }
+function kkoClean(t){ return String(t||'').split(String.fromCharCode(13)).join('').split(String.fromCharCode(9)).join(' ').split(String.fromCharCode(160)).join(' '); }
+function kkoMD(d){ d=String(d||''); return d.length===10?(parseInt(d.slice(5,7),10)+'/'+parseInt(d.slice(8,10),10)):d; }
+function kkoDd(a,b){ return Math.round((Date.parse(a+'T00:00:00Z')-Date.parse(b+'T00:00:00Z'))/86400000); }
+function kkoStripPre(ln){ if(ln.charAt(0)!=='[')return {t:ln,pre:false}; var i=ln.indexOf('] ['); if(i<0)return {t:ln,pre:false}; var j=ln.indexOf(']',i+3); if(j<0)return {t:ln,pre:false}; var tm=ln.slice(i+3,j); if(tm.indexOf('오전')!==0&&tm.indexOf('오후')!==0)return {t:ln,pre:false}; return {t:ln.slice(j+1).replace(KKO_RE.lead,''),pre:true}; }
+function kkoDig(t,i){ if(i<0)return false; var c=t.charAt(i); return c>='0'&&c<='9'; }
+function kkoSize(t){ var m, r=KKO_RE.s7; r.lastIndex=0; while((m=r.exec(t))){ var w=+m[1], h=+m[2], d=+m[3]; if(!kkoDig(t,m.index-1)&&w>=125&&w<=395&&h>=25&&h<=95&&h%5===0&&d>=10&&d<=26)return {sz:m[1]+m[2]+m[3],a:m.index,e:m.index+m[0].length}; r.lastIndex=m.index+1; }
+  if(KKO_ADDR.some(function(a){ return (t+' ').indexOf(a)>=0; }))return null;   /* 5자리(155 13 · 195R15)는 주소 줄에서 잘못 읽힐 수 있어 주소 낱말이 있으면 안 읽음 */
+  r=KKO_RE.s5; r.lastIndex=0; while((m=r.exec(t))){ var w2=+m[1], d2=+m[2]; if(!kkoDig(t,m.index-1)&&w2>=125&&w2<=395&&d2>=10&&d2<=26)return {sz:m[1]+m[2],a:m.index,e:m.index+m[0].length}; r.lastIndex=m.index+1; } return null; }
+function kkoNoParen(s){ var out='', dep=0, note=''; for(var i=0;i<s.length;i++){ var c=s.charAt(i); if(c==='('){ dep++; continue; } if(c===')'){ if(dep>0)dep--; out+=' '; note+=' '; continue; } if(dep>0)note+=c; else out+=c; } return {t:out,note:note}; }
+function kkoLine(t){ var S=kkoSize(t); if(!S)return null; var P=kkoNoParen(t.slice(S.e)), toks=P.t.replace(KKO_RE.sp,' ').trim().split(' ').filter(function(x){ return !!x; });
+  var o={raw:t.trim(),name:t.slice(0,S.a).trim(),sz:S.sz,ply:null,year:null,qty:null,cancel:(t.indexOf('취소')>=0),ans:false}, bare=null, unit=null;
+  toks.forEach(function(k,i){ var m; if((m=KKO_RE.yr.exec(k))){ var y=+m[1]; o.year=y<100?2000+y:y; return; } if((m=KKO_RE.ply.exec(k))){ o.ply=+m[1]; return; } if(KKO_RE.li.test(k))return; if((m=KKO_RE.qty.exec(k))){ if(m[2])unit=+m[1]; else bare=+m[1]; return; } if(i===toks.length-1&&(k==='O'||k==='X'||k==='o'||k==='x'))o.ans=true; });
+  o.qty=(unit!=null)?unit:bare; if(!o.name)o.name=toks.filter(function(k){ return !KKO_RE.yr.test(k)&&!KKO_RE.ply.test(k)&&!KKO_RE.li.test(k)&&!KKO_RE.qty.test(k); }).join(' '); return o; }
+/* 붙여 넣은 글 → 구역별 주문 줄 */
+function kkoParse(text,defDate){ var L=kkoClean(text).split(String.fromCharCode(10)), yr=parseInt(String(defDate).slice(0,4),10), dm=parseInt(String(defDate).slice(5,7),10);
+  var vers=[], cur=null, para=0, free={}, ret=false, skip={ask:0,ans:0,addr:0,cancel:0,free:0};
+  L.forEach(function(raw){ var S=kkoStripPre(raw), t=S.t; if(S.pre){ cur=null; para++; ret=false; }
+    if(!t.trim())return; if(t.charAt(0)==='-'&&t.indexOf('년')>0&&t.indexOf('월')>0){ cur=null; para++; ret=false; return; } if(kkoIsRetHead(t)){ ret=true; return; } if(KKO_RE.dash.test(t))return;
+    var h=KKO_RE.head.exec(t);
+    if(h){ var mo=+h[1], dd=+h[2], y=yr; if(mo===1&&dm===12)y=yr+1; else if(mo===12&&dm===1)y=yr-1; var nm=KKO_RE.no.exec(h[4]||''); cur={date:y+'-'+(mo<10?'0':'')+mo+'-'+(dd<10?'0':'')+dd,kind:h[3],no:nm?nm[1]:'',lines:[],ord:vers.length}; vers.push(cur); ret=false;
+      var rest=kkoLine(h[4]||''); if(rest)cur.lines.push(rest); return; }
+    if(KKO_RE.zip.test(t)||KKO_RE.tel.test(t)){ skip.addr++; return; }   /* 우편번호로 시작하는 주소 줄 · 전화번호가 든 줄은 타이어 줄이 아님 */
+    var o=kkoLine(t); if(o&&ret)o.ret=true; if(cur){ if(o)cur.lines.push(o); return; }
+    var F=(free[para]=free[para]||{lines:[],ask:false,ord:false}); if(KKO_ASK.some(function(w){ return t.indexOf(w)>=0; }))F.ask=true; if(KKO_ORD.some(function(w){ return t.indexOf(w)>=0; }))F.ord=true; if(o)F.lines.push(o); });
+  var best={}; vers.forEach(function(v){ var k=v.date+'|'+v.kind+'|'+v.no; if(!best[k]||v.lines.length>=best[k].lines.length)best[k]=v; });
+  var secs=Object.keys(best).map(function(k){ return best[k]; }).sort(function(a,b){ return a.ord-b.ord; }), dup=vers.length-secs.length;
+  /* 머리줄(「12/3 주문」) 없는 글: 「출고 부탁·주문해주세요」가 든 글은 주문 · 물음·재고 문의 글은 뺌 · 그 밖의 글은 붙여 넣은 것에 머리줄 글이 하나도 없을 때만 주문으로 봄(명단만 복사해 온 경우) */
+  var fl=[], hasHead=vers.length>0; Object.keys(free).forEach(function(p){ var F=free[p], ls=F.lines.filter(function(o){ if(o.ans){ skip.ans++; return false; } return true; }); if(!ls.length)return; var rl=ls.filter(function(o){ return o.ret; }); if(rl.length){ fl=fl.concat(rl); ls=ls.filter(function(o){ return !o.ret; }); if(!ls.length)return; } if(F.ord){ fl=fl.concat(ls); return; } if(F.ask){ skip.ask+=ls.length; return; } if(hasHead){ skip.free+=ls.length; return; } fl=fl.concat(ls); });
+  if(fl.length)secs.push({date:defDate,kind:'',no:'',lines:fl,free:true});
+  var lines=[]; secs.forEach(function(s){ s.lines.forEach(function(o){ o.date=s.date; o.kind=s.kind; o.sec=s; lines.push(o); }); });
+  return {secs:secs,lines:lines,skip:skip,dup:dup}; }
+function kkoItYear(it){ try{ var y=rzYearTxt(String(it.spec||'')+' '+String(it.model||'')); return y?(+y):null; }catch(e){ return null; } }
+function kkoSzOk(x,k){ if(x.sz===k.sz)return true; var cut=function(z){ return (z.length===7&&z.slice(3,5)==='80')?(z.slice(0,3)+z.slice(5)):z; }; return cut(x.sz)===cut(k.sz); }   /* 155 80 13 = 155 13 = 155R13 (전산 주문 대조와 같은 규칙) */
+function kkoKindOk(src,kind){ if(kind!=='오전'&&kind!=='오후')return true; var s=String(src||''); if(s.indexOf('오전')<0&&s.indexOf('오후')<0)return true; return s.indexOf(kind)>=0; }
+/* 맞추기 — items = 입고방 살아 있는 줄(그 거래처 것만 골라 씀) */
+function kkoMatch(P,items,v,okIds){ okIds=okIds||{}; var K=P.lines.filter(function(k){ return !k.cancel&&!k.ret; }), C=P.lines.filter(function(k){ return k.cancel&&!k.ret; });
+  var I=items.filter(function(it){ return kkoVendHit(v,it.src); }).map(function(it){ return {it:it,sz:nxoSz(it.spec),q:nxoQty(it),y:kkoItYear(it),used:null}; });
+  var cand=function(k,same){ return I.filter(function(x){ if(x.used||!kkoSzOk(x,k)||!kkoKindOk(x.it.src,k.kind))return false; var n=kkoDd(x.it.date_str,k.date); return same?(n===0):(n!==0&&n>=-1&&n<=3); }).sort(function(a,b){ return Math.abs(kkoDd(a.it.date_str,k.date))-Math.abs(kkoDd(b.it.date_str,k.date)); }); };
+  var take=function(k,x,how){ x.used=k; k.m=x; k.how=how; };
+  K.forEach(function(k){ k.m=null; k.how=''; });
+  K.forEach(function(k){ if(k.m||k.qty==null)return; var c=cand(k,true).filter(function(x){ return x.q===k.qty; })[0]; if(c)take(k,c,'ok'); });
+  var G={}; K.forEach(function(k){ if(k.m)return; var key=k.date+'|'+k.kind+'|'+k.sz; (G[key]=G[key]||[]).push(k); });
+  Object.keys(G).forEach(function(key){ var ks=G[key]; if(ks.some(function(k){ return k.qty==null; }))return; var xs=cand(ks[0],true); if(!xs.length||(ks.length===1&&xs.length===1))return; var sk=0, sx=0; ks.forEach(function(k){ sk+=k.qty; }); xs.forEach(function(x){ sx+=x.q; }); if(sk!==sx)return;
+    ks.forEach(function(k,i){ k.m=xs[Math.min(i,xs.length-1)]; k.how='split'; k.grp='카톡 '+ks.map(function(z){ return z.qty; }).join('+')+'개 = 입고방 '+xs.map(function(z){ return z.q; }).join('+')+'개'; }); xs.forEach(function(x,i){ x.used=ks[Math.min(i,ks.length-1)]; }); });
+  K.forEach(function(k){ if(k.m)return; var c=cand(k,true)[0]; if(c)take(k,c,(k.qty==null)?'noqty':'qty'); });
+  K.forEach(function(k){ if(k.m||k.qty==null)return; var c=cand(k,false).filter(function(x){ return x.q===k.qty; })[0]; if(c)take(k,c,'date'); });
+  K.forEach(function(k){ if(k.m)return; var c=cand(k,false)[0]; if(c)take(k,c,(k.qty==null)?'date-noqty':'date-qty'); });
+  K.forEach(function(k){ k.ydiff=!!(k.m&&k.year&&k.m.y&&k.year!==k.m.y); });
+  var R={ok:[],diff:[],onlyK:[],miss:[],before:[],cwarn:[],cancelN:C.length,n:K.length,noqty:0};
+  K.forEach(function(k){ if(!k.m){ R.onlyK.push(k); return; } if(k.how==='noqty'||k.how==='date-noqty')R.noqty++; if(k.how==='qty'||k.how==='date-qty'||k.ydiff)R.diff.push(k); else R.ok.push(k); });
+  C.forEach(function(k){ var x=I.filter(function(z){ return !z.used&&kkoSzOk(z,k)&&kkoKindOk(z.it.src,k.kind)&&kkoDd(z.it.date_str,k.date)===0; })[0]; if(x){ x.used=k; R.cwarn.push({k:k,x:x}); } });
+  var inTarget=function(x){ return P.secs.some(function(s){ return s.date===x.it.date_str&&kkoKindOk(x.it.src,s.kind); }); };
+  I.forEach(function(x){ if(x.used||!inTarget(x))return; if(okIds[String(x.it.id)])R.before.push(x); else R.miss.push(x); });
+  R.ret=P.lines.filter(function(k){ return k.ret; }); R.retRes=null;
+  R.okIds=K.filter(function(k){ return !!k.m; }).map(function(k){ return String(k.m.it.id); }); R.nI=I.filter(inTarget).length; return R; }
+/* 설정 한 줄(kko_chk) */
+function kkoHM(iso){ var d=new Date(iso); if(isNaN(d))return ''; var p=function(n){ return (n<10?'0':'')+n; }; return p(d.getHours())+':'+p(d.getMinutes()); }
+async function kkoStoreGet(){ var v=await jsrSetGet(KKO_KEY); if(typeof v==='string'){ try{ v=JSON.parse(v); }catch(e){ v=null; } } if(!v||typeof v!=='object'||Array.isArray(v))v={}; if(!v.days||typeof v.days!=='object')v.days={}; if(!v.ok||typeof v.ok!=='object')v.ok={}; return v; }
+async function kkoStorePut(v){ var lim=jhAddDay(getTodayISO(),-14); Object.keys(v.days).forEach(function(d){ if(d<lim)delete v.days[d]; }); Object.keys(v.ok).forEach(function(id){ if(String((v.ok[id]||{}).d||'')<lim)delete v.ok[id]; }); v.v=1; await jsrSetPut(KKO_KEY,JSON.stringify(v)); }
+/* 반품 줄 ↔ 우리 반품 기록: ① 반품교환방(returns · 출고지 칸이나 「거래처로 돌려보냄」 칸에 그 거래처) ② 입고방 반품 탭(is_return 줄 · 출고지가 그 거래처) · 사이즈 같고 카톡 날짜 60일 전 ~ 3일 뒤 */
+function kkoRtStep(o){ var d=String(o.done||'').trim(), i=String(o.ind||'').trim(), w=String(o.wb||'').trim(); return d?'처리 끝':(i?('입고됨 '+kkoMD(i.slice(0,10))):(w?'회수 송장 있음':'접수만')); }
+async function kkoRetRecs(v,lo,hi){ var out=[], rid=jhInboundRoomId();
+  var rt=await sbFetchAll(function(){ return sb.from('returns').select('id,od,rd,size,qty,src,vend,done,ind,wb').order('id',{ascending:true}); });
+  (rt||[]).forEach(function(o){ var d=String(o.od||o.rd||'').slice(0,10); if(d&&(d<lo||d>hi))return; var to=''; try{ var vv=(typeof o.vend==='string')?JSON.parse(o.vend):o.vend; to=(vv&&vv.to)?String(vv.to):''; }catch(e){ to=''; }
+    if(!kkoVendHit(v,o.src)&&!(to&&kkoVendHit(v,to)))return; out.push({w:'반품교환방',id:'r'+o.id,d:d,src:String(o.src||'')+(to?' → 돌려보냄 '+to:''),sz:nxoSz(o.size),spec:String(o.size||''),q:parseInt(o.qty,10)||0,st:kkoRtStep(o)}); });
+  if(rid){ var its=await sbFetchAll(function(){ return sb.from('items').select('id,date_str,src,model,spec,qty,cancel_qty,cancelled,is_return').eq('room_id',rid).eq('is_return',true).gte('date_str',lo).lte('date_str',hi).order('id',{ascending:true}); });
+    (its||[]).forEach(function(it){ if(it.cancelled||!kkoVendHit(v,it.src))return; out.push({w:'입고방 반품 탭',id:'i'+it.id,d:String(it.date_str||''),src:String(it.src||''),sz:nxoSz(it.spec),spec:String(it.model||'')+' '+String(it.spec||''),q:nxoQty(it),st:''}); }); }
+  return out; }
+function kkoRetMatch(rets,recs){ var used={}; return rets.map(function(k){ var hit=recs.filter(function(r){ return !used[r.id]&&kkoSzOk({sz:r.sz},k); }).sort(function(a,b){ return (b.d||'').localeCompare(a.d||''); }); var r=hit[0]||null; if(r)used[r.id]=1; return {k:k,r:r,qd:!!(r&&k.qty!=null&&r.q&&r.q!==k.qty)}; }); }
+async function kkoItems(lo,hi){ var rid=jhInboundRoomId(); if(!rid)throw new Error('입고방을 못 찾았어요');
+  var its=await sbFetchAll(function(){ return sb.from('items').select('id,date_str,src,model,spec,qty,cancel_qty,cancelled,is_return,user_name').eq('room_id',rid).gte('date_str',lo).lte('date_str',hi).order('id',{ascending:true}); });
+  return (its||[]).filter(function(it){ return it&&!it.cancelled&&!it.is_return&&nxoQty(it)>0; }); }
+/* 오늘 거래처별 대조 여부 */
+async function kkoStatLoad(){ var t=getTodayISO(), its=await kkoItems(t,t), st=await kkoStoreGet(); KKO.store=st;
+  KKO.stat=KKO_VENDS.map(function(v){ var mine=its.filter(function(it){ return kkoVendHit(v,it.src); }), pend=mine.filter(function(it){ return !st.ok[String(it.id)]; }); return {n:v.n,lines:mine.length,pend:pend.length,rec:((st.days[t]||{})[v.n])||null}; }).filter(function(x){ return x.lines>0; });
+  KKO.statAt=Date.now(); kkoBtnPaint(); return KKO.stat; }
+function kkoStatSoon(){ if(Date.now()-KKO.statAt<30000)return; clearTimeout(KKO.statT); KKO.statT=setTimeout(function(){ if(!me)return; KKO.statAt=Date.now(); kkoStatLoad().catch(function(e){ KKO.err=String((e&&e.message)||e); console.error('카톡 대조 현황 읽기',e); kkoBtnPaint(); }); },1500); }
+function kkoBtnPaint(){ var b=document.getElementById('kko-btn'); if(!b)return; var S=KKO.stat||[], pend=S.filter(function(x){ return x.pend>0; });
+  b.innerHTML='💬 카톡 대조'+(KKO.err?' ⚠':(S.length?(pend.length?' <b style="color:#dc2626">· 아직 '+pend.length+'곳</b>':' <b style="color:#15803d">✔</b>'):''));
+  b.title=KKO.err?('현황을 못 읽었어요: '+KKO.err):(S.length?('오늘 입고방 줄 — '+S.map(function(x){ return x.n+' '+x.lines+'줄'+(x.pend?' (카톡 확인 안 된 '+x.pend+'줄)':' ✔'); }).join(' · ')):'거래처 카톡방의 마지막 주문 글을 붙여 넣어 입고방 줄과 맞춰 봐요'); }
+function kkoClose(){ var o=document.getElementById('kko-ov'); if(o&&o.parentNode)o.parentNode.removeChild(o); }
+function kkoStatHtml(){ var S=KKO.stat; if(!S)return '<span style="color:#94a3b8">오늘 현황 읽는 중…</span>'; if(!S.length)return '<span style="color:#94a3b8">오늘 입고방에 카톡 거래처 줄이 없어요</span>';
+  return S.map(function(x){ var done=!x.pend; return '<button class="kko-v'+(KKO.vend===x.n?' on':'')+'" data-v="'+esc(x.n)+'" onclick="kkoSetVend(this.dataset.v)" title="'+(x.rec?('마지막 대조 '+esc(String(x.rec.by||''))+' '+esc(kkoHM(x.rec.at))):'오늘 아직 대조 안 함')+'" style="'+(done?'border-color:#16a34a;color:#15803d':'border-color:#dc2626;color:#b91c1c')+'">'+esc(x.n)+' '+x.lines+'줄 '+(done?'✔':'· 아직 '+x.pend)+'</button>'; }).join(''); }
+function kkoSetVend(n){ KKO.vend=n; var s=document.getElementById('kko-vend'); if(s)s.value=n; var st=document.getElementById('kko-stat'); if(st)st.innerHTML=kkoStatHtml(); }
+function kkoOpen(){ if(!me){ alert('먼저 이름을 고르세요'); return; } kkoClose(); if(!KKO.date)KKO.date=getTodayISO();
+  var o=document.createElement('div'); o.id='kko-ov'; o.className='kko-ov'; o.onclick=function(ev){ if(ev.target===o)kkoClose(); };
+  o.innerHTML='<div class="kko-pn"><div class="kko-hd"><b>💬 카톡 주문 대조 <small>(시험)</small></b><button onclick="kkoClose()" title="닫기">✕</button></div>'
+    +'<div class="kko-top"><div id="kko-stat" class="kko-stat">'+kkoStatHtml()+'</div>'
+    +'<div class="kko-row"><label>거래처 <select id="kko-vend" onchange="KKO.vend=this.value">'+KKO_VENDS.map(function(v){ return '<option value="'+esc(v.n)+'"'+(v.n===KKO.vend?' selected':'')+'>'+esc(v.n)+'</option>'; }).join('')+'</select></label>'
+    +'<label>날짜 <input type="date" id="kko-date" value="'+esc(KKO.date)+'" onchange="KKO.date=this.value"></label><span class="kko-hint">글에 「12/3 주문」 같은 머리줄이 있으면 그 날짜로 봐요 · 없으면 여기 날짜</span></div>'
+    +'<textarea id="kko-txt" rows="7" placeholder="거래처 카톡방에서 마지막 주문 글을 복사해 여기에 붙여 넣으세요. 여러 글을 한꺼번에 붙여도 됩니다(같은 명단이 여러 번이면 가장 긴 것만 봐요)."></textarea>'
+    +'<div class="kko-row"><button class="kko-go" onclick="kkoRun()">대조하기</button><button onclick="kkoClear()">지우기</button><span id="kko-msg" class="kko-hint"></span></div></div>'
+    +'<div id="kko-res" class="kko-res"></div></div>';
+  document.body.appendChild(o); try{ var rb=document.getElementById('refresh-banner'); if(rb&&rb.classList.contains('on'))o.style.paddingTop=(Math.max(0,Math.round(rb.getBoundingClientRect().bottom))+10)+'px'; }catch(e){}
+  kkoStatLoad().then(function(){ var st=document.getElementById('kko-stat'); if(st)st.innerHTML=kkoStatHtml(); }).catch(function(e){ var st=document.getElementById('kko-stat'); if(st)st.innerHTML='<span style="color:#b91c1c">⚠ 오늘 현황을 못 읽었어요: '+esc(String((e&&e.message)||e).slice(0,140))+'</span>'; }); }
+function kkoClear(){ var t=document.getElementById('kko-txt'); if(t)t.value=''; KKO.res=null; var r=document.getElementById('kko-res'); if(r)r.innerHTML=''; var m=document.getElementById('kko-msg'); if(m)m.textContent=''; }
+function kkoItHtml(x){ var it=x.it; return '<b>'+esc(kkoMD(it.date_str))+'</b> · '+esc(String(it.src||''))+' · '+esc(String(it.model||''))+' '+esc(String(it.spec||''))+' · <b>'+x.q+'개</b>'+(it.user_name?' <span class="kko-s">'+esc(it.user_name)+'</span>':''); }
+function kkoKHtml(k){ return '<span class="kko-k">'+esc(k.raw)+'</span>'+((k.kind&&!k.sec.free)?' <span class="kko-s">'+esc(kkoMD(k.date))+' '+esc(k.kind)+(k.sec.no?'('+esc(k.sec.no)+')':'')+'</span>':''); }
+function kkoPaint(){ var el=document.getElementById('kko-res'), X=KKO.res; if(!el)return; if(!X){ el.innerHTML=''; return; } var R=X.R, P=X.P, h='';
+  var acked=R.miss.filter(function(x){ return x.ack; }).length, left=R.miss.length-acked;
+  h+='<div class="kko-sum"><span>카톡 주문 줄 <b>'+R.n+'</b></span><span class="g">맞음 <b>'+R.ok.length+'</b></span><span class="'+(left?'r':'g')+'">입고방에 있는데 카톡에 없음 <b>'+left+'</b></span><span class="'+(R.onlyK.length?'o':'')+'">카톡에만 <b>'+R.onlyK.length+'</b></span><span class="'+(R.diff.length?'o':'')+'">수량·연식 다름 <b>'+R.diff.length+'</b></span>'+(R.cwarn.length?'<span class="r">카톡엔 취소인데 입고방에 있음 <b>'+R.cwarn.length+'</b></span>':'')+(R.ret.length?'<span class="'+((R.retRes&&!R.retRes.some(function(x){ return !x.r; }))?'g':'o')+'">반품 <b>'+R.ret.length+'</b>'+(R.retRes?' (기록 있음 '+R.retRes.filter(function(x){ return !!x.r; }).length+')':'')+'</span>':'')+'</div>';
+  var sk=[]; if(P.dup)sk.push('같은 명단의 옛 글 '+P.dup+'개(가장 긴 것만 봄)'); if(P.skip.ask)sk.push('재고 문의 글 '+P.skip.ask+'줄'); if(P.skip.ans)sk.push('O/X 답 글 '+P.skip.ans+'줄'); if(P.skip.free)sk.push('머리줄(「12/3 주문」)도 「출고 부탁」도 없는 글의 타이어 줄 '+P.skip.free+'개(주문으로 안 침 — 주문이면 그 글만 따로 붙여 넣어 주세요)'); if(R.cancelN)sk.push('취소 표시 '+R.cancelN+'줄'); if(R.noqty)sk.push('수량이 안 적힌 줄 '+R.noqty+'개(사이즈만 맞춤)'); if(R.before.length)sk.push('전에 대조 때 확인된 입고방 줄 '+R.before.length+'개');
+  h+='<div class="kko-note">본 구역: '+(P.secs.length?P.secs.map(function(s){ return esc(kkoMD(s.date))+(s.free?' (머리줄 없는 글)':' '+esc(s.kind)+(s.no?'('+esc(s.no)+')':''))+' '+s.lines.length+'줄'; }).join(' · '):'없음')+' · 입고방 '+esc(X.vend)+' 줄 '+R.nI+'개'+(sk.length?'<br>뺀 것·참고: '+sk.join(' · '):'')+'</div>';
+  if(!R.n&&!R.cancelN&&!R.ret.length)h+='<div class="kko-box r"><b>붙여 넣은 글에서 타이어 주문 줄을 하나도 못 읽었어요.</b> 사이즈(예: 245 45 19)가 든 줄이 있는지 봐 주세요. 이 결과는 저장하지 않았어요.</div>';
+  h+='<div class="kko-box '+(left?'r':'g')+'"><div class="kko-t">① 입고방에 있는데 카톡에 없음 — 주문을 안 넣은 것일 수 있어요 ('+left+')</div>'+(R.miss.length?R.miss.map(function(x){ return '<div class="kko-l'+(x.ack?' ack':'')+'">'+kkoItHtml(x)+(x.ack?' <span class="kko-s">✔ 확인함</span> <button data-id="'+esc(String(x.it.id))+'" onclick="kkoAck(this.dataset.id,false)">확인 취소</button>':' <button data-id="'+esc(String(x.it.id))+'" onclick="kkoAck(this.dataset.id,true)" title="다른 글·다른 날 명단으로 이미 올린 줄이면 눌러 두세요 — 다음부터 여기 안 나와요">✔ 카톡에 올린 것 확인함</button>')+'</div>'; }).join(''):'<div class="kko-l">없음 — 입고방 줄이 전부 카톡 글에 있어요</div>')+'</div>';
+  if(R.cwarn.length)h+='<div class="kko-box r"><div class="kko-t">카톡 글에는 취소로 적혀 있는데 입고방에는 살아 있는 줄 ('+R.cwarn.length+')</div>'+R.cwarn.map(function(c){ return '<div class="kko-l">'+kkoKHtml(c.k)+' ↔ '+kkoItHtml(c.x)+'</div>'; }).join('')+'</div>';
+  h+='<div class="kko-box '+(R.onlyK.length?'o':'')+'"><div class="kko-t">② 카톡에만 있음 — 입고방(시트)에 안 적힌 것일 수 있어요 ('+R.onlyK.length+')</div>'+(R.onlyK.length?R.onlyK.map(function(k){ return '<div class="kko-l">'+kkoKHtml(k)+'</div>'; }).join(''):'<div class="kko-l">없음</div>')+'</div>';
+  h+='<div class="kko-box '+(R.diff.length?'o':'')+'"><div class="kko-t">③ 수량·연식이 다른 것 ('+R.diff.length+')</div>'+(R.diff.length?R.diff.map(function(k){ var w=[]; if(k.how==='qty'||k.how==='date-qty')w.push('수량: 카톡 '+k.qty+'개 ↔ 입고방 '+k.m.q+'개'); if(k.ydiff)w.push('연식: 카톡 '+k.year+' ↔ 입고방 '+k.m.y); if(k.how==='date-qty')w.push('날짜도 다름'); return '<div class="kko-l">'+kkoKHtml(k)+' ↔ '+kkoItHtml(k.m)+'<div class="kko-w">'+esc(w.join(' · '))+'</div></div>'; }).join(''):'<div class="kko-l">없음</div>')+'</div>';
+  if(R.ret.length){ var RR=R.retRes, nf=RR?RR.filter(function(x){ return !x.r; }).length:R.ret.length;
+    h+='<div class="kko-box '+(nf?'o':'g')+'"><div class="kko-t">↩ 반품 — 카톡 글의 「반품」 아래 줄 ('+R.ret.length+') · 주문 대조에서는 뺐어요</div><div class="kko-note" style="margin:0 0 4px">우리 반품 기록(반품교환방 · 입고방 반품 탭)에 같은 거래처·같은 사이즈가 있으면 ✔ — 확인되면 처리해도 되는 반품이에요</div>'
+      +(R.retErr?'<div class="kko-l" style="color:#b91c1c">⚠ 반품 기록을 읽지 못했어요: '+esc(R.retErr.slice(0,160))+'</div>':'')
+      +R.ret.map(function(k,i){ var x=RR?RR[i]:null; return '<div class="kko-l">'+kkoKHtml(k)+(x&&x.r?' ↔ <span style="color:#15803d;font-weight:800">✔ '+esc(x.r.w)+'</span> '+esc(kkoMD(x.r.d))+' · '+esc(x.r.src)+' · '+esc(x.r.spec)+' · <b>'+x.r.q+'개</b>'+(x.r.st?' · '+esc(x.r.st):'')+(x.qd?'<div class="kko-w">수량: 카톡 '+k.qty+'개 ↔ 기록 '+x.r.q+'개</div>':''):(RR?' <span class="kko-w">⚠ 우리 반품 기록에서 못 찾음 — 반품교환방·입고방 반품 탭에 올려야 할 수 있어요</span>':''))+'</div>'; }).join('')+'</div>'; }
+  h+='<details class="kko-box g"><summary class="kko-t">맞는 줄 ('+R.ok.length+') — 눌러서 보기</summary>'+R.ok.map(function(k){ var nt=[]; if(k.how==='split')nt.push('나눠 적음 · '+k.grp); if(k.how==='date')nt.push('날짜만 다름'); if(k.how==='noqty'||k.how==='date-noqty')nt.push('카톡 글에 수량 없음'); return '<div class="kko-l">'+kkoKHtml(k)+' ↔ '+kkoItHtml(k.m)+(nt.length?' <span class="kko-s">'+esc(nt.join(' · '))+'</span>':'')+'</div>'; }).join('')+'</details>';
+  h+='<div class="kko-note">'+esc(KKO.saveMsg||'')+'</div>'; el.innerHTML=h; }
+async function kkoRun(){ if(KKO.busy)return; var v=kkoVend(KKO.vend), txt=(document.getElementById('kko-txt')||{}).value||'', msg=document.getElementById('kko-msg'); if(!v)return; if(!txt.trim()){ if(msg)msg.textContent='붙여 넣은 글이 없어요'; return; }
+  KKO.busy=true; if(msg)msg.textContent='맞춰 보는 중…'; KKO.saveMsg='';
+  try{ var D=KKO.date||getTodayISO(), P=kkoParse(txt,D), ds=P.secs.map(function(s){ return s.date; }).sort(); if(!ds.length)ds=[D];
+    var its=await kkoItems(jhAddDay(ds[0],-1),jhAddDay(ds[ds.length-1],3)), st=await kkoStoreGet(), R=kkoMatch(P,its,v,st.ok); KKO.res={P:P,R:R,vend:v.n,date:D}; KKO.store=st;
+    if(R.ret.length){ try{ var rd=R.ret.map(function(k){ return k.date; }).sort(); R.retRes=kkoRetMatch(R.ret,await kkoRetRecs(v,jhAddDay(rd[0],-60),jhAddDay(rd[rd.length-1],3))); }catch(e){ R.retErr=String((e&&e.message)||e); } }
+    if(R.n||R.cancelN||R.ret.length){ try{ await kkoSaveRec(); }catch(e){ KKO.saveMsg='⚠ 대조 기록을 저장하지 못했어요(결과는 위에 그대로): '+String((e&&e.message)||e).slice(0,140); } }
+    if(msg)msg.textContent=''; kkoPaint(); }
+  catch(e){ if(msg)msg.textContent=''; var r=document.getElementById('kko-res'); if(r)r.innerHTML='<div class="kko-box r"><b>대조 실패:</b> '+esc(String((e&&e.message)||e).slice(0,240))+'</div>'; console.error('카톡 대조',e); }
+  finally{ KKO.busy=false; } }
+async function kkoSaveRec(){ var X=KKO.res; if(!X)return; var st=await kkoStoreGet(), now=new Date().toISOString(), R=X.R, left=R.miss.filter(function(x){ return !x.ack; }).length;
+  R.okIds.forEach(function(id){ var k=X.P.lines.filter(function(z){ return z.m&&String(z.m.it.id)===id; })[0]; if(!st.ok[id])st.ok[id]={d:k?k.m.it.date_str:X.date,by:me.name,at:now}; });
+  R.miss.forEach(function(x){ var id=String(x.it.id); if(x.ack){ if(!st.ok[id])st.ok[id]={d:x.it.date_str,by:me.name,at:now,ack:1}; } else if(st.ok[id]&&st.ok[id].ack)delete st.ok[id]; });
+  var days={}; X.P.secs.forEach(function(s){ days[s.date]=1; }); if(!Object.keys(days).length)days[X.date]=1;
+  Object.keys(days).forEach(function(d){ st.days[d]=st.days[d]||{}; st.days[d][X.vend]={at:now,by:me.name,n:R.n,ok:R.ok.length,miss:left,only:R.onlyK.length,diff:R.diff.length,ret:R.ret.length,retMiss:R.retRes?R.retRes.filter(function(x){ return !x.r; }).length:null,secs:X.P.secs.filter(function(s){ return s.date===d; }).map(function(s){ return s.free?'':(s.kind+(s.no?'('+s.no+')':'')); })}; });
+  await kkoStorePut(st); KKO.store=st; KKO.saveMsg='대조 기록 저장됨 — '+me.name+' '+kkoHM(now)+' · 맞은 입고방 줄 '+R.okIds.length+'개는 다음부터 「카톡에 없음」에 안 나와요'; KKO.statAt=0;
+  kkoStatLoad().then(function(){ var e=document.getElementById('kko-stat'); if(e)e.innerHTML=kkoStatHtml(); }).catch(function(){}); }
+async function kkoAck(id,on){ var X=KKO.res; if(!X||KKO.busy)return; var x=X.R.miss.filter(function(z){ return String(z.it.id)===String(id); })[0]; if(!x)return; KKO.busy=true; var was=!!x.ack; x.ack=!!on;
+  try{ await kkoSaveRec(); }catch(e){ x.ack=was; KKO.saveMsg='⚠ 저장하지 못했어요: '+String((e&&e.message)||e).slice(0,140); }
+  KKO.busy=false; kkoPaint(); }
+(function(){ if(window._kkoWrapped)return; window._kkoWrapped=true;
+  var st=document.createElement('style'); st.id='kko1203-css';
+  st.textContent='.kko-ov{position:fixed;left:0;top:0;right:0;bottom:0;z-index:9000;background:rgba(15,23,42,.5);display:flex;align-items:flex-start;justify-content:center;padding:14px 10px;overflow:auto}'
+    +'.kko-pn{background:#f8fafc;border-radius:14px;width:100%;max-width:860px;box-shadow:0 12px 40px rgba(0,0,0,.3);font-size:13px}.kko-hd{display:flex;justify-content:space-between;align-items:center;padding:12px 14px 6px;font-size:15px}.kko-hd small{color:#94a3b8;font-weight:600}.kko-hd button{border:0;background:#e2e8f0;border-radius:8px;width:34px;height:34px;font-size:15px;cursor:pointer}'
+    +'.kko-top{padding:0 14px 10px}.kko-stat{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px}.kko-v{border:1.5px solid #cbd5e1;background:#fff;border-radius:16px;padding:4px 10px;font-size:12px;font-weight:800;cursor:pointer;font-family:inherit}.kko-v.on{box-shadow:0 0 0 2px #1e293b inset}'
+    +'.kko-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0}.kko-row label{font-weight:800;color:#334155}.kko-row select,.kko-row input{font-size:13px;padding:5px 7px;border:1.5px solid #cbd5e1;border-radius:7px;font-family:inherit}.kko-row button{border:1.5px solid #cbd5e1;background:#fff;border-radius:8px;padding:7px 14px;font-size:13px;font-weight:800;cursor:pointer;font-family:inherit}.kko-row .kko-go{background:#4f46e5;border-color:#4f46e5;color:#fff}'
+    +'.kko-hint{font-size:11.5px;color:#64748b}#kko-txt{width:100%;box-sizing:border-box;border:1.5px solid #cbd5e1;border-radius:9px;padding:8px 10px;font-size:13px;font-family:inherit;line-height:1.45;resize:vertical}'
+    +'.kko-res{padding:0 14px 14px}.kko-sum{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 6px}.kko-sum span{background:#fff;border:1.5px solid #e2e8f0;border-radius:999px;padding:4px 11px;font-size:12.5px}.kko-sum .g{border-color:#86efac;color:#15803d}.kko-sum .r{border-color:#dc2626;color:#b91c1c;background:#fef2f2}.kko-sum .o{border-color:#fb923c;color:#c2410c}'
+    +'.kko-note{font-size:11.5px;color:#64748b;margin:4px 2px 8px;line-height:1.5}.kko-box{background:#fff;border:1.5px solid #e2e8f0;border-radius:10px;padding:8px 11px;margin-bottom:8px}.kko-box.r{border-color:#dc2626;background:#fef2f2}.kko-box.o{border-color:#fb923c}.kko-box.g{border-color:#86efac}'
+    +'.kko-t{font-weight:900;font-size:13px;color:#0f172a;margin-bottom:4px;cursor:default}details.kko-box .kko-t{cursor:pointer}.kko-l{padding:5px 0;border-top:1px dashed #e2e8f0;line-height:1.5;word-break:break-all}.kko-l.ack{opacity:.6}.kko-l button{border:1.5px solid #16a34a;background:#fff;color:#15803d;border-radius:7px;padding:2px 9px;font-size:11.5px;font-weight:800;cursor:pointer;margin-left:6px;font-family:inherit}'
+    +'.kko-k{background:#fef9c3;border-radius:5px;padding:1px 6px;font-weight:700}.kko-s{color:#94a3b8;font-size:11.5px}.kko-w{color:#c2410c;font-weight:800;font-size:12px}';
+  document.head.appendChild(st);
+  var put=function(){ var hb=document.getElementById('inb-headbar'); if(!hb||document.getElementById('kko-btn'))return; var b=document.createElement('button'); b.id='kko-btn'; b.onclick=function(){ kkoOpen(); }; hb.insertBefore(b,hb.firstChild); kkoBtnPaint(); };   /* 맨 앞 — 이 줄은 좁으면 옆으로 밀려 잘리므로(자동 등록 단추처럼) 「아직 n곳」이 늘 보이게 */
+  put(); if(!document.getElementById('kko-btn'))document.addEventListener('DOMContentLoaded',put);
+  var l0=loadItems; loadItems=function(){ var r=l0.apply(this,arguments); try{ kkoStatSoon(); }catch(e){} return r; };
+})();
+/* ▲KKO1203 */
+/* ▼KDX1204 (12/4 시험 · 테스트판만) 경동 물품상세를 경동 화면처럼 — 호준님 12/4 경동 「물품상세」 캡처 7장 기준
+   "여기 보이는 내용들이 필요하고 기타정보에서 확인되는 이미지도" · "알림톡 발송이력도 필요해" · "물품상세를 클릭해서 보이게 할 수 있으면 더블클릭해서 보는 기능은 없애자"
+   "직접 캡처해서 확인한 내용들 외에는 … 나만 볼 수 있으면 접어 둬, 보고 싶을 때 펼칠 수 있게" · "로딩 시간 단축"
+   · 칸: 접수정보 · 배송정보 · 보내는 분 · 받는 분 · 기본정보 · 기타정보(첨부사진·메모) · 스캔이력 표 · 코멘트 · 알림톡 발송이력
+   · 그 밖에 경동이 준 칸은 대표만 · 접어 둠([펼치기])
+   · 빨리: 아까 읽은 것을 먼저 바로 보여 주고 새로 읽음 · 첨부사진은 글 다음에 따로 받아옴(사진이 1.3MB라 같이 받으면 느림)
+   · 걸린 시간을 창 아래에 적음(전체 · 경동 · 기록) — 더 줄일 곳을 숫자로 보려고
+   · 경동택배방 카드 더블클릭으로 여는 것 없앰(단추 [🔎 물품상세]로만)
+   · 수집기에 「시험_경동수집_물품상세_바꿀부분_1204.gs」를 넣어야 새 모양(넣기 전에는 전과 같은 모양)
+   되돌리기: python -I -X utf8 patch_1202zg_blk.py KDX1204 x undo test */
+var KDX={cache:{},t0:{},img:{}};
+var KDX_SEC=[
+  ['접수정보',[['접수일','rsvtRegDt'],['운송장번호','prodCode'],['발송영업소','sndnNm'],['발송영업소 전화번호','branSndnTelno'],['도착영업소','arvlNm'],['도착영업소 전화번호','branArvlTelno']]],
+  ['배송정보',[['운임구분','payTypeNm'],['배송구분','deliOptionNm']]],
+  ['보내는 분',[['보내는분','snCustNm'],['고객관리번호','snCustNo'],['전화번호','snCustTel'],['기타전화','snCustEtcTel'],['주소','@sn']]],
+  ['받는 분',[['받는분','rvCustNm'],['전화번호','rvCustTel'],['기타전화','rvCustEtcTel'],['주소','@rv']]],
+  ['기본정보',[['품목명','prodName'],['포장상태','wrapStatusNm'],['표준운임','@std'],['수량','count'],['픽업기사','pickupDrvrNm'],['배송운임','$deliPay'],['기타운임','$etcPay'],['별도운임','$otherPay'],['도서운임','$dosunPay'],['운임합계','$totalPay']]]];
+var KDX_USED={departList:1,terminalCodeList:1,scanList:1,kakaoList:1,normalCommentList:1,nonCommentList:1,overCommentList:1,returnCommentList:1,normalCommentNewCnt:1,nonCommentNewCnt:1,overCommentNewCnt:1,returnCommentNewCnt:1,snCustZip:1,snCustAddr:1,snCustDaddr:1,rvCustZip:1,rvCustAddr:1,rvCustDaddr:1,width:1,vertical:1,height:1,weight:1,price:1,prodMemo:1,signAttchList:1};
+KDX_SEC.forEach(function(s){ s[1].forEach(function(f){ var k=f[1]; if(k.charAt(0)==='$')k=k.slice(1); if(k.charAt(0)!=='@')KDX_USED[k]=1; }); });
+function kdxS(v){ return (v==null)?'':String(v); }
+function kdxWon(v){ var n=Number(v); return (v==null||v===''||isNaN(n))?kdxS(v):(n.toLocaleString()+'원'); }
+function kdxField(c,k){ if(k==='@sn')return [c.snCustZip,c.snCustAddr,c.snCustDaddr].map(kdxS).filter(function(x){ return !!x.trim(); }).join(' ');
+  if(k==='@rv')return [c.rvCustZip,c.rvCustAddr,c.rvCustDaddr].map(kdxS).filter(function(x){ return !!x.trim(); }).join(' ');
+  if(k==='@std')return '가로 '+kdxS(c.width||0)+'cm · 세로 '+kdxS(c.vertical||0)+'cm · 높이 '+kdxS(c.height||0)+'cm · 무게 '+kdxS(c.weight||0)+'kg · 단가 '+kdxS(c.price||0)+'만원';
+  if(k.charAt(0)==='$')return kdxWon(c[k.slice(1)]); return kdxS(c[k]); }
+function kdxIsBoss(){ return !!me&&typeof ADMIN_NAME!=='undefined'&&me.name===ADMIN_NAME; }
+function kdxTable(arr,cols){ return '<div class="kdx-tw"><table class="kdx-tb"><tr>'+cols.map(function(c){ return '<th>'+esc(c[0])+'</th>'; }).join('')+'</tr>'+arr.map(function(o,i){ return '<tr>'+cols.map(function(c){ var v=(c[1]==='#')?(i+1):(typeof c[1]==='function'?c[1](o):kdxS(o&&o[c[1]])); return '<td>'+esc(String(v))+'</td>'; }).join('')+'</tr>'; }).join('')+'</table></div>'; }
+function kdxAnyTable(arr){ var cols=[]; arr.forEach(function(o){ if(o&&typeof o==='object')Object.keys(o).forEach(function(k){ if(cols.indexOf(k)<0&&arr.some(function(z){ return z&&z[k]!=null&&z[k]!==''; }))cols.push(k); }); });
+  return kdxTable(arr,cols.map(function(k){ return [k,function(o){ var v=o&&o[k]; return (v&&typeof v==='object')?JSON.stringify(v).slice(0,300):kdxS(v); }]; })); }
+function kdxNewHtml(d){ var c=d.raw||{}, h='';
+  KDX_SEC.forEach(function(s){ h+='<div class="kdd-sec">'+esc(s[0])+'</div><div class="kdx-tw"><table class="kdx-tb kdx-kv">'+s[1].map(function(f){ return '<tr><th>'+esc(f[0])+'</th><td>'+esc(kdxField(c,f[1]))+'</td></tr>'; }).join('')+'</table></div>'; });
+  h+='<div class="kdd-sec">기타정보</div><div class="kdx-tw"><table class="kdx-tb kdx-kv"><tr><th>첨부사진</th><td id="kdx-img-'+esc(String(d.no))+'">'+(Number(d.img)>0?'<span class="kdx-n">사진 '+d.img+'장 받아오는 중…</span>':'없음')+'</td></tr><tr><th>메모</th><td>'+esc(kdxS(c.prodMemo))+'</td></tr></table></div>';
+  var SL=Array.isArray(c.scanList)?c.scanList:[];
+  h+='<div class="kdd-sec">스캔이력 <span>'+SL.length+'줄</span></div>'+(SL.length?kdxTable(SL,[['No','#'],['스캔구분','scanType'],['이름','drvrName'],['ID','drvrId'],['전화번호','scanTelno'],['스캔시간','scanDt'],['스캔등록시간','regDt'],['상태','scanState']]):'<div class="kdd-none">스캔 기록이 없어요</div>');
+  var cm=d.cm||[];
+  h+='<div class="kdd-sec">코멘트 <span>'+cm.length+'건'+(Number(d.newCnt)>0?' · 새 글 '+d.newCnt:'')+'</span></div>';
+  h+=cm.length?cm.map(function(x){ return '<div class="kdd-c'+(x.re?' kdd-re':'')+(x.nw?' kdd-cnew':'')+'"><div class="kdd-ch"><span class="kd-st '+(x.k==='미착'||x.k==='과착'?'bad':(x.k==='회수'?'warn':''))+'">'+esc(kdxS(x.k))+'</span> <b>'+esc(kdxS(x.by))+'</b> <span class="kdd-t">'+esc(kddDt(x.dt))+'</span>'+(x.nw?' <span class="kdd-nw">새 글</span>':'')+'</div><div class="kdd-ct">'+esc(kdxS(x.t))+'</div></div>'; }).join(''):'<div class="kdd-none">코멘트가 없어요</div>';
+  var KL=Array.isArray(c.kakaoList)?c.kakaoList:[];
+  h+='<div class="kdd-sec">알림톡 발송이력 <span>'+KL.length+'건</span></div>'+(KL.length?kdxTable(KL,[['구분','sendType'],['발송일시','regDt'],['수신번호','rcvrTelno'],['발송상태','sucsYn']]):'<div class="kdd-none">알림톡 기록이 없어요</div>');
+  if(kdxIsBoss()){ var rest=Object.keys(c).filter(function(k){ var v=c[k]; return !KDX_USED[k]&&!(v==null||v===''||(Array.isArray(v)&&!v.length)); });
+    var extra=''; var sc=rest.filter(function(k){ return !Array.isArray(c[k])&&typeof c[k]!=='object'; });
+    if(sc.length)extra+='<div class="kdx-tw"><table class="kdx-tb kdx-kv">'+sc.map(function(k){ return '<tr><th class="kdx-k">'+esc(k)+'</th><td>'+esc(kdxS(c[k]))+'</td></tr>'; }).join('')+'</table></div>';
+    rest.filter(function(k){ return Array.isArray(c[k])||typeof c[k]==='object'; }).forEach(function(k){ var v=c[k]; extra+='<div class="kdx-h kdx-k">'+esc(k)+'</div>'+(Array.isArray(v)?kdxAnyTable(v):kdxAnyTable([v])); });
+    if(SL.length)extra+='<div class="kdx-h kdx-k">scanList (스캔이력 원본 칸 전부)</div>'+kdxAnyTable(SL);
+    if(KL.length)extra+='<div class="kdx-h kdx-k">kakaoList (알림톡 원본 · 보낸 글 포함)</div>'+kdxAnyTable(KL);
+    h+='<details class="kdx-d"><summary>그 밖에 경동이 준 칸 '+rest.length+'개 — 대표만 보임 · 눌러서 펼치기</summary><div class="kdx-n">칸 이름은 경동이 쓰는 영어 이름 그대로예요</div>'+extra+'</details>'; }
+  return h; }
+function kdxTmHtml(d){ var t=d._tm||{}, s=d.tm||{}, f=function(ms){ return (Number(ms||0)/1000).toFixed(1)+'초'; };
+  return '<div class="kdd-etc">읽은 때: '+esc(kddLocal(d.at))+(t.all?' · 불러오는 데 <b>'+f(t.all)+'</b>'+(s.all!=null?' (수집기 안 '+f(s.all)+': 경동 '+f(s.kd)+' · 기록 '+f(s.db)+(s.lock>500?' · 다른 수집 기다림 '+f(s.lock):'')+' / 나머지는 구글 웹앱 오가는 시간)':''):'')+'</div>'; }
+async function kdxLoadImg(no){ var el=function(){ return document.getElementById('kdx-img-'+no); }; if(!el())return;
+  if(KDX.img[no]){ el().innerHTML=kdxImgHtml(no,KDX.img[no]); return; }
+  try{ var url=await kdRefreshUrl(); var t0=Date.now(), res=await fetch(url+(url.indexOf('?')>=0?'&':'?')+'detail='+encodeURIComponent(no+':img'),{redirect:'follow'}), j=await res.json(), d=(j&&j.items||[])[0];
+    if(!d||!Array.isArray(d.imgs)){ if(el())el().innerHTML='<span class="kdx-n" style="color:#b91c1c">사진을 못 받았어요: '+esc(kdxS((j&&j.error)||((j&&j.fails||[])[0]||{}).error||'까닭 모름').slice(0,120))+'</span>'; return; }
+    KDX.img[no]=d.imgs; if(el())el().innerHTML=kdxImgHtml(no,d.imgs)+'<span class="kdx-n"> (사진 '+((Date.now()-t0)/1000).toFixed(1)+'초)</span>'; }
+  catch(e){ if(el())el().innerHTML='<span class="kdx-n" style="color:#b91c1c">사진을 못 받았어요: '+esc(String((e&&e.message)||e).slice(0,120))+'</span>'; } }
+function kdxImgSrc(m){ var ext=String(m.ext||'jpg').toLowerCase(); if(ext==='jpg')ext='jpeg'; return 'data:image/'+ext+';base64,'+String(m.b64||''); }
+function kdxImgHtml(no,imgs){ if(!imgs.length)return '없음'; return imgs.map(function(m,i){ return '<img class="kdx-im" src="'+kdxImgSrc(m)+'" alt="" data-no="'+esc(String(no))+'" data-i="'+i+'" onclick="kdxImgBig(this.dataset.no,this.dataset.i)" title="누르면 크게"><div class="kdx-n">'+esc(kdxS(m.name))+'</div>'; }).join(''); }
+function kdxImgBig(no,i){ var m=(KDX.img[no]||[])[+i]; if(!m)return; var o=document.createElement('div'); o.className='kdx-big'; o.onclick=function(){ o.remove(); }; o.innerHTML='<img src="'+kdxImgSrc(m)+'" alt=""><div>눌러서 닫기</div>'; document.body.appendChild(o); }
+(function(){ if(window._kdxWrapped)return; window._kdxWrapped=true;
+  var st=document.createElement('style'); st.id='kdx1204-css';
+  st.textContent='.kdx-tw{overflow-x:auto;margin:4px 0 8px}.kdx-tb{border-collapse:collapse;font-size:12.5px;min-width:100%}.kdx-tb th,.kdx-tb td{border:1px solid #e2e8f0;padding:5px 8px;text-align:left;vertical-align:top;word-break:break-all}.kdx-tb th{background:#f1f5f9;font-weight:800;color:#334155;white-space:nowrap}.kdx-kv th{width:30%}.kdx-tb:not(.kdx-kv) td{white-space:nowrap}.kdx-k{color:#64748b;font-weight:600;font-size:11px}.kdx-h{font-weight:900;font-size:12.5px;margin:10px 0 2px;color:#0f172a}.kdx-n{font-size:11px;color:#94a3b8}.kdx-d{margin:10px 0 4px;border:1px dashed #cbd5e1;border-radius:8px;padding:4px 8px}.kdx-d summary{cursor:pointer;font-weight:800;font-size:12px;color:#4338ca;padding:4px 0}.kdx-im{max-width:160px;max-height:160px;border-radius:8px;border:1px solid #e2e8f0;cursor:zoom-in;display:block;margin:2px 0}.kdx-big{position:fixed;inset:0;z-index:10050;background:rgba(15,23,42,.85);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:#e2e8f0;font-size:13px;cursor:zoom-out}.kdx-big img{max-width:94vw;max-height:86vh;border-radius:8px}';
+  document.head.appendChild(st);
+  var b0=kddBodyHtml; kddBodyHtml=function(d){ try{ if(d&&d.no){ var t0=KDX.t0[d.no]; if(t0&&!d._tm)d._tm={all:Date.now()-t0}; KDX.cache[d.no]={d:d,at:Date.now()}; }
+      if(d&&d.raw&&typeof d.raw==='object'){ var h=kdxNewHtml(d)+kdxTmHtml(d); if(Number(d.img)>0)setTimeout(function(){ kdxLoadImg(String(d.no)); },0); return h; } }catch(e){ return b0.apply(this,arguments)+'<div class="kdd-etc" style="color:#b91c1c">⚠ 새 모양을 그리지 못했어요: '+esc(String((e&&e.message)||e).slice(0,140))+'</div>'; }
+    return b0.apply(this,arguments)+(d&&d._tm?kdxTmHtml(d):''); };
+  var o0=kddOpen; kddOpen=function(no){ no=String(no||''); KDX.t0[no]=Date.now(); var p=o0.apply(this,arguments); var C=KDX.cache[no], b=document.getElementById('kdd-bd');
+    if(C&&b&&/kdd-wait/.test(b.innerHTML)){ var mins=Math.max(0,Math.round((Date.now()-C.at)/60000)); var d2=Object.assign({},C.d); d2._tm=null; b.innerHTML='<div class="kdx-n" style="color:#4338ca;font-weight:800;margin-bottom:4px">⏳ '+(mins?mins+'분 전':'방금')+' 읽은 것을 먼저 보여 드려요 — 경동에서 새로 읽는 중…</div>'+((d2.raw&&typeof d2.raw==='object')?kdxNewHtml(d2):b0(d2)); if(KDX.img[no])setTimeout(function(){ kdxLoadImg(no); },0); }
+    return p; };
+  window.addEventListener('dblclick',function(ev){ try{ if(ev.target&&ev.target.closest&&ev.target.closest('#kd-list .kd-card[data-kd]'))ev.stopPropagation(); }catch(e){} },true);   /* 카드 더블클릭으로 여는 것 끔(12/4 호준님) — [🔎 물품상세] 단추로만 */
+})();
+/* ▲KDX1204 */
+/* ▼LPP1204 (12/4 시험 · 테스트판만) 라벨기 컴퓨터 단추 → 연결 현황 창 — 호준님 12/4 "경동택배방에서 라벨기 컴퓨터 버튼 누르면 바로 연결이 아니라 누르면 연결현황이 보이게 해줘 · 거기서 연결할 수 있도록"
+   · 🖥 라벨기 컴퓨터 단추(경동택배방·택배방 모두 같은 함수)를 누르면 켜고/끄기 대신 창이 뜸
+   · 창: 이 컴퓨터(라벨기 컴퓨터 켜짐/꺼짐 · 빅솔론 인쇄 프로그램 응답 · 프린터 상태) + 라벨기 컴퓨터 목록(최근 7일 · 정상/꺼짐?) + 대기 중인 인쇄 요청 수
+   · 창 안 단추: [이 컴퓨터를 라벨기로 연결] / [연결 끊기] (전과 같은 켜기·끄기 — 확인 물음도 그대로) · [지금 다시 연결] · [다시 확인] · [프린터 상태 자세히] · [인쇄 기록]
+   · 폰은 라벨기 컴퓨터가 될 수 없어 연결 단추 대신 안내 */
+var KDLPP={busy:false};
+function kdLppWrap(){ if(window._lppWrapped||typeof kdLabelPcToggle!=='function')return; window._lppWrapped=true; window.kdLabelPcToggleRaw=kdLabelPcToggle; kdLabelPcToggle=function(){ kdLppOpen(); }; }   /* 원래 함수는 뒤쪽 스크립트에 있어 페이지를 다 읽은 뒤에 바꿔 끼움 */
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',kdLppWrap); else kdLppWrap();
+function kdLppMobile(){ return /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent||''); }
+function kdLppClose(){ var e=document.getElementById('kd-lpp'); if(e)e.remove(); document.removeEventListener('keydown',kdLppKey,true); }
+function kdLppKey(e){ if(e.key==='Escape'){ e.preventDefault(); kdLppClose(); } }
+async function kdLppData(){ var D={on:kdLabelIsPc(),sdk:false,prn:null,pc:kdLabelPcId(),list:[],st:[],wait:null,mobile:kdLppMobile()};
+  var pS=kdSdkAlive().then(function(v){ D.sdk=!!v; },function(){ D.sdk=false; });
+  var pL=kdLabelPcs().then(function(a){ D.list=kdLabelPcRecent(a); D.st=D.list.map(kdLabelPcState); },function(){});
+  var pJ=(typeof kdLabelJobs==='function')?kdLabelJobs(24).then(function(j){ D.wait=(j||[]).filter(function(x){ return x&&x.status==='wait'; }).length; },function(){ D.wait=null; }):Promise.resolve();
+  await Promise.all([pS,pL,pJ]); try{ D.prn=(typeof KD_LABEL!=='undefined'&&KD_LABEL.prn)?KD_LABEL.prn:null; }catch(e){} return D; }
+function kdLppRow(k,v,c){ return '<tr><td style="padding:5px 8px;color:#475569;white-space:nowrap;font-weight:700">'+k+'</td><td style="padding:5px 8px;font-weight:800;color:'+(c||'#0f172a')+'">'+v+'</td></tr>'; }
+function kdLppHtml(D){ var G='#166534',R='#b91c1c',Y='#92400e';
+  var h='<div style="background:#fff;border-radius:12px;max-width:480px;width:100%;max-height:calc(100vh - 24px);overflow:auto;padding:14px"><div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><div style="font-weight:900;font-size:15px;flex:1">🖥 라벨기 연결 현황</div><button class="dact" data-l="x">닫기</button></div>';
+  h+='<div style="font-weight:900;font-size:13px;margin:6px 0 4px">이 컴퓨터</div><table style="border-collapse:collapse;width:100%;font-size:13px;background:#f8fafc;border-radius:8px">';
+  h+=kdLppRow('라벨기 컴퓨터',D.on?'🟢 연결됨 (인쇄 요청을 받아 뽑음)':'⚪ 연결 안 됨',D.on?G:'#475569');
+  h+=kdLppRow('빅솔론 인쇄 프로그램',D.sdk?'🟢 응답함':'🔴 응답 없음',D.sdk?G:R);
+  h+=kdLppRow('프린터',D.prn?(D.prn.ok===false?'🟡 준비 안 됨 — '+esc(String(D.prn.msg||'').slice(0,50)):'🟢 '+esc(String(D.prn.msg||'준비됨').slice(0,50))):'— (아직 확인 안 함)',D.prn&&D.prn.ok===false?Y:'#0f172a');
+  h+='</table>';
+  if(D.mobile)h+='<div style="font-size:12.5px;color:#475569;margin:8px 0">폰·태블릿은 라벨기 컴퓨터가 될 수 없어요 — 라벨기가 꽂힌 컴퓨터에서 이 창을 열어 연결하세요.</div>';
+  else if(!D.on){ h+='<button data-l="on" style="display:block;width:100%;margin-top:10px;padding:12px;border-radius:10px;border:0;background:#0f766e;color:#fff;font-size:14.5px;font-weight:900;cursor:pointer">🖥 이 컴퓨터를 라벨기 컴퓨터로 연결</button>';
+    if(!D.sdk)h+='<div style="font-size:12.5px;color:'+R+';font-weight:700;margin-top:6px">빅솔론 인쇄 프로그램이 응답하지 않아요 — 이대로 연결하면 요청을 받아도 못 뽑아요. 이 컴퓨터에서 빅솔론 인쇄 프로그램을 켠 뒤 [다시 확인]을 눌러 주세요.</div>'; }
+  else { h+='<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px"><button data-l="re" class="dact" style="font-weight:800">🔄 지금 다시 연결</button><button data-l="off" class="dact" style="color:'+R+';font-weight:800">연결 끊기</button></div>';
+    if(!D.sdk)h+='<div style="font-size:12.5px;color:'+R+';font-weight:700;margin-top:6px">연결은 켜져 있지만 빅솔론 인쇄 프로그램이 응답하지 않아 지금은 못 뽑아요 — 프로그램을 켠 뒤 [지금 다시 연결].</div>'; }
+  h+='<div style="font-weight:900;font-size:13px;margin:14px 0 4px">라벨기 컴퓨터 목록 <span style="font-weight:600;color:#64748b;font-size:12px">(최근 7일 연결된 것)</span></div>';
+  if(!D.list.length)h+='<div style="font-size:12.5px;color:'+Y+';padding:4px 0">연결된 적 있는 라벨기 컴퓨터가 없어요</div>';
+  D.list.forEach(function(v,i){ var s=D.st[i]||{}; var mine=(v.pc===D.pc); h+='<div style="margin:5px 0;padding:8px 10px;border-radius:10px;border:2px solid '+(s.ok?'#86efac':'#fcd34d')+';background:'+(s.ok?'#f0fdf4':'#fffbeb')+'"><div style="font-weight:800;font-size:13.5px">'+(s.ok?'🟢 ':'🟡 ')+esc(s.nm||'')+(mine?' (이 컴퓨터)':'')+'</div><div style="font-size:12px;color:#475569;margin-top:2px">'+esc(s.txt||'')+'</div></div>'; });
+  if(D.wait!=null)h+='<div style="font-size:12.5px;margin-top:8px;color:'+(D.wait?Y:'#475569')+';font-weight:700">대기 중인 인쇄 요청 '+D.wait+'건'+(D.wait?' — 켜져 있는 라벨기 컴퓨터가 받아 뽑아요':'')+'</div>';
+  h+='<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:12px;justify-content:flex-end"><button data-l="rf" class="dact">↻ 다시 확인</button>'+(D.mobile?'':'<button data-l="diag" class="dact">🔌 프린터 상태 자세히</button>')+'<button data-l="log" class="dact">🖨 인쇄 기록</button></div></div>';
+  return h; }
+async function kdLppPaint(msg){ var back=document.getElementById('kd-lpp'); if(!back)return; var box=back.firstChild; if(box&&msg)box.innerHTML='<div style="padding:24px;text-align:center;color:#475569;font-size:13px">'+msg+'</div>';
+  var D=await kdLppData(); back=document.getElementById('kd-lpp'); if(!back)return; back.innerHTML=kdLppHtml(D); KDLPP.last=D; }
+async function kdLppOpen(){ kdLppClose(); var back=document.createElement('div'); back.id='kd-lpp'; back.style.cssText='position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:100000;display:flex;align-items:center;justify-content:center;padding:12px';
+  back.innerHTML='<div style="background:#fff;border-radius:12px;max-width:480px;width:100%;padding:14px"><div style="padding:24px;text-align:center;color:#475569;font-size:13px">라벨기 연결 상태 확인 중…</div></div>';
+  back.addEventListener('click',async function(e){ if(e.target===back){ kdLppClose(); return; } var b=e.target.closest('[data-l]'); if(!b||KDLPP.busy)return; var k=b.dataset.l;
+    if(k==='x'){ kdLppClose(); return; }
+    if(k==='log'){ kdLppClose(); try{ kdLabelLogOpen(); }catch(e2){} return; }
+    if(k==='diag'){ try{ await kdLabelPrnDiag(); }catch(e2){} kdLppPaint('다시 확인 중…'); return; }
+    KDLPP.busy=true; try{
+      if(k==='on'||k==='off'){ var was=kdLabelIsPc(); window.kdLabelPcToggleRaw(); if(kdLabelIsPc()!==was&&kdLabelIsPc()){ try{ await kdLabelBeat(true); }catch(e3){} } }
+      if(k==='re'){ try{ await kdLabelBeat(true); }catch(e3){} try{ kdLabelPoll(); }catch(e3){} try{ kdLabelPcPaint(); }catch(e3){} }
+      await kdLppPaint(k==='rf'?'다시 확인 중…':'연결 상태 확인 중…');
+    } finally{ KDLPP.busy=false; } });
+  document.addEventListener('keydown',kdLppKey,true); document.body.appendChild(back); await kdLppPaint(''); }
+/* ▲LPP1204 */
+/* ▼KDA1204 (12/4 · 정본·테스트) 경동 코멘트 표시 강화 — 호준님 12/4 "배송완료로 되어 있는데 코멘트가 생겼거나 하는 경우는 문제가 생겼을 가능성이 굉장히 높아" · "미착 과착이 … 그건 확실하게 표시해 주고"
+   · 경동 목록의 「알림」(= 아직 안 읽은 코멘트 수, 12/4 18건 모두 일치)을 같이 받아 와서, 수집기가 글을 읽기 전에도 「💬 새 코멘트 n」을 빨갛게
+   · 코멘트 중 하나라도 「미착」·「과착」(경동 미착/과착 코멘트 칸이거나 글에 그 말) → 줄에 「🚩 코멘트 미착/과착」 빨간 딱지
+   · 배송완료인데 코멘트가 있는 송장 → 줄에 「⚠ 배송완료인데 코멘트」 빨간 딱지
+   · 위쪽 칩 줄에 「🚩 미착·과착 코멘트 n · ⚠ 배송완료인데 코멘트 m」(있을 때만) */
+function kdaAl(r){ return r?(parseInt(r.alerm,10)||0):0; }
+function kdaMo(r){ var e=r?kddOf(r.waybill_no):null; if(!e||!(Number(e.n)>0))return ''; if(e.mo)return String(e.mo); var k=String(e.k||''), t=String(e.t||''); if(k==='미착'||t.indexOf('미착')>=0)return '미착'; if(k==='과착'||t.indexOf('과착')>=0)return '과착'; return ''; }
+function kdaDone(r){ return !!(r&&r.status==='배송완료'&&kddHas(r)); }
+(function(){ if(window._kdaWrapped||typeof kddChipHtml!=='function')return; window._kdaWrapped=true;
+  var st=document.createElement('style'); st.id='kda1204-css'; st.textContent='.kd-st.kda-red{background:#dc2626;color:#fff;font-weight:800}.kda-sum{display:inline-block;margin-left:4px;padding:3px 8px;border-radius:8px;background:#fee2e2;color:#b91c1c;font-size:12px;font-weight:900;border:1.5px solid #fca5a5}'; document.head.appendChild(st);
+  var h0=kddHas; kddHas=function(r){ return !!(r&&r.status!=='삭제됨'&&(h0(r)||kdaAl(r)>0)); };
+  var n0=kddNew; kddNew=function(r){ return !!(r&&r.status!=='삭제됨'&&(n0(r)||kdaAl(r)>0)); };
+  var c0=kddChipHtml; kddChipHtml=function(r){ if(!kddHas(r))return ''; var e=kddOf(r.waybill_no), h='';
+    if(e&&Number(e.n)>0)h=c0(r); else h='<span class="kd-st kdd-cm kdd-new" title="경동 목록에 안 읽은 코멘트 '+kdaAl(r)+'개 — 수집기가 곧 내용을 읽어 와요(물품상세를 눌러도 바로 보여요)">💬 새 코멘트 '+kdaAl(r)+'</span>';
+    var mo=kdaMo(r); if(mo)h+='<span class="kd-st kda-red" title="경동 코멘트에 「'+mo+'」">🚩 코멘트 '+mo+'</span>';
+    if(kdaDone(r))h+='<span class="kd-st kda-red" title="배송완료인데 경동 코멘트가 달림 — 문제가 생겼을 수 있어요">⚠ 배송완료인데 코멘트</span>';
+    return h; };
+  var l0=kddLineHtml; kddLineHtml=function(r){ var e=r?kddOf(r.waybill_no):null; if(!e||!(Number(e.n)>0))return ''; return l0(r); };
+  var x0=kdxChips; kdxChips=function(live){ var h=x0(live), all=(live||[]).concat((KGA&&KGA.past)||[]), mo=all.filter(function(r){ return kddHas(r)&&kdaMo(r); }).length, dn=all.filter(kdaDone).length;
+    if(mo||dn)h+='<span class="kda-sum" title="💬 코멘트 칩을 누르면 코멘트 달린 줄만 보여요">'+(mo?'🚩 미착·과착 코멘트 '+mo:'')+(mo&&dn?' · ':'')+(dn?'⚠ 배송완료인데 코멘트 '+dn:'')+'</span>';
+    return h; };
+})();
+/* ▲KDA1204 */
 function jsrHas(v){ v=String(v||'').trim(); return v==='재고있음'||(/^\d+$/.test(v)&&+v>0); }
 /* ── 할인율 찾기: 한국 = ② 할인율마스터 한국본사전산 줄(M코드 > 사이즈 > 인치·P수·원산지 > 기본/계절/주문시기 · 수량 조건은 설명에만) · 넥센 = 기본DC가 기준 ── */
 function jsrRateOf(it){ if(!it.main2)return null;
@@ -31595,7 +31994,7 @@ async function kdLoad(){
   var sel=getSelectedRange(), from=sel.from, to=(rangeMode&&sel.to)?sel.to:sel.from;
   var pe=document.getElementById('kd-period'); if(pe)pe.innerHTML=kdPeriodHtml();
   el.innerHTML='<div style="text-align:center;color:#999;padding:24px 0">불러오는 중…</div>';
-  var got; try{ got=await sbFetchAll(function(){ return sbKd.from('kd_waybills').select('waybill_no,reg_dt,date_str,status,return_status,nonarrival_status,overarrival_status,repair_status,deli_date,acct_name,send_branch,arrive_branch,sender_name,sender_tel,sender_addr,recv_name,recv_tel,recv_etc_tel,recv_zip,recv_addr,prod_name,qty,pay_type,pay_method,total_pay,memo,pickup_driver,channel,fetched_at,cust_chk:raw->>moProdScanYn').gte('date_str',from).lte('date_str',to).order('reg_dt',{ascending:false}).order('waybill_no',{ascending:true}); }); if(seq!==_kdSeq)return; kdCache=got; }
+  var got; try{ got=await sbFetchAll(function(){ return sbKd.from('kd_waybills').select('waybill_no,reg_dt,date_str,status,return_status,nonarrival_status,overarrival_status,repair_status,deli_date,acct_name,send_branch,arrive_branch,sender_name,sender_tel,sender_addr,recv_name,recv_tel,recv_etc_tel,recv_zip,recv_addr,prod_name,qty,pay_type,pay_method,total_pay,memo,pickup_driver,channel,fetched_at,cust_chk:raw->>moProdScanYn,alerm:raw->>alerm').gte('date_str',from).lte('date_str',to).order('reg_dt',{ascending:false}).order('waybill_no',{ascending:true}); }); if(seq!==_kdSeq)return; kdCache=got; }
   catch(e){ if(seq!==_kdSeq)return; kdCache=[]; var m=String(e&&e.message||e); el.innerHTML='<div style="text-align:center;color:#b91c1c;padding:24px 10px;font-size:13px">'+(/does not exist|relation|schema cache/i.test(m)?'경동 송장 표가 아직 없습니다 — 탈출가방\\SQL_호준님실행.sql ④를 실행해 주세요':'불러오기 실패: '+esc(m))+'</div>'; return; }
   try{ if(typeof kdPrLoad==='function')await kdPrLoad(from); }catch(e){ console.error('출력 여부 읽기 실패',e); }   /* (10/26) 송장별 출력 여부 */
   try{ await kgaLoadPast(from,to); }catch(e){ KGA.past=[]; KGA.err=String(e&&e.message||e); console.error('지난 날짜 가송장 읽기 실패',e); }   /* RXM1130 */ try{ await kdChLoad(from,to); }catch(e){ console.error('판매처 찾기 실패',e); } try{ await rxmLoad(); }catch(e){}   /* (10/27) 송장별 판매처 */
@@ -32683,8 +33082,12 @@ function jsrOrdSet(pid,v){ if(JSR.ord.busy)return; var c=JSR.ord.cart.find(funct
 function jsrOrdStep(pid,d){ var c=JSR.ord.cart.find(function(x){ return x.id===String(pid); }); if(c)jsrOrdSet(pid,c.qty+d); }
 function jsrOrdDel(pid){ if(JSR.ord.busy)return; JSR.ord.cart=JSR.ord.cart.filter(function(x){ return x.id!==String(pid); }); jsrOrdDirty(); jsrOrdSave(); jsrOrdRefresh(); }
 function jsrOrdClear(){ if(JSR.ord.busy)return; if(JSR.ord.cart.length&&!confirm('담은 상품을 모두 비울까요?'))return; JSR.ord.cart=[]; jsrOrdDirty(); jsrOrdSave(); jsrOrdRefresh(); }
-function jsrOrdOpen(){ if(!jsrOrdCan()){ alert('먼저 로그인하세요'); return; } JSR.ord.open=true; jsrOrdPaint(); jsrOrdState(); }
-function jsrOrdClose(){ if(JSR.ord.busy){ stkToast('처리가 끝난 뒤에 닫을 수 있어요'); return; } JSR.ord.open=false; var e=document.getElementById('jsr-ord'); if(e)e.remove(); }
+function jsrOrdOpen(){ if(!jsrOrdCan()){ alert('먼저 로그인하세요'); return; } JSR.ord.open=true; jsrOrdPaint(); jsrOrdState(); jsrOrdPfStart(); }
+/* OPF1204 주문현황 미리 읽기(12/4 호준님 "주문현황이 너무 늦는데") — 창 열 때 뒤에서 시작 · 3분 안 · 같은 조건일 때만 씀 · 다른 단추 안 막음 */
+function jsrOrdListStart(L){ var S={t0:Date.now(),c0:Date.now(),ti:0,tj:0,pf:false,key:JSON.stringify([L.q||'',L.days,L.status||''])}; S.pI=jsrOrdInbLoad().then(function(v){ S.ti=Date.now()-S.t0; return v; }); S.pI.catch(function(){}); S.pJ=jsrOrdPost({act:'orderList',q:L.q||'',days:L.days,status:L.status||''},90).then(function(v){ S.tj=Date.now()-S.t0; return v; }); S.pJ.catch(function(){}); return S; }
+function jsrOrdPfStart(){ try{ if(JSR.ord.list||JSR.ord.pf||!JSR.urls.hk)return; var L=JSR.ord.lq||{}; var S=jsrOrdListStart({q:'',days:L.days,status:L.status||''}); S.pf=true; JSR.ord.pf=S; }catch(e){ JSR.ord.pf=null; } }
+function jsrOrdPfTake(L){ var S=JSR.ord.pf; JSR.ord.pf=null; if(!S)return null; if(Date.now()-S.t0>180000||S.key!==JSON.stringify([L.q||'',L.days,L.status||'']))return null; S.c0=Date.now(); return S; }
+function jsrOrdClose(){ if(JSR.ord.busy)stkToast('하던 일은 뒤에서 마저 해요 — 다시 열면 결과가 보여요');   /* OCL1204 처리 중이어도 닫기는 됨(12/4 호준님) */ JSR.ord.open=false; var e=document.getElementById('jsr-ord'); if(e)e.remove(); }
 /* ── 주문 가능 상태(스위치·잠금) · 잠그기/풀기(대표, 비밀번호는 수집기가 확인) ── */
 async function jsrOrdState(){ if(!JSR.urls.hk)return; try{ var j=await jsrOrdPost({act:'orderLog'},40); if(j&&j.ok){ JSR.ord.st={on:!!j.on,pinSet:!!j.pinSet,locked:!!j.locked,info:j.lockInfo||null,old:(j.locked===undefined),at:Date.now()}; } else JSR.ord.st={err:(j&&j.error)||'상태를 못 읽음',at:Date.now()}; }catch(e){ JSR.ord.st={err:((e&&e.message)||String(e)),at:Date.now()}; } if(JSR.ord.open&&!JSR.ord.busy)jsrOrdPaint(); }
 function jsrOrdStHtml(ST){ if(!ST)return '<span style="font-size:11.5px;color:#94a3b8">상태 확인 중…</span>'; if(ST.err)return '<span style="font-size:11.5px;color:#b45309;font-weight:700" title="'+esc(ST.err)+'">⚠ 수집기 상태를 못 읽음</span>'; if(ST.old)return '<span style="font-size:11.5px;color:#b45309;font-weight:700">⚠ 수집기의 주문 코드가 옛 것(새 코드로 바꿔 새 버전 배포)</span>';
@@ -32815,7 +33218,7 @@ function jsrOrdListOpen(){ if(!jsrOrdCan()){ alert('먼저 로그인하세요');
 function jsrOrdListSet(k,v){ if(JSR.ord.busy)return; JSR.ord.lq[k]=v; jsrOrdList(); }
 async function jsrOrdList(){ if(!jsrOrdCan()){ alert('먼저 로그인하세요'); return; } if(JSR.ord.busy){ stkToast('처리하는 중이에요'); return; } var qi=document.getElementById('jsr-ord-lq'); if(qi){ JSR.ord.lq.t=String(qi.value||'').trim().slice(0,40); JSR.ord.lq.q=jsrOrdLqNo(JSR.ord.lq.t); }   /* HKS1127 사이즈·패턴 글자는 전산에 안 보냄 */
   JSR.ord.busy='list'; JSR.ord.err=''; jsrOrdPaint();
-  try{ var L=JSR.ord.lq; var j=await jsrOrdPost({act:'orderList',q:L.q||'',days:L.days,status:L.status||''},90); if(!j.ok)JSR.ord.err='주문현황을 못 읽었어요: '+(j.error||'이유 모름')+(j.needLogin?'\n전산재고방 위쪽의 [로그인]을 먼저 눌러 주세요.':''); else { JSR.ord.list={q:(L.q||''),at:Date.now(),rows:j.rows||[],v:j.v||1,from:j.from||'',to:j.to||'',inb:null}; JSR.ord.lsel={}; try{ JSR.ord.list.inb=jsrOrdInbKeys(await jsrOrdInbLoad()); }catch(e9){ JSR.ord.err='입고방 줄을 못 읽어 "등록됨" 표시를 못 해요: '+((e9&&e9.message)||e9); } } }
+  try{ var L=JSR.ord.lq, _S=jsrOrdPfTake(L)||jsrOrdListStart(L), _pI=_S.pI;   /* OPF1204 창 열 때 미리 읽어 둔 것이 있으면 그것 */   /* OCL1204 입고방 줄은 전산 읽는 동안 같이 */ var j=await _S.pJ.catch(function(e){ if(_S.pf)return null; throw e; }); if(_S.pf&&!(j&&j.ok)){ _S=jsrOrdListStart(L); _pI=_S.pI; j=await _S.pJ; }   /* 미리 읽기가 실패(로그인 풀림 등)였으면 지금 새로 */ var _tj=_S.tj; if(!j.ok)JSR.ord.err='주문현황을 못 읽었어요: '+(j.error||'이유 모름')+(j.needLogin?'\n전산재고방 위쪽의 [로그인]을 먼저 눌러 주세요.':''); else { JSR.ord.list={q:(L.q||''),at:Date.now(),rows:j.rows||[],v:j.v||1,from:j.from||'',to:j.to||'',inb:null}; JSR.ord.lsel={}; JSR.ord.list.tm={hk:_tj,inb:0,pf:!!_S.pf,wait:0}; try{ JSR.ord.list.inb=jsrOrdInbKeys(await _pI); JSR.ord.list.tm.inb=_S.ti; JSR.ord.list.tm.wait=Date.now()-_S.c0; }catch(e9){ JSR.ord.err='입고방 줄을 못 읽어 "등록됨" 표시를 못 해요: '+((e9&&e9.message)||e9); } } }
   catch(e){ JSR.ord.err='주문현황을 못 읽었어요: '+((e&&e.message)||e); } finally{ JSR.ord.busy=''; jsrOrdPaint(); } }
 /* ▼HKS1127 주문현황 검색: 주문번호·사이즈·패턴·상품코드 — 읽어 온 목록에서 공통 검색 규칙으로. 전산에는 주문번호(숫자 9자리 이상)만 보냄 */
 function jsrOrdLqNo(t){ var d=String(t||'').replace(/[ -]/g,''); return /^[0-9]{9,12}$/.test(d)?d:''; }
@@ -32835,7 +33238,7 @@ function jsrOrdListHtml(){ var O=JSR.ord, L=O.lq, busy=!!O.busy; var dBtn=functi
 function jsrOrdListRes(){ var O=JSR.ord, L=O.lq, busy=!!O.busy, h='';   /* HKS1127 */
   if(!O.list)return h+'<div style="padding:16px 4px;color:#64748b">'+(busy?'전산에서 읽어 오는 중…':'[조회]를 누르면 전산 주문현황을 읽어 옵니다.')+'</div>';
   var R0=O.list.rows, FT=String(L.t||'').trim(), R=FT?R0.filter(function(x){ return tgSearchHit(jsrOrdRowHay(x),FT); }):R0, N=function(v){ var n=Number(v); return (v==null||v===''||isNaN(n))?'':n.toLocaleString(); }, sum=function(k){ var t=0; R.forEach(function(x){ t+=(Number(x[k])||0); }); return t; };
-  h+='<div style="font-size:11.5px;color:#64748b;margin-top:6px">총 건수 <b style="color:#0f172a">'+R0.length+'</b>'+(FT?' · <b style="color:#1d4ed8">검색 「'+esc(FT)+'」 '+R.length+'줄</b>':'')+' · '+esc(jsrOrdYmd(O.list.from))+' ~ '+esc(jsrOrdYmd(O.list.to))+' · '+new Date(O.list.at).toLocaleTimeString()+'에 읽음 · 전산은 3분 간격으로 최신 정보를 반영합니다'+(O.list.v<2?' · <span class="note blk">수집기의 주문 코드가 옛 것이라 일부 칸이 비어 있어요(새 코드로 바꿔 새 버전 배포)</span>':'')+'</div>';
+  h+='<div style="font-size:11.5px;color:#64748b;margin-top:6px">총 건수 <b style="color:#0f172a">'+R0.length+'</b>'+(FT?' · <b style="color:#1d4ed8">검색 「'+esc(FT)+'」 '+R.length+'줄</b>':'')+' · '+esc(jsrOrdYmd(O.list.from))+' ~ '+esc(jsrOrdYmd(O.list.to))+' · '+new Date(O.list.at).toLocaleTimeString()+'에 읽음'+(O.list.tm?' <b style="color:#0f172a">('+(Math.max(O.list.tm.hk,O.list.tm.inb)/1000).toFixed(1)+'초 걸림'+(O.list.tm.pf?' · 창 열 때 미리 읽기 시작해서 기다린 건 '+(O.list.tm.wait/1000).toFixed(1)+'초':'')+' — 전산 '+(O.list.tm.hk/1000).toFixed(1)+'초 · 입고방 '+(O.list.tm.inb/1000).toFixed(1)+'초, 동시에)</b>':'')+' · 전산은 3분 간격으로 최신 정보를 반영합니다'+(O.list.v<2?' · <span class="note blk">수집기의 주문 코드가 옛 것이라 일부 칸이 비어 있어요(새 코드로 바꿔 새 버전 배포)</span>':'')+'</div>';
   if(!R.length)return h+'<div style="padding:16px 4px;color:#64748b">'+((FT&&R0.length)?('읽어 온 '+R0.length+'줄 중에 「'+esc(FT)+'」에 맞는 주문이 없어요. 기간을 넓혀 [조회]하거나 검색어를 고쳐 보세요.'):'이 조건의 주문이 없어요.')+'</div>';
   var H=['입고방','출하불가','주문일','주문번호','주문구분','상품구분','상품코드','상품명','상품정보','List Price','주문수량','주문잔량','주문확정','출하대기','출하수량','주간생산계획','송장번호','Shipment No','출하상태','출하일자','출하지','도착지명','비고'], NUM={9:1,10:1,11:1,12:1,13:1,14:1,15:1};
   var pd='', pv='', IK=O.list.inb, SEL=O.lsel||{}, nSel=Object.keys(SEL).filter(function(k){ return SEL[k]; }).length; var VIS={}; R.forEach(function(x){ VIS[String(x.VBELN||'')+'|'+String(x.MATNR||'')]=1; }); var nHid=Object.keys(SEL).filter(function(k){ return SEL[k]&&!VIS[k]; }).length;
