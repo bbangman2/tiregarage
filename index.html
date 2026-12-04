@@ -30041,7 +30041,7 @@ function lzMore(k){ LZ[k]=lzSig(k); if(k==='om')omDrawBody(); else pmDrawBody();
 })();
 /* ▲AUK1202 */
 /* ▼VER1202 (12/2 호준님 "전부 다 테스트에") 지금 화면이 어느 판인지 방 목록 맨 아래에 보이고, 켜 둔 화면보다 새 판이 사이트에 올라오면 알려 줌(10분마다 + 화면으로 돌아올 때 · 파일 머리 정보만 물음) */
-var TG_BUILD='2026-12-04 KDA1204';
+var TG_BUILD='2026-12-04 VNO1204';
 (function(){ if(window._verOn)return; window._verOn=1; var V={base:null,newer:false,busy:false,err:''}; window.TG_VER=V;
   var sigOf=async function(){ if(!/^https?:$/.test(location.protocol))return null; var r=await fetch(location.pathname+'?_v='+Date.now(),{method:'HEAD',cache:'no-store'}); if(!r||!r.ok)throw new Error('사이트 응답 '+(r?r.status:'없음'));
     var e=r.headers.get('etag')||'', l=r.headers.get('content-length')||'', m=r.headers.get('last-modified')||''; return (e||m||l)?(e+'|'+m+'|'+l):null; };
@@ -31313,6 +31313,154 @@ function kdaDone(r){ return !!(r&&r.status==='배송완료'&&kddHas(r)); }
     return h; };
 })();
 /* ▲KDA1204 */
+/* ▼RSI1204 (12/4 · 테스트) 반품교환방 [🏠 재고 편입] — 호준님 12/4 "반품교환방에서 재고편입도 가능하게 해 줘 · 반품을 안 하고 재고로 사용하게 되는 거야 · 그 물건 자체는 회수한 이후에 · 직접 버튼을 누르는 방향"
+   · 돌아온 줄(입고일 있음·완료 전)에 [🏠 재고 편입] 단추 — 표의 「단계」 칸과 줄을 펼친 상세 둘 다
+   · 누르면 작은 창: ① 재고표(재고방 V2) 어느 상품에 넣을지(입고방 재고편입과 같은 후보 찾기) ② 연식 ③ 수량 → [편입]
+   · 재고 넣기·기록·취소는 입고방 재고편입과 같은 길: 같은 연식 미배치 칸에 더함(없으면 새로) · 재고방 기록(🏠재고편입, 이 줄 번호표 ref) · 반품 줄 기록 「재고 편입」 + 비고 한 줄
+   · 반품 줄 저장이 실패하면 넣은 재고를 자동으로 다시 뺌 · 다른 화면이 그 사이 줄을 바꿨으면 저장 안 하고 재고도 되돌림(두 화면 동시 편입 막기)
+   · [편입 취소]: 재고표에서 다시 뺌(입고방 편입 취소와 같은 ibsStockBack — 두 번 눌러도 한 번만 · 모자라면 물어본 뒤 마이너스) · 줄 기록은 「재고 편입(취소됨)」+「재고 편입 취소」
+   · 입고방 반품 탭의 [🏠 창고 재고로 편입]도 같은 창을 엶(전에는 묻는 창 두 번·취소 없음) — 기록 이름이 같아서 입고방 반품 탭의 단계·남은 수량도 그대로 맞음 */
+var RSI={id:null,o:null,ord:null,link:null,cands:[],sel:'',q:'',dot:'',qty:'',busy:false};
+function rsiNL(){ return String.fromCharCode(10); }
+function rsiLogs(o){ return Array.isArray(o&&o.logs)?o.logs:[]; }
+function rsiLive(o){ return rsiLogs(o).filter(function(g){ return g&&g.t==='재고 편입'; }); }
+function rsiStockN(o){ return rsiLive(o).reduce(function(a,g){ return a+(parseInt(g.qty,10)||0); },0); }
+function rsiVendN(o){ if(!o||!o.vend)return 0; var q=parseInt(o.qty,10)||1, n=0; rsiLogs(o).forEach(function(g){ if(g&&g.t==='거래처 반품 수량')n=parseInt(g.qty,10)||0; }); return n||q; }
+function rsiLeft(o){ var q=parseInt(o&&o.qty,10)||1; return Math.max(0,q-rsiStockN(o)-rsiVendN(o)); }
+function rsiCan(o){ return !!(o&&o.status!=='gone'&&o.status!=='hidden'&&rtStep(o)==='inb'&&rsiLeft(o)>0); }
+function rsiRow(id){ return (RT.rows||[]).find(function(x){ return String(x.id)===String(id); }); }
+function rsiBtn(o){ if(!rsiCan(o))return ''; var q=parseInt(o.qty,10)||1, l=rsiLeft(o); return '<button class="rsi-btn" data-id="'+esc(String(o.id))+'" onclick="event.stopPropagation();rsiOpen(this.dataset.id)" title="반품(거래처로 돌려보내기) 안 하고 이 타이어를 우리 재고로 씀 — 재고방 V2에 미배치로 들어가요">🏠 재고 편입'+(l<q?' (남은 '+l+')':'')+'</button>'; }
+function rsiTag(o){ var n=rsiStockN(o); return n?'<span class="rsi-tag" title="반품 안 하고 우리 재고로 넣음">🏠 재고 편입 '+n+'개</span>':''; }
+function rsiDetStrip(o){ var L=rsiLive(o), s=rtStep(o), h='';
+  if(!L.length&&!rsiCan(o)){ if((s==='rcv'||s==='pick')&&o.status!=='gone')return '<div class="rsi-strip"><span style="color:#64748b">🏠 재고 편입은 타이어가 돌아온 뒤(입고일이 적힌 뒤)에 할 수 있어요</span></div>'; return ''; }
+  h='<div class="rsi-strip"><b style="color:#15803d">🏠 재고 편입</b>';
+  L.forEach(function(g){ var k=g.stk||null; h+='<span class="rsi-it">'+(parseInt(g.qty,10)||0)+'개 → '+esc(k?(k.pname+' '+k.dot+'년 · 미배치'):'재고표 상품(옛 방식 기록)')+' · '+esc(g.by||'')+' '+esc(kstMDHMof(g.at))+(k&&k.ref?' <button class="rsi-x" data-id="'+esc(String(o.id))+'" data-ref="'+esc(k.ref)+'" onclick="event.stopPropagation();rsiCancel(this.dataset.id,this.dataset.ref)">편입 취소</button>':' <span style="color:#94a3b8">— 취소는 재고방에서 직접</span>')+'</span>'; });
+  h+=rsiBtn(o)+'</div>'; return h; }
+function rsiEl(){ var d=document.getElementById('rsi-ov'); if(!d){ d=document.createElement('div'); d.id='rsi-ov'; d.className='rsi-ov'; d.onclick=function(e){ if(e.target===d)rsiClose(); }; document.body.appendChild(d); } return d; }
+function rsiClose(){ var d=document.getElementById('rsi-ov'); if(d){ d.style.display='none'; d.innerHTML=''; } RSI.id=null; }
+function rsiMsg(t){ var m=document.getElementById('rsi-msg'); if(m)m.textContent=t||''; }
+function rsiQKey(e){ if(e&&e.key==='Enter')rsiSearch(); }
+async function rsiOpen(id){ if(!me){ alert('먼저 이름을 고르세요'); return; } var o=rsiRow(id); if(!o){ alert('반품 줄을 찾지 못했어요 — 새로고침 후 다시 눌러 주세요'); return; }
+  if(!rsiCan(o)){ alert(rtStep(o)==='inb'?'이 줄은 남은 수량이 없어요(이미 편입했거나 거래처로 반품)':'타이어가 돌아온 뒤(입고일이 적힌 뒤)에 편입할 수 있어요'); return; }
+  if(STK_STORE!=='ping'){ alert('지금 화면 상태에서는 재고 편입을 못 해요 (재고방 V2 재고표에만 넣습니다) — 새로고침 후 다시'); return; }
+  RSI.id=String(o.id); RSI.o=o; RSI.ord=null; RSI.link=null; RSI.cands=[]; RSI.sel=''; RSI.q=''; RSI.dot=''; RSI.qty=String(rsiLeft(o));
+  var d=rsiEl(); d.innerHTML='<div class="rsi-box"><b style="font-size:16px;color:#15803d">🏠 재고 편입</b><div style="margin-top:10px;color:#64748b">재고표를 읽는 중…</div></div>'; d.style.display='flex';
+  try{ await stkLoad(); }catch(e){ console.error('재고 편입 — 재고표 읽기',e); }
+  if(RSI.id!==String(o.id))return;
+  if(!(stkP&&stkP.length)){ d.innerHTML='<div class="rsi-box"><b style="color:#b91c1c">재고표를 못 읽었어요 — 편입할 수 없습니다</b><div style="margin-top:12px;text-align:right"><button class="rsi-b2" onclick="rsiClose()">닫기</button></div></div>'; return; }
+  try{ if(o.from_id&&(o.from_room==='주문방'||o.from_room==='택배방')){ var r1=await sb.from('jonghap_orders').select('id,platform,brand,name,code,size,ply,recv,order_no,matched_id,matched_kind').eq('id',o.from_id).maybeSingle(); RSI.ord=(r1&&r1.data)||null; }
+    else if(o.from_id&&o.from_room==='직배송방'){ var r2=await sb.from('deliveries').select('id,src_product_id').eq('id',o.from_id).maybeSingle(); RSI.link=(r2&&r2.data&&r2.data.src_product_id)||null; }
+    else if(o.from_id&&o.from_room==='예약장착방'){ var r3=await sb.from('reservations').select('id,src_product_id').eq('id',o.from_id).maybeSingle(); RSI.link=(r3&&r3.data&&r3.data.src_product_id)||null; } }catch(e){ console.warn('재고 편입 — 원래 주문 읽기',e); }
+  RSI.cands=rsiBase(); if(RSI.cands.length)RSI.sel=String(RSI.cands[0].p.id); rsiPaint(); }
+function rsiBase(){ var o=RSI.o, it={model:o.name||'',spec:o.size||''}, po=RSI.ord||{name:o.name||'',size:o.size||'',brand:'',code:'',ply:o.ply||''}, out=[];
+  try{ out=(ibsFind(it,po)||[]).slice(); }catch(e){ console.error('재고 편입 후보 찾기',e); }
+  if(RSI.link){ var mp=(stkP||[]).find(function(p){ return String(p.id)===String(RSI.link); }); if(mp){ out=out.filter(function(c){ return c.p.id!==mp.id; }); out.unshift({p:mp,why:(o.from_room||'')+' 카드와 이어진 재고 상품',rank:1}); } }
+  return out; }
+function rsiSearch(){ var q=String((document.getElementById('rsi-q')||{}).value||'').trim(); RSI.q=q; if(!q){ RSI.cands=rsiBase(); rsiPaint(); return; } var base=rsiBase(), seen={}, add=[]; base.forEach(function(c){ seen[c.p.id]=1; });
+  try{ (stkP||[]).some(function(p){ if(!seen[p.id]&&stkMatch(p,q))add.push({p:p,why:'찾기: '+q,rank:5}); return add.length>=25; }); }catch(e){ console.error('재고 편입 찾기',e); }
+  RSI.cands=add.concat(base); if(add.length)RSI.sel=String(add[0].p.id); rsiPaint(add.length?'':'「'+q+'」로 찾은 상품이 없어요'); }
+function rsiPaint(msg){ var o=RSI.o; if(!o)return; var d=rsiEl(), left=rsiLeft(o), h='<div class="rsi-box">';
+  h+='<div style="display:flex;align-items:center;gap:8px"><b style="font-size:16px;color:#15803d">🏠 재고 편입</b><span style="color:#64748b;font-size:12px">반품 안 하고 우리 재고로 씀</span><span style="flex:1"></span><button class="rsi-b2" onclick="rsiClose()">✕</button></div>';
+  h+='<div class="rsi-src">'+esc(o.plat||'')+' · '+esc(o.name||'')+' <b style="color:#1d4ed8">'+esc(o.size||'')+'</b> ×'+esc(String(o.qty||1))+(o.ind?' · 돌아온 날 '+esc(String(o.ind)):'')+(o.wb?' · 회수 송장 '+esc(String(o.wb)):'')+(left<(parseInt(o.qty,10)||1)?' · <b style="color:#b45309">남은 '+left+'개</b>':'')+'</div>';
+  h+='<div class="rsi-lab">① 재고표의 어느 상품에 넣을까요</div><div class="rsi-list">';
+  if(!RSI.cands.length)h+='<div style="color:#94a3b8;padding:6px">자동으로 찾은 상품이 없어요 — 아래 찾기 칸에 패턴·사이즈를 적어 보세요 (재고표에 아예 없으면 재고방에서 상품 줄을 먼저 만들어 주세요)</div>';
+  RSI.cands.forEach(function(c){ var p=c.p, on=String(RSI.sel)===String(p.id), tot=(p.lots||[]).reduce(function(a,l){ return a+(parseInt(l.qty,10)||0); },0);
+    h+='<label class="rsi-c1'+(on?' on':'')+'"><input type="radio" name="rsi-sel" value="'+esc(String(p.id))+'"'+(on?' checked':'')+' onchange="RSI.sel=this.value;rsiPaint()"> <b>'+esc(ibsPName(p))+'</b> <span style="color:#64748b;font-size:12px">· 지금 재고 '+tot+'개 · '+esc(c.why||'')+'</span></label>'; });
+  h+='</div><div style="display:flex;gap:6px;margin-top:6px"><input id="rsi-q" class="rsi-in" style="flex:1" placeholder="찾기 (예: 벤투스 235 55 19)" value="'+esc(RSI.q||'')+'" onkeydown="rsiQKey(event)"><button class="rsi-b2" onclick="rsiSearch()">찾기</button></div>';
+  h+='<div class="rsi-lab">② 연식 · ③ 수량</div><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><label>연식 <input id="rsi-dot" class="rsi-in" style="width:70px" inputmode="numeric" placeholder="예: 25" value="'+esc(RSI.dot||'')+'" oninput="RSI.dot=this.value"></label><span style="color:#94a3b8;font-size:12px">타이어 옆면 DOT 뒤 두 자리</span><label>수량 <input id="rsi-qty" class="rsi-in" style="width:60px" type="number" min="1" max="'+left+'" value="'+esc(RSI.qty||String(left))+'" oninput="RSI.qty=this.value"> / '+left+'개</label></div>';
+  h+='<div id="rsi-msg" class="rsi-msg">'+esc(msg||'')+'</div><div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px"><button class="rsi-b2" onclick="rsiClose()">닫기</button><button class="rsi-go" onclick="rsiGo()"'+(RSI.busy?' disabled':'')+'>'+(RSI.busy?'⏳ 넣는 중…':'🏠 재고로 편입')+'</button></div>';
+  h+='<div style="margin-top:8px;color:#64748b;font-size:11.5px">재고방 V2 미배치 칸에 들어가요(창고지도에서 자리 정하기) · 재고방 기록과 이 반품 줄 기록에 같이 남고, 상세의 [편입 취소]로 되돌릴 수 있어요</div></div>';
+  d.innerHTML=h; d.style.display='flex'; }
+async function rsiGo(){ if(RSI.busy)return; RSI.busy=true; var b=document.querySelector('#rsi-ov .rsi-go'); if(b){ b.disabled=true; b.textContent='⏳ 넣는 중…'; }
+  try{ await ((typeof _stkSerial==='function')?_stkSerial(rsiGoCore):rsiGoCore()); }catch(e){ console.error('재고 편입',e); rsiMsg('편입 못 함 — '+((e&&e.message)||e)); }
+  finally{ RSI.busy=false; var b2=document.querySelector('#rsi-ov .rsi-go'); if(b2){ b2.disabled=false; b2.textContent='🏠 재고로 편입'; } } }
+async function rsiGoCore(){ var id=RSI.id, who=(me&&me.name)||'?', NL=rsiNL(); if(!id)return;
+  if(STK_STORE!=='ping'){ rsiMsg('지금 화면 상태에서는 편입 못 함 — 새로고침 후 다시'); return; }
+  var sel=String(RSI.sel||''); if(!sel){ rsiMsg('재고표의 어느 상품에 넣을지 고르세요'); return; }
+  var yy=ibsYY(RSI.dot); if(!yy||+yy<10||+yy>39){ rsiMsg('연식을 적어 주세요 (예: 25) — 타이어 옆면 DOT 뒤 두 자리'); return; }
+  var n=parseInt(RSI.qty,10)||0; if(n<1){ rsiMsg('편입 수량을 적어 주세요'); return; }
+  var fr=await sb.from('returns').select('*').eq('id',id).maybeSingle(); if(fr.error||!fr.data){ rsiMsg('반품 줄을 다시 못 읽었어요 — 편입 안 함'+(fr.error?' ('+fr.error.message+')':'')); return; } var o=fr.data;   /* 다른 화면에서 바뀌었을 수 있어 DB에서 다시 읽음 */
+  if(rtStep(o)!=='inb'){ rsiMsg(rtStep(o)==='done'?'이미 완료된 줄이에요 — 편입 안 함':'아직 돌아온 날(입고일)이 없어요 — 편입 안 함'); return; }
+  var left=rsiLeft(o); if(n>left){ RSI.o=o; rsiMsg('남은 수량은 '+left+'개예요 — '+n+'개는 못 넣어요 (그 사이 다른 화면에서 처리했을 수 있어요)'); return; }
+  var p=(stkP||[]).find(function(x){ return String(x.id)===sel; }); if(!p){ rsiMsg('고른 상품을 재고표에서 못 찾았어요 — 창을 닫고 다시'); return; }
+  var ck=await sb.from('stock_products').select('id').eq('id',p.id).maybeSingle(); if(ck.error||!ck.data){ rsiMsg('고른 상품이 재고표(DB)에 없어요 — 편입 안 함'); return; }
+  var pname=ibsPName(p);
+  if(!confirm(n+'개를 우리 재고로 편입할까요?'+NL+NL+pname+' · '+yy+'년 → 미배치'+NL+'(거래처로 반품하지 않고 재고로 씁니다)'))return;
+  var ref='반품교환방 '+(o.plat||'')+' '+(o.recv||'')+' #'+String(id).slice(0,8)+'-'+Date.now().toString(36);
+  var lotId=null, dotv=yy, beforeQ=0, stockDone=false;
+  try{
+    var lr=await sb.from('stock_lots').select('id,qty,loc,dot').eq('product_id',p.id); if(lr.error)throw lr.error;
+    var same=(lr.data||[]).filter(function(l){ return ibsYY(l.dot)===yy; }); dotv=ibsDotFmt(yy,same); beforeQ=same.reduce(function(a,l){ return a+(parseInt(l.qty,10)||0); },0);
+    var u=same.filter(function(l){ return (l.loc||'U')==='U'; })[0];
+    if(u){ var u1=await sb.from('stock_lots').update({qty:(parseInt(u.qty,10)||0)+n,updated_at:new Date().toISOString()}).eq('id',u.id); if(u1&&u1.error)throw u1.error; lotId=u.id; dotv=String(u.dot||dotv); }
+    else{ var i1=await sb.from('stock_lots').insert({product_id:p.id,dot:dotv,qty:n,loc:'U'}).select(); if(i1&&i1.error)throw i1.error; lotId=i1.data&&i1.data[0]&&i1.data[0].id; }
+    stockDone=true;
+    await stkLog(STK_IN_ACT,pname+' '+dotv+'년식 · 재고 '+beforeQ+'→'+(beforeQ+n)+'개 (+'+n+') · 미배치 · 반품 재고 편입 · 반품교환방 '+(o.plat||'')+' '+(o.name||'')+' '+(o.size||''),{product_id:p.id,dot:dotv,qty:n,to_loc:'U',channel:STK_IN_CH,ref:ref},true);
+    var lg=null; try{ var q1=await sb.from('stock_logs').select('id').eq('ref',ref).limit(1); lg=q1&&q1.data&&q1.data[0]; }catch(e){}
+    var now=new Date().toISOString(), line='창고 재고 편입 '+n+'개 '+getTodayISO().slice(5).replace('-','/'), memo=String(o.memo||''); if(memo.indexOf(line)<0)memo=memo+(memo?' · ':'')+line;
+    var logs=rsiLogs(o).concat([{t:'재고 편입',by:who,at:now,qty:n,pid:p.id,dot:dotv,diff:[{k:'memo',b:String(o.memo||''),a:memo}],stk:{qty:n,pid:p.id,pname:pname,dot:dotv,lot_id:lotId,log_id:lg?lg.id:null,ref:ref,by:who,at:Date.now()}}]);
+    var qu=sb.from('returns').update({memo:memo,logs:logs,updated_at:now,sheet_dirty:true}).eq('id',id); qu=(o.updated_at==null)?qu.is('updated_at',null):qu.eq('updated_at',o.updated_at);   /* 다시 읽은 뒤 다른 화면이 줄을 바꿨으면 저장 안 됨 */
+    var up=await qu.select('*'); if(up.error)throw new Error('반품 줄 기록 저장 실패: '+up.error.message); if(!up.data||!up.data.length)throw new Error('그 사이 다른 화면에서 이 반품 줄이 바뀌었어요 — 창을 닫고 다시 눌러 주세요');
+    var loc=rsiRow(id); if(loc)Object.assign(loc,up.data[0]); else if(RT.rows)RT.rows.unshift(up.data[0]);
+    if(!lg)alert('재고는 +'+n+'개 들어갔는데 재고방 기록(이력) 저장이 확인되지 않았어요.'+NL+'재고방 📜 기록에서 확인해 주세요.');
+    try{ logAudit('🏠 반품 재고 편입',(o.plat||'')+' '+(o.recv||'')+' '+(o.name||'')+' '+(o.size||'')+' ×'+n+' → '+pname+' '+dotv+'년 (미배치)'); }catch(e){}
+    if(typeof stkToast==='function')stkToast('✅ 재고 편입 +'+n+'개 · '+pname+' '+dotv+'년 미배치로 들어감 — 창고지도에서 자리 정하세요');
+    rsiClose(); try{ await stkLoad(); }catch(e){} try{ rtRender(); }catch(e){} try{ rtPushSoon(); }catch(e){} try{ if(typeof inrRender==='function')inrRender(); }catch(e){}
+  }catch(e){ var em=(e&&e.message)?e.message:String(e), back='';
+    if(stockDone){ try{ var rb=await ibsStockBack({ref:ref,pid:p.id,pname:pname,dot:dotv,qty:n,lot_id:lotId},'반품교환방 편입 — 줄 기록 실패로 자동 되돌림'); back=rb.ok?' 넣었던 재고는 자동으로 다시 뺐어요.':' ⚠ 재고는 +'+n+'개 들어간 채예요('+rb.msg+') — 재고방에서 확인해 주세요.'; }catch(e2){ back=' ⚠ 재고는 +'+n+'개 들어간 채예요 — 재고방에서 확인해 주세요.'; } }
+    try{ logAudit('⚠ 반품 재고 편입 실패',(o.plat||'')+' '+(o.recv||'')+' '+(o.name||'')+' ×'+n+' · '+em+back); }catch(e3){}
+    rsiMsg('편입 못 함 — '+em+back); alert('❌ 재고 편입 못 함'+NL+em+back); } }
+async function rsiCancel(id,ref){ if(RSI.busy)return; RSI.busy=true; try{ await ((typeof _stkSerial==='function')?_stkSerial(function(){ return rsiCancelCore(id,ref); }):rsiCancelCore(id,ref)); }catch(e){ console.error('재고 편입 취소',e); alert('편입 취소 중 문제 — '+((e&&e.message)||e)); } finally{ RSI.busy=false; } }
+async function rsiCancelCore(id,ref){ var who=(me&&me.name)||'?', NL=rsiNL(); if(!me){ alert('먼저 이름을 고르세요'); return; } if(STK_STORE!=='ping'){ alert('지금 화면 상태에서는 편입 취소를 못 해요 — 새로고침 후 다시'); return; }
+  var fr=await sb.from('returns').select('*').eq('id',id).maybeSingle(); if(fr.error||!fr.data){ alert('반품 줄을 다시 못 읽었어요 — 취소 안 함'+(fr.error?' ('+fr.error.message+')':'')); return; } var o=fr.data, L=rsiLogs(o), ix=-1;
+  L.forEach(function(g,i){ if(g&&g.t==='재고 편입'&&g.stk&&g.stk.ref===ref)ix=i; });
+  if(ix<0){ alert('이 편입 기록을 못 찾았어요 — 이미 취소됐을 수 있어요'); var lo=rsiRow(id); if(lo)Object.assign(lo,o); try{ rtRender(); }catch(e){} return; }
+  var s=L[ix].stk, n=parseInt(s.qty,10)||0;
+  if(!confirm('재고 편입 '+n+'개를 취소할까요?'+NL+NL+(s.pname||'')+' · '+(s.dot||'')+'년'+NL+'재고표에서 '+n+'개를 다시 빼고, 이 반품 줄은 「돌아옴」 상태로 돌아가요.'))return;
+  var rb=await ibsStockBack(s,'반품교환방에서 취소 · '+who,true); if(!rb.ok){ if(!rb.quiet)alert('❌ 편입 취소 안 됨'+NL+rb.msg); return; }
+  var now=new Date().toISOString(), line='재고 편입 취소 '+n+'개 '+getTodayISO().slice(5).replace('-','/'), memo=String(o.memo||''); if(memo.indexOf(line)<0)memo=memo+(memo?' · ':'')+line;
+  var logs=L.map(function(g,i){ return i===ix?Object.assign({},g,{t:'재고 편입(취소됨)',stk:Object.assign({},s,{cancelled:true,cancelled_by:who,cancelled_at:Date.now()})}):g; }).concat([{t:'재고 편입 취소',by:who,at:now,qty:n,ref:ref,diff:[{k:'memo',b:String(o.memo||''),a:memo}],neg:!!rb.neg}]);
+  var up=await sb.from('returns').update({memo:memo,logs:logs,updated_at:now,sheet_dirty:true}).eq('id',id).select('*');
+  if(up.error||!up.data||!up.data.length){ alert('⚠ 재고는 다시 뺐는데 반품 줄 표시를 못 고쳤어요'+(up.error?' ('+up.error.message+')':'')+NL+'[편입 취소]를 한 번 더 누르면 표시만 고쳐집니다(재고는 또 빠지지 않아요).'); return; }
+  var lo2=rsiRow(id); if(lo2)Object.assign(lo2,up.data[0]);
+  try{ logAudit('↩ 반품 재고 편입 취소',(o.plat||'')+' '+(o.recv||'')+' '+(o.name||'')+' ×'+n+' ← '+(s.pname||'')+(rb.already?' (재고는 이미 빠져 있었음)':'')+(rb.neg?' · 마이너스로 잡음':'')); }catch(e){}
+  if(typeof stkToast==='function')stkToast('↩️ 편입 취소 · 재고 '+n+'개 다시 빠짐'+(rb.already?' (재고는 이미 빠져 있었음)':'')+(rb.neg?' · ⚠ 재고가 모자라 마이너스('+rb.after+'개)로 잡힘':''));
+  try{ await stkLoad(); }catch(e){} try{ rtRender(); }catch(e){} try{ rtPushSoon(); }catch(e){} try{ if(typeof inrRender==='function')inrRender(); }catch(e){} }
+function rsiDecorate(){ var root=document.getElementById('rt-root'); if(!root)return; root.querySelectorAll('tr.row').forEach(function(tr){ var a=String(tr.getAttribute('onclick')||'').split("'"); if(a.length<3)return; var o=rsiRow(a[1]); if(!o)return; var h=rsiTag(o)+rsiBtn(o); if(!h)return; var ch=tr.querySelector('.rt-stepchip'); if(!ch||!ch.parentNode)return; var sp=document.createElement('div'); sp.className='rsi-cell'; sp.innerHTML=h; ch.parentNode.appendChild(sp); }); }
+function rsiWrap(){ if(window._rsiWrapped)return; if(typeof rtRender!=='function'||typeof rtDetHtml!=='function')return; window._rsiWrapped=true;
+  var st=document.createElement('style'); st.id='rsi1204-css'; st.textContent='.rsi-btn{margin-top:3px;padding:3px 9px;border:1.5px solid #16a34a;background:#dcfce7;color:#15803d;border-radius:8px;font-size:12px;font-weight:900;cursor:pointer;white-space:nowrap}.rsi-btn:hover{background:#bbf7d0}.rsi-tag{display:inline-block;margin-top:3px;padding:1px 7px;border-radius:7px;background:#dcfce7;color:#166534;font-size:11px;font-weight:800;white-space:nowrap}.rsi-cell{display:flex;flex-direction:column;align-items:flex-start;gap:2px}.rsi-strip{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin:6px 12px 10px;padding:8px 10px;border:1.5px solid #bbf7d0;background:#f0fdf4;border-radius:10px;font-size:12.5px}.rsi-it{display:inline-flex;gap:4px;align-items:center;padding:2px 8px;background:#fff;border:1px solid #bbf7d0;border-radius:8px}.rsi-x{padding:2px 8px;border:1px solid #fca5a5;background:#fef2f2;color:#b91c1c;border-radius:7px;font-size:11px;font-weight:800;cursor:pointer}.rsi-ov{position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:9500;display:none;align-items:center;justify-content:center;padding:12px}.rsi-box{background:#fff;border-radius:14px;padding:16px;width:560px;max-width:100%;max-height:90vh;overflow:auto;box-shadow:0 10px 40px rgba(0,0,0,.3);font-size:13.5px;color:#0f172a}.rsi-src{margin-top:8px;padding:8px 10px;background:#f8fafc;border-radius:8px}.rsi-lab{margin-top:12px;font-weight:900;color:#334155}.rsi-list{margin-top:6px;max-height:240px;overflow:auto;display:flex;flex-direction:column;gap:4px}.rsi-c1{display:block;padding:6px 8px;border:1px solid #e2e8f0;border-radius:8px;cursor:pointer}.rsi-c1.on{border-color:#16a34a;background:#f0fdf4}.rsi-in{padding:6px 8px;border:1px solid #cbd5e1;border-radius:8px;font-size:14px}.rsi-b2{padding:7px 14px;border:1px solid #cbd5e1;background:#fff;border-radius:8px;font-weight:700;cursor:pointer}.rsi-go{padding:8px 18px;border:0;background:#16a34a;color:#fff;border-radius:8px;font-weight:900;font-size:14px;cursor:pointer}.rsi-go:disabled{opacity:.6}.rsi-msg{margin-top:8px;color:#b91c1c;font-weight:800;min-height:1em}'; document.head.appendChild(st);
+  var r0=rtRender; rtRender=function(){ var r=r0.apply(this,arguments); try{ rsiDecorate(); }catch(e){ console.error('재고 편입 단추',e); } return r; };
+  var d0=rtDetHtml; rtDetHtml=function(o){ var h=d0.apply(this,arguments); try{ h+=rsiDetStrip(o); }catch(e){ console.error('재고 편입 상세',e); } return h; };
+  if(typeof inrSplit==='function'){ var s0=inrSplit; inrSplit=function(id,kind){ if(kind==='stock')return rsiOpen(id); return s0.apply(this,arguments); }; } }
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',rsiWrap); else rsiWrap();
+/* ▲RSI1204 */
+/* ▼VNO1204 (12/4 · 테스트) 새 판 알림 = 화면을 가리는 덮개(눌러야만) — 호준님 12/4 "한쪽 구석에 뜨면 새로고침을 안 할 수도 있어서 그냥 확실하게 보여야 해 · 눌러야만 하게 · 다만 하던 작업을 저장은 할 수 있게 · 원래대로" · "메신저 사용자들은 새로고침을 기존처럼 강요받는 게 나아"(트레이드 앱은 그대로)
+   · 옛 덮개(jhNewVerOverlay)는 그대로 있었는데, 12/2 VER1202 구석 띠가 화면으로 돌아올 때 먼저 알아채서 구석 띠만 보였음 → 구석 띠가 알아채도 바로 덮개
+   · 덮개: [🔄 지금 새로고침] + [✍ 하던 것 저장하기 (2분)] — 누르면 2분 동안 덮개를 걷고 맨 위에 빨간 띠(남은 시간·[지금 새로고침]) · 2분 지나면 덮개가 다시 덮음 · 저장 시간은 3번까지, 그 뒤엔 새로고침만
+   · 입력 중이 아니고 창이 안 열려 있으면 예전처럼 20초마다 저절로 새로고침(jhVersionReloadTry 그대로) */
+var VNO={until:0,used:0,max:3,sec:120,tm:null,why:'새 기능·고침이 들어왔습니다.'};
+function vnoGraceOn(){ return VNO.until>Date.now(); }
+function vnoPaint(){ var d=document.getElementById('jh-newver'); if(!d){ d=document.createElement('div'); d.id='jh-newver'; document.body.appendChild(d); }
+  d.style.cssText='position:fixed;inset:0;background:rgba(15,23,42,.86);z-index:99999;display:flex;align-items:center;justify-content:center;padding:20px;color:#fff;text-align:center';
+  var left=VNO.max-VNO.used;
+  d.innerHTML='<div style="max-width:440px"><div style="font-size:40px">🆕</div><div style="font-size:19px;font-weight:900;margin:8px 0">메신저 새 판이 올라왔어요</div><div style="font-size:14px;line-height:1.65;opacity:.95">'+esc(VNO.why||'')+'<br>새로고침해야 계속 쓸 수 있어요.<br>'+(left>0?'적던 것이 있으면 <b>[✍ 하던 것 저장하기]</b>를 눌러 2분 안에 저장한 뒤 새로고침해 주세요.':'<b>저장 시간을 다 썼어요</b> — 적던 것이 있으면 메모해 두고 새로고침해 주세요.')+'<br><span style="opacity:.8;font-size:12.5px">(새로고침 뒤 로그인이 풀려 있으면 다시 로그인)</span></div>'
+    +'<div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:16px"><button id="vno-rl" style="padding:12px 22px;font-size:16px;font-weight:900;background:#fff;color:#0f172a;border:0;border-radius:10px;cursor:pointer" onclick="location.reload()">🔄 지금 새로고침</button>'
+    +(left>0?'<button id="vno-gr" style="padding:12px 18px;font-size:14.5px;font-weight:800;background:transparent;color:#fff;border:2px solid rgba(255,255,255,.7);border-radius:10px;cursor:pointer" onclick="vnoGrace()">✍ 하던 것 저장하기 (2분 · 남은 '+left+'번)</button>':'')+'</div></div>';
+  d.style.display='flex'; }
+function vnoOverlay(why){ if(why)VNO.why=String(why); if(vnoGraceOn())return; vnoPaint(); }
+function vnoBar(){ var b=document.getElementById('vno-bar'); if(!vnoGraceOn()){ if(b)b.remove(); return; }
+  if(!b){ b=document.createElement('div'); b.id='vno-bar'; b.style.cssText='position:fixed;left:0;right:0;top:0;z-index:99998;background:#dc2626;color:#fff;font-weight:900;font-size:14px;padding:8px 12px;display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;box-shadow:0 2px 10px rgba(0,0,0,.3)'; document.body.appendChild(b); }
+  var s=Math.max(0,Math.ceil((VNO.until-Date.now())/1000)), mm=Math.floor(s/60), ss=s%60;
+  b.innerHTML='<span>🆕 새 판이 올라왔어요 — 하던 것을 저장하고 새로고침해 주세요 · 남은 시간 '+mm+':'+(ss<10?'0':'')+ss+'</span><button style="padding:5px 14px;border:0;border-radius:8px;background:#fff;color:#b91c1c;font-weight:900;cursor:pointer" onclick="location.reload()">🔄 지금 새로고침</button>'; }
+function vnoGrace(){ if(VNO.used>=VNO.max){ vnoPaint(); return; } VNO.used++; VNO.until=Date.now()+VNO.sec*1000; var d=document.getElementById('jh-newver'); if(d)d.style.display='none'; vnoBar();
+  try{ logAudit('새 판 — 저장 시간 2분',((me&&me.name)||'?')+' · '+VNO.used+'번째'); }catch(e){}
+  clearInterval(VNO.tm); VNO.tm=setInterval(function(){ if(vnoGraceOn()){ vnoBar(); return; } clearInterval(VNO.tm); VNO.tm=null; VNO.until=0; vnoBar(); vnoPaint(); },1000); }
+function vnoTick(){ try{ if(window.TG_VER&&TG_VER.newer&&!window._jhVerPending){ window._jhVerPending=true; try{ logAudit('새 판 감지(판 확인) → 새로고침 덮개',(me&&me.name)||'?'); }catch(e){} if(typeof jhVersionReloadTry==='function')jhVersionReloadTry(); }
+    if(window._jhVerPending&&!vnoGraceOn()){ var d=document.getElementById('jh-newver'); if(!d||d.style.display==='none')vnoPaint(); } }catch(e){ console.error('새 판 덮개',e); } }
+function vnoInit(){ if(window._vnoOn)return; window._vnoOn=1; window.jhNewVerOverlay=vnoOverlay; try{ jhNewVerOverlay=vnoOverlay; }catch(e){}
+  setInterval(vnoTick,5000); document.addEventListener('visibilitychange',function(){ if(!document.hidden)setTimeout(function(){ try{ if(typeof verCheck==='function')verCheck().then(vnoTick); }catch(e){} },1500); }); }
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',vnoInit); else vnoInit();
+/* ▲VNO1204 */
 function jsrHas(v){ v=String(v||'').trim(); return v==='재고있음'||(/^\d+$/.test(v)&&+v>0); }
 /* ── 할인율 찾기: 한국 = ② 할인율마스터 한국본사전산 줄(M코드 > 사이즈 > 인치·P수·원산지 > 기본/계절/주문시기 · 수량 조건은 설명에만) · 넥센 = 기본DC가 기준 ── */
 function jsrRateOf(it){ if(!it.main2)return null;
