@@ -30041,7 +30041,7 @@ function lzMore(k){ LZ[k]=lzSig(k); if(k==='om')omDrawBody(); else pmDrawBody();
 })();
 /* ▲AUK1202 */
 /* ▼VER1202 (12/2 호준님 "전부 다 테스트에") 지금 화면이 어느 판인지 방 목록 맨 아래에 보이고, 켜 둔 화면보다 새 판이 사이트에 올라오면 알려 줌(10분마다 + 화면으로 돌아올 때 · 파일 머리 정보만 물음) */
-var TG_BUILD='2026-12-04 JUI1204';
+var TG_BUILD='2026-12-04 KDF1204';
 (function(){ if(window._verOn)return; window._verOn=1; var V={base:null,newer:false,busy:false,err:''}; window.TG_VER=V;
   var sigOf=async function(){ if(!/^https?:$/.test(location.protocol))return null; var r=await fetch(location.pathname+'?_v='+Date.now(),{method:'HEAD',cache:'no-store'}); if(!r||!r.ok)throw new Error('사이트 응답 '+(r?r.status:'없음'));
     var e=r.headers.get('etag')||'', l=r.headers.get('content-length')||'', m=r.headers.get('last-modified')||''; return (e||m||l)?(e+'|'+m+'|'+l):null; };
@@ -31876,6 +31876,80 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   +'}';
   document.head.appendChild(s); })();
 /* ▲JUI1204 */
+/* ▼SZN1204 (12/4) 주문 줄 사이즈 빈칸 — 호준님 12/4 "이거 왜 사이즈 표기가 안 되는 거야" · "155 12 이건 155 80 12 사이즈야"
+   시트 상품명에서 사이즈를 뽑는 jhNsize 가 못 읽던 모양 3가지를 더 읽음(원래 규칙이 읽은 줄은 그대로 — 빈칸일 때만 이 규칙을 씀).
+   ① 「155 R12」「155R12」 = 편평비 없는 R 표기(= 155/80R12) → 「155 12」 — 11/2 오토하이브 규칙 「상용 145R13·195R15는 11번가처럼 '145 13'으로」와 같은 모양(기존 줄이 안 바뀜 · 재고 대조는 80 줄여 쓴 표기를 같은 사이즈로 봄)
+   ② 「HL275 40 19」 처럼 사이즈 앞에 영문이 붙은 것 → 275 40 19
+   ③ 「33×12.50 15」 곱하기 기호(×) → 33x12.50 15 · 「35 12 18」(x·.50 생략) → 35x12.50 18 (재고방 V2 표기)
+   이미 저장된 빈칸 줄은 다음 시트 동기화 때 「같은 주문번호·수량이면 사이즈만 고침」(10/21 규칙)으로 채워짐. */
+function sznExtra(s){ var t=String(s||''); if(!t)return '';
+  var B=String.fromCharCode(92), X=String.fromCharCode(215);
+  t=t.split(X).join('x');
+  var m=t.match(new RegExp('(?:^|[^0-9])([0-9]{2})'+B+'s*[xX]'+B+'s*([0-9]{1,2}(?:[.][0-9]{1,2})?)'+B+'s*[Rr]?'+B+'s*([0-9]{2})(?![0-9])'));
+  if(m&&+m[1]>=27&&+m[1]<=40&&+m[3]>=14&&+m[3]<=24)return m[1]+'x'+m[2]+' '+m[3];
+  var rf=new RegExp('(?:^|[^0-9.])([0-9]{2})'+B+'s+([0-9]{2})'+B+'s+([0-9]{2})(?![0-9.])','g');   /* 「35 12 18」 = 35x12.50R18 (x·.50 생략) */
+  while((m=rf.exec(t))){ if(+m[1]>=30&&+m[1]<=40&&+m[2]>=10&&+m[2]<=15&&+m[3]>=15&&+m[3]<=24)return m[1]+'x'+m[2]+'.50 '+m[3]; rf.lastIndex=m.index+1; }
+  var re=new RegExp('[A-Za-z]([0-9]{3})'+B+'s*[/ ]?'+B+'s*([0-9]{2})'+B+'s*[Rr]?'+B+'s*([0-9]{2})(?![0-9])','g'), a;
+  while((a=re.exec(t))){ if(+a[1]>=125&&+a[1]<=355&&+a[2]>=20&&+a[2]<=95&&+a[3]>=12&&+a[3]<=26)return a[1]+' '+a[2]+' '+a[3]; }
+  re=new RegExp('(?:^|[^0-9])([0-9]{3})'+B+'s*[Rr]'+B+'s*([0-9]{2})(?![0-9])','g');
+  while((a=re.exec(t))){ if(+a[1]>=125&&+a[1]<=235&&+a[2]>=10&&+a[2]<=24)return a[1]+' '+a[2]; }
+  return ''; }
+(function(){ if(window._sznOn||typeof jhNsize!=='function')return; window._sznOn=true; var f0=jhNsize; window._sznF0=f0;
+  jhNsize=function(s){ var r=f0.apply(this,arguments); if(r)return r; try{ return sznExtra(s); }catch(e){ console.error('SZN 사이즈',e); return ''; } };
+  window.jhNsize=jhNsize; })();
+/* 이미 사이즈가 빈칸으로 들어간 줄 채우기 — 스팜은 열쇠가 상품주문번호라 시트 글자가 그대로면 사이즈를 다시 안 씀 → 동기화가 끝날 때 그 채널의 최근 45일 빈칸 줄을 새 규칙으로 다시 읽어 채움.
+   쓰기 직전에 DB에서 다시 읽고 아직 빈칸일 때만(size='' 조건으로) 씀 · 줄 기록에 「사이즈 채움」(전·후) 남김 · 되돌리기 = 그 기록의 from(빈칸)으로. */
+async function sznFill(plat,R){ if(!plat||typeof sb==='undefined'||!sb)return 0; var lo=jhAddDay(getTodayISO(),-45), n=0, bad=[];
+  var r=await sb.from('jonghap_orders').select('id,name,size,cancelled').eq('platform',plat).eq('size','').gte('date_str',lo).order('id',{ascending:true}).limit(500); if(r.error)throw r.error;
+  var L=(r.data||[]).filter(function(o){ return !o.cancelled&&jhNsize(o.name); });
+  for(var i=0;i<L.length;i++){ var o=L[i], sz=jhNsize(o.name);
+    try{ var f=await sb.from('jonghap_orders').select('id,size,logs,cancelled').eq('id',o.id).maybeSingle(); if(f.error)throw f.error; if(!f.data||f.data.cancelled||String(f.data.size||'')!=='')continue;
+      var lg=(Array.isArray(f.data.logs)?f.data.logs:[]).concat([{t:'사이즈 채움',by:(typeof me!=='undefined'&&me&&me.name)||'자동',auto:!!window._jhAutoRun,at:new Date().toISOString(),from:'',to:sz,why:'상품명에서 사이즈 읽기 규칙 늘림(SZN1204)'}]);
+      var u=await sb.from('jonghap_orders').update({size:sz,logs:lg}).eq('id',o.id).eq('size','').select('id'); if(u.error)throw u.error; if(u.data&&u.data.length)n++; }
+    catch(e){ bad.push(String(o.name||'').slice(0,30)+' — '+((e&&e.message)||e)); } }
+  if(R){ R.szFill=n; if(bad.length)(R.errors=R.errors||[]).push('사이즈 채우기 실패 '+bad.length+'줄: '+bad.slice(0,3).join(' / ')); }
+  return n; }
+(function(){ if(window._sznSyncOn||typeof jhSyncRows!=='function')return; window._sznSyncOn=true; var s0=jhSyncRows;
+  jhSyncRows=async function(sheetName,rows,opt){ var R=await s0.apply(this,arguments); try{ if(R&&R.plat)await sznFill(R.plat,R); }catch(e){ try{ (R.errors=R.errors||[]).push('사이즈 채우기 실패: '+((e&&e.message)||e)); }catch(_e){} console.error('SZN 사이즈 채우기',e); } return R; };
+  window.jhSyncRows=jhSyncRows; })();
+/* ▲SZN1204 */
+/* ▼EVC1204 (12/4 · 정본) 송장 메모 전기차 차종 — 호준님 12/4 "피렐리 P ZERO AS 245 40 20인데 왜 4471000인데 아이오닉이라고 남는 거지 · 출처가 어디야"
+   evcCar 는 ① 제품코드 표(EVC_PNO) → 없으면 ② 사이즈+패턴 표(EVC_FB)로 넘겨짚음. 같은 사이즈·패턴에 차종이 여럿(P ZERO AS 245 40 20 = 아이오닉6·G80·그랜저 GN7)이라
+   제품코드가 다른 차종인 줄에도 「아이오닉6」이 붙었음(정본 10/1~ 제품코드 있는 줄 200개 중 51줄, 맞은 줄 0).
+   → 제품코드가 있으면 제품코드 표만 믿음(표에 없으면 차종 안 붙임) · 사이즈+패턴 넘겨짚기는 제품코드가 없을 때만. */
+(function(){ if(window._evcOn||typeof evcCar!=='function')return; window._evcOn=true; var f0=evcCar;
+  evcCar=function(c,text,size){ var p=''; try{ p=evcNz((c&&(c.code||c._evPno))||''); }catch(e){} if(p)return (typeof EVC_PNO!=='undefined'&&EVC_PNO[p])||''; return f0.apply(this,arguments); };
+  window.evcCar=evcCar; })();
+/* ▲EVC1204 */
+/* ▼KDF1204 (12/4 · 정본) 경동 접수 — 배송료 「?」 줄도 경동에 올라가게 — 호준님 12/4 "금액을 못 정해서 물음표로 나와도 등록하기를 눌러서 배송금액을 수정하는 건 그다음에 나오는 동작인데 · 거기 가서 입력하고 등록해서 출력하면 되는 거 아냐?? 왜 굳이 그 앞에서 등록을 못 하게 막는 거지?"
+   배송료 칸이 빈 줄이 섞이면 경동 엑셀등록이 「배송운임 필수입력」으로 표 전체를 거부함(11/2 실제) → 배송료를 고치는 다음 화면까지 못 감.
+   ① 올리기 전 확인 창: 「?」 줄이 있으면 "그대로 올리고 다음 화면에서 배송료 넣기" 안내
+   ② [경동에 올리기] 때 빈 배송료 칸에 임시 금액(KDF_PH)을 넣어 올림 → 경동 미리보기가 열림
+   ③ 경동 미리보기: 그 줄의 배송료 칸을 노랗게·빈칸으로, 맨 위 안내, 금액을 넣기 전엔 [이대로 접수] 잠김 → 넣고 [운임 바꿔 다시 올리기] → [이대로 접수]
+   임시 금액으로는 접수가 안 됨(잠김). 미리보기에서 줄 순서가 안 맞아 배송료 칸이 없으면 접수 잠금 + "카드·줄에서 배송료를 넣고 처음부터" 안내. */
+var KDF_PH=1000;
+function kdfNeed(){ var n=(KD_RCPT&&KD_RCPT.nf)||{}; return Object.keys(n).filter(function(k){ return n[k]; }).map(function(k){ return +k; }); }
+function kdfInstall(){ if(window._kdfOn)return; if(typeof kdRcptPre!=='function'||typeof kdRcptPreview!=='function'||typeof kdRcptFeeEdit!=='function'||typeof kdRcptPreBody!=='function'||typeof kdRcptRun!=='function')return; window._kdfOn=true;
+  var run0=kdRcptRun; kdRcptRun=async function(){ try{ KD_RCPT.nf={}; }catch(e){} return run0.apply(this,arguments); }; window.kdRcptRun=kdRcptRun;
+  var body0=kdRcptPreBody; kdRcptPreBody=function(P){ var h=body0.apply(this,arguments); try{ var n=(P&&P.rows||[]).filter(function(r){ return r&&(r[18]===''||r[18]==null); }).length;
+      if(n)h='<div style="background:#fef3c7;border:1px solid #f59e0b;border-radius:8px;padding:7px 10px;margin-bottom:8px;font-size:13px;color:#78350f;line-height:1.5">배송료 <b style="color:#b91c1c">?</b> <b>'+n+'줄</b> — 그대로 <b>[경동에 올리기]</b>를 누르세요. 다음 화면(경동 미리보기)의 <b>배송료 고치기</b> 칸에 금액을 넣고 <b>[운임 바꿔 다시 올리기]</b> → <b>[이대로 접수]</b> 순서예요.</div>'+h; }catch(e){ console.error('KDF 안내',e); } return h; }; window.kdRcptPreBody=kdRcptPreBody;
+  var pre0=kdRcptPre; kdRcptPre=async function(items,rows,rmap){ var res=await pre0.apply(this,arguments); try{ if(res==='go'){ KD_RCPT.nf={}; (rows||[]).forEach(function(r,i){ if(r&&(r[18]===''||r[18]==null)){ r[18]=KDF_PH; KD_RCPT.nf[i]=1; } }); var k=kdfNeed().length; if(k)try{ logAudit('📮 경동 접수 배송료 빈칸',k+'줄 — 임시 '+KDF_PH+'원으로 올리고 미리보기에서 입력 대기','',''); }catch(_e){} } }catch(e){ console.error('KDF 임시 배송료',e); } return res; }; window.kdRcptPre=kdRcptPre;
+  var fee0=kdRcptFeeEdit; kdRcptFeeEdit=function(inp){ var C=KD_RCPT.cur, ri=parseInt(inp&&inp.dataset&&inp.dataset.ri,10), v=parseInt(String((inp&&inp.value)||'').replace(new RegExp('[^0-9]','g'),''),10);
+    if(C&&KD_RCPT.nf&&KD_RCPT.nf[ri]&&(isNaN(v)||v<=0)){ inp.value=''; if(typeof stkToast==='function')stkToast('배송료를 숫자로 넣어 주세요'); return; }
+    var r=fee0.apply(this,arguments); try{ if(C&&C.rows[ri]&&!isNaN(v)&&v>0){ var nm=C.rows[ri][10]; C.rows.forEach(function(x,k){ if(x[10]===nm&&KD_RCPT.nf)delete KD_RCPT.nf[k]; }); kdfPaint(); } }catch(e){ console.error('KDF 배송료 고침',e); } return r; }; window.kdRcptFeeEdit=kdRcptFeeEdit;
+  var pv0=kdRcptPreview; kdRcptPreview=function(){ var r=pv0.apply(this,arguments); try{ kdfPaint(true); }catch(e){ console.error('KDF 미리보기',e); } return r; }; window.kdRcptPreview=kdRcptPreview; }
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){ setTimeout(kdfInstall,0); }); else setTimeout(kdfInstall,0);
+function kdfPaint(first){ var need=kdfNeed(), C=KD_RCPT&&KD_RCPT.cur; var btn=Array.from(document.querySelectorAll('button')).filter(function(x){ return /이대로 접수/.test(x.textContent); }).pop();
+  var old=document.getElementById('kdf-note'); if(old)old.remove(); if(!need.length||!C)return;
+  var ins=Array.from(document.querySelectorAll('input[data-ri]')), hit=0;
+  ins.forEach(function(x){ var k=parseInt(x.dataset.ri,10); if(need.indexOf(k)>=0){ hit++; x.style.background='#fef08a'; x.style.borderColor='#f59e0b'; x.placeholder='금액'; if(first)x.value=''; } });
+  var noBox=!C.rowMap||!hit;
+  var note=document.createElement('div'); note.id='kdf-note'; note.style.cssText='background:#fef3c7;border:1.5px solid #f59e0b;border-radius:8px;padding:8px 10px;margin-bottom:8px;font-size:13px;color:#78350f;line-height:1.5';
+  note.innerHTML=noBox?('배송료를 몰랐던 줄 <b>'+need.length+'줄</b>이 있는데, 줄 순서가 맞지 않아 여기서 배송료를 고칠 수 없어요. <b>[닫기]</b> 뒤 카드·줄에 배송료(또는 사이즈)를 넣고 처음부터 다시 접수해 주세요. 지금 표의 운임은 임시 '+KDF_PH.toLocaleString()+'원이라 접수를 잠갔어요.')
+    :('배송료를 몰랐던 줄 <b>'+need.length+'줄</b> — 노란 <b>배송료 고치기</b> 칸에 금액을 넣고 <b>[💰 운임 바꿔 다시 올리기]</b>를 누르면 <b>[이대로 접수]</b>가 풀려요. (지금 표의 운임합계는 임시 '+KDF_PH.toLocaleString()+'원으로 계산된 값)');
+  var tb=ins.length?ins[0].closest('table'):null, wrap=tb?tb.parentElement:null; if(wrap&&wrap.parentElement)wrap.parentElement.insertBefore(note,wrap); else if(btn&&btn.parentElement&&btn.parentElement.parentElement)btn.parentElement.parentElement.insertBefore(note,btn.parentElement);
+  if(btn){ btn.disabled=true; btn.style.opacity='.45'; btn.title=noBox?'배송료를 몰랐던 줄이 있어요 — 카드·줄에서 넣고 처음부터':'노란 칸에 배송료를 넣고 [운임 바꿔 다시 올리기]'; } }
+/* ▲KDF1204 */
 function jsrHas(v){ v=String(v||'').trim(); return v==='재고있음'||(/^\d+$/.test(v)&&+v>0); }
 /* ── 할인율 찾기: 한국 = ② 할인율마스터 한국본사전산 줄(M코드 > 사이즈 > 인치·P수·원산지 > 기본/계절/주문시기 · 수량 조건은 설명에만) · 넥센 = 기본DC가 기준 ── */
 function jsrRateOf(it){ if(!it.main2)return null;
