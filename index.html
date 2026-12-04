@@ -30041,7 +30041,7 @@ function lzMore(k){ LZ[k]=lzSig(k); if(k==='om')omDrawBody(); else pmDrawBody();
 })();
 /* ▲AUK1202 */
 /* ▼VER1202 (12/2 호준님 "전부 다 테스트에") 지금 화면이 어느 판인지 방 목록 맨 아래에 보이고, 켜 둔 화면보다 새 판이 사이트에 올라오면 알려 줌(10분마다 + 화면으로 돌아올 때 · 파일 머리 정보만 물음) */
-var TG_BUILD='2026-12-04 KDF1204';
+var TG_BUILD='2026-12-04 RQH1204';
 (function(){ if(window._verOn)return; window._verOn=1; var V={base:null,newer:false,busy:false,err:''}; window.TG_VER=V;
   var sigOf=async function(){ if(!/^https?:$/.test(location.protocol))return null; var r=await fetch(location.pathname+'?_v='+Date.now(),{method:'HEAD',cache:'no-store'}); if(!r||!r.ok)throw new Error('사이트 응답 '+(r?r.status:'없음'));
     var e=r.headers.get('etag')||'', l=r.headers.get('content-length')||'', m=r.headers.get('last-modified')||''; return (e||m||l)?(e+'|'+m+'|'+l):null; };
@@ -31921,35 +31921,149 @@ async function sznFill(plat,R){ if(!plat||typeof sb==='undefined'||!sb)return 0;
   evcCar=function(c,text,size){ var p=''; try{ p=evcNz((c&&(c.code||c._evPno))||''); }catch(e){} if(p)return (typeof EVC_PNO!=='undefined'&&EVC_PNO[p])||''; return f0.apply(this,arguments); };
   window.evcCar=evcCar; })();
 /* ▲EVC1204 */
-/* ▼KDF1204 (12/4 · 정본) 경동 접수 — 배송료 「?」 줄도 경동에 올라가게 — 호준님 12/4 "금액을 못 정해서 물음표로 나와도 등록하기를 눌러서 배송금액을 수정하는 건 그다음에 나오는 동작인데 · 거기 가서 입력하고 등록해서 출력하면 되는 거 아냐?? 왜 굳이 그 앞에서 등록을 못 하게 막는 거지?"
-   배송료 칸이 빈 줄이 섞이면 경동 엑셀등록이 「배송운임 필수입력」으로 표 전체를 거부함(11/2 실제) → 배송료를 고치는 다음 화면까지 못 감.
-   ① 올리기 전 확인 창: 「?」 줄이 있으면 "그대로 올리고 다음 화면에서 배송료 넣기" 안내
-   ② [경동에 올리기] 때 빈 배송료 칸에 임시 금액(KDF_PH)을 넣어 올림 → 경동 미리보기가 열림
-   ③ 경동 미리보기: 그 줄의 배송료 칸을 노랗게·빈칸으로, 맨 위 안내, 금액을 넣기 전엔 [이대로 접수] 잠김 → 넣고 [운임 바꿔 다시 올리기] → [이대로 접수]
-   임시 금액으로는 접수가 안 됨(잠김). 미리보기에서 줄 순서가 안 맞아 배송료 칸이 없으면 접수 잠금 + "카드·줄에서 배송료를 넣고 처음부터" 안내. */
-var KDF_PH=1000;
+/* ▼KDF1204 (12/4 · 정본) 경동 접수 — 배송료 「?」 줄은 최소 운임 3,000원으로 + ⚠ 표시 — 호준님 12/4 "금액을 못 정해서 물음표로 나와도 등록하기를 눌러서 배송금액을 수정하는 건 그다음에 나오는 동작인데 · 왜 굳이 그 앞에서 등록을 못 하게 막는 거지?" → "최소가 3,000원이니까 물음표는 그걸로 해 주고 경고 표시 띄워 주고 배송료 옆에"
+   배송료 칸이 빈 줄이 섞이면 경동 엑셀등록이 「배송운임 필수입력」으로 표 전체를 거부함(11/2 실제) → 다음 화면까지 못 감.
+   ① 올리기 전 확인 창을 열기 전에 빈 배송료 칸 = 3,000원(KDF_PH) · 그 줄 배송료 옆 ⚠ · 맨 위 안내
+   ② 경동 미리보기: 그 줄 배송료 고치기 칸 옆 ⚠ · 맨 위 안내(바꾸려면 칸에 넣고 [운임 바꿔 다시 올리기]) · 접수는 막지 않음
+   배송료를 손으로 고친 줄은 ⚠가 사라짐. 기록: 감사기록 「📮 경동 접수 배송료 빈칸」. */
+var KDF_PH=3000;
 function kdfNeed(){ var n=(KD_RCPT&&KD_RCPT.nf)||{}; return Object.keys(n).filter(function(k){ return n[k]; }).map(function(k){ return +k; }); }
+function kdfW(){ return '<span class="kdf-w" title="배송료를 몰라(사이즈 없음 등) 최소 운임 '+KDF_PH.toLocaleString()+'원으로 넣었어요 — 확인해 주세요" style="margin-left:4px;color:#b45309;font-weight:900;white-space:nowrap">⚠ 최소 운임</span>'; }
 function kdfInstall(){ if(window._kdfOn)return; if(typeof kdRcptPre!=='function'||typeof kdRcptPreview!=='function'||typeof kdRcptFeeEdit!=='function'||typeof kdRcptPreBody!=='function'||typeof kdRcptRun!=='function')return; window._kdfOn=true;
   var run0=kdRcptRun; kdRcptRun=async function(){ try{ KD_RCPT.nf={}; }catch(e){} return run0.apply(this,arguments); }; window.kdRcptRun=kdRcptRun;
-  var body0=kdRcptPreBody; kdRcptPreBody=function(P){ var h=body0.apply(this,arguments); try{ var n=(P&&P.rows||[]).filter(function(r){ return r&&(r[18]===''||r[18]==null); }).length;
-      if(n)h='<div style="background:#fef3c7;border:1px solid #f59e0b;border-radius:8px;padding:7px 10px;margin-bottom:8px;font-size:13px;color:#78350f;line-height:1.5">배송료 <b style="color:#b91c1c">?</b> <b>'+n+'줄</b> — 그대로 <b>[경동에 올리기]</b>를 누르세요. 다음 화면(경동 미리보기)의 <b>배송료 고치기</b> 칸에 금액을 넣고 <b>[운임 바꿔 다시 올리기]</b> → <b>[이대로 접수]</b> 순서예요.</div>'+h; }catch(e){ console.error('KDF 안내',e); } return h; }; window.kdRcptPreBody=kdRcptPreBody;
-  var pre0=kdRcptPre; kdRcptPre=async function(items,rows,rmap){ var res=await pre0.apply(this,arguments); try{ if(res==='go'){ KD_RCPT.nf={}; (rows||[]).forEach(function(r,i){ if(r&&(r[18]===''||r[18]==null)){ r[18]=KDF_PH; KD_RCPT.nf[i]=1; } }); var k=kdfNeed().length; if(k)try{ logAudit('📮 경동 접수 배송료 빈칸',k+'줄 — 임시 '+KDF_PH+'원으로 올리고 미리보기에서 입력 대기','',''); }catch(_e){} } }catch(e){ console.error('KDF 임시 배송료',e); } return res; }; window.kdRcptPre=kdRcptPre;
+  var body0=kdRcptPreBody; kdRcptPreBody=function(P){ var h=body0.apply(this,arguments); try{ var n=kdfNeed().length;
+      if(n)h='<div style="background:#fef3c7;border:1px solid #f59e0b;border-radius:8px;padding:7px 10px;margin-bottom:8px;font-size:13px;color:#78350f;line-height:1.5">⚠ 배송료를 몰라 <b>최소 운임 '+KDF_PH.toLocaleString()+'원</b>으로 넣은 줄 <b>'+n+'줄</b> — 그대로 올려도 되고, 바꾸려면 다음 화면(경동 미리보기)의 <b>배송료 고치기</b> 칸에서 바꾼 뒤 <b>[운임 바꿔 다시 올리기]</b>.</div>'+h;
+      setTimeout(kdfPrePaint,0); }catch(e){ console.error('KDF 안내',e); } return h; }; window.kdRcptPreBody=kdRcptPreBody;
+  var pre0=kdRcptPre; kdRcptPre=function(items,rows,rmap){ try{ KD_RCPT.nf={}; (rows||[]).forEach(function(r,i){ if(r&&(r[18]===''||r[18]==null)){ r[18]=KDF_PH; KD_RCPT.nf[i]=1; } }); }catch(e){ console.error('KDF 최소 운임',e); }
+    var p=pre0.apply(this,arguments); return Promise.resolve(p).then(function(res){ try{ var k=kdfNeed().length; if(res==='go'&&k)logAudit('📮 경동 접수 배송료 빈칸',k+'줄 — 최소 운임 '+KDF_PH+'원으로 올림','',''); }catch(_e){} return res; }); }; window.kdRcptPre=kdRcptPre;
   var fee0=kdRcptFeeEdit; kdRcptFeeEdit=function(inp){ var C=KD_RCPT.cur, ri=parseInt(inp&&inp.dataset&&inp.dataset.ri,10), v=parseInt(String((inp&&inp.value)||'').replace(new RegExp('[^0-9]','g'),''),10);
-    if(C&&KD_RCPT.nf&&KD_RCPT.nf[ri]&&(isNaN(v)||v<=0)){ inp.value=''; if(typeof stkToast==='function')stkToast('배송료를 숫자로 넣어 주세요'); return; }
     var r=fee0.apply(this,arguments); try{ if(C&&C.rows[ri]&&!isNaN(v)&&v>0){ var nm=C.rows[ri][10]; C.rows.forEach(function(x,k){ if(x[10]===nm&&KD_RCPT.nf)delete KD_RCPT.nf[k]; }); kdfPaint(); } }catch(e){ console.error('KDF 배송료 고침',e); } return r; }; window.kdRcptFeeEdit=kdRcptFeeEdit;
-  var pv0=kdRcptPreview; kdRcptPreview=function(){ var r=pv0.apply(this,arguments); try{ kdfPaint(true); }catch(e){ console.error('KDF 미리보기',e); } return r; }; window.kdRcptPreview=kdRcptPreview; }
+  var pv0=kdRcptPreview; kdRcptPreview=function(){ var r=pv0.apply(this,arguments); try{ kdfPaint(); }catch(e){ console.error('KDF 미리보기',e); } return r; }; window.kdRcptPreview=kdRcptPreview; }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){ setTimeout(kdfInstall,0); }); else setTimeout(kdfInstall,0);
-function kdfPaint(first){ var need=kdfNeed(), C=KD_RCPT&&KD_RCPT.cur; var btn=Array.from(document.querySelectorAll('button')).filter(function(x){ return /이대로 접수/.test(x.textContent); }).pop();
-  var old=document.getElementById('kdf-note'); if(old)old.remove(); if(!need.length||!C)return;
+/* 올리기 전 확인 표: 줄 차례 = 주문 차례대로 그 주문의 줄들(kdRcptPreBody와 같은 순서) · 배송료 = 6번째 칸 */
+function kdfPrePaint(){ try{ var P=KD_RCPT&&KD_RCPT.pre, need=kdfNeed(); if(!P||!need.length)return; var b=document.getElementById('kd-pre-body'); if(!b)return; var seq=[]; P.items.forEach(function(it,ii){ kdRcptPreIdx(P,ii).forEach(function(ri){ seq.push(ri); }); });
+    var trs=Array.from(b.querySelectorAll('table tr')).slice(1); trs.forEach(function(tr,k){ if(need.indexOf(seq[k])<0)return; var td=tr.children[5]; if(td&&!td.querySelector('.kdf-w'))td.insertAdjacentHTML('beforeend',kdfW()); }); }catch(e){ console.error('KDF 올리기 전 표시',e); } }
+function kdfPaint(){ var need=kdfNeed(), C=KD_RCPT&&KD_RCPT.cur;
+  var old=document.getElementById('kdf-note'); if(old)old.remove(); Array.from(document.querySelectorAll('input[data-ri]')).forEach(function(x){ var s=x.parentElement&&x.parentElement.querySelector('.kdf-w'); if(s)s.remove(); x.style.background=''; x.style.borderColor='#cbd5e1'; });
+  if(!need.length||!C)return;
   var ins=Array.from(document.querySelectorAll('input[data-ri]')), hit=0;
-  ins.forEach(function(x){ var k=parseInt(x.dataset.ri,10); if(need.indexOf(k)>=0){ hit++; x.style.background='#fef08a'; x.style.borderColor='#f59e0b'; x.placeholder='금액'; if(first)x.value=''; } });
-  var noBox=!C.rowMap||!hit;
+  ins.forEach(function(x){ var k=parseInt(x.dataset.ri,10); if(need.indexOf(k)>=0){ hit++; x.style.background='#fef08a'; x.style.borderColor='#f59e0b'; x.insertAdjacentHTML('afterend',kdfW()); } });
   var note=document.createElement('div'); note.id='kdf-note'; note.style.cssText='background:#fef3c7;border:1.5px solid #f59e0b;border-radius:8px;padding:8px 10px;margin-bottom:8px;font-size:13px;color:#78350f;line-height:1.5';
-  note.innerHTML=noBox?('배송료를 몰랐던 줄 <b>'+need.length+'줄</b>이 있는데, 줄 순서가 맞지 않아 여기서 배송료를 고칠 수 없어요. <b>[닫기]</b> 뒤 카드·줄에 배송료(또는 사이즈)를 넣고 처음부터 다시 접수해 주세요. 지금 표의 운임은 임시 '+KDF_PH.toLocaleString()+'원이라 접수를 잠갔어요.')
-    :('배송료를 몰랐던 줄 <b>'+need.length+'줄</b> — 노란 <b>배송료 고치기</b> 칸에 금액을 넣고 <b>[💰 운임 바꿔 다시 올리기]</b>를 누르면 <b>[이대로 접수]</b>가 풀려요. (지금 표의 운임합계는 임시 '+KDF_PH.toLocaleString()+'원으로 계산된 값)');
-  var tb=ins.length?ins[0].closest('table'):null, wrap=tb?tb.parentElement:null; if(wrap&&wrap.parentElement)wrap.parentElement.insertBefore(note,wrap); else if(btn&&btn.parentElement&&btn.parentElement.parentElement)btn.parentElement.parentElement.insertBefore(note,btn.parentElement);
-  if(btn){ btn.disabled=true; btn.style.opacity='.45'; btn.title=noBox?'배송료를 몰랐던 줄이 있어요 — 카드·줄에서 넣고 처음부터':'노란 칸에 배송료를 넣고 [운임 바꿔 다시 올리기]'; } }
+  note.innerHTML='⚠ 배송료를 몰라 <b>최소 운임 '+KDF_PH.toLocaleString()+'원</b>으로 올린 줄 <b>'+need.length+'줄</b>'+(hit?' — 노란 칸. 바꾸려면 금액을 넣고 <b>[💰 운임 바꿔 다시 올리기]</b>, 그대로면 바로 <b>[이대로 접수]</b>':' — 줄 순서가 맞지 않아 여기서는 못 바꿔요(그대로 접수하거나, 닫고 카드·줄에 배송료를 넣어 처음부터)');
+  var tb=ins.length?ins[0].closest('table'):null, wrap=tb?tb.parentElement:null; if(wrap&&wrap.parentElement)wrap.parentElement.insertBefore(note,wrap); else { var btn=Array.from(document.querySelectorAll('button')).filter(function(x){ return /이대로 접수/.test(x.textContent); }).pop(); if(btn&&btn.parentElement&&btn.parentElement.parentElement)btn.parentElement.parentElement.insertBefore(note,btn.parentElement); } }
 /* ▲KDF1204 */
+/* ▼PNY1204 (12/4 · 정본) 경동 송장 품목명 — 「사이즈 (P수) 수량 연도」 순서 · 이월은 [25년] — 호준님 12/4 "택배 송장에 품목명으로 등록되는 게 사이즈 수량 연도 이 순서로 나왔으면 좋겠다는 요청 · 당해 연도 즉 현재 기준으로 26년은 그냥 26년 · 26년이 아닌 이월 타이어인 경우 [25년] [24년] 이런 식으로 대괄호"
+   예) 전: 「[핑] 창 피렐리 P ZERO AS 245 40 20 26년 1」 → 후: 「… 245 40 20 1 26년」 · 이월: 「… 155 80 12 8P 2 [25년]」
+   ① 새 규칙 길(PNM1203 pnBuild — 핑·스팜·11번가·전화·온라인): 수량을 P수 뒤로, 연도를 맨 끝으로
+   ② 옛 길(거래처 카드·새 규칙이 못 만든 줄): 끝이 「연도 수량」이면 「수량 연도」로
+   올해 = 오늘 날짜의 해(getTodayISO) — 해가 바뀌면 그 전 해 것부터 대괄호. 2026처럼 네 자리여도 뒤 두 자리로. 54칸 줄이기 규칙은 그대로.
+   송장 붙이기(품목명 숫자 안에 사이즈 숫자가 들어 있는지)는 순서와 무관 — 확인함. */
+function pnyYear(yy){ var t=String(yy==null?'':yy).trim(); if(!t)return ''; var m=t.match(new RegExp('(?:^|[^0-9])(?:20)?([0-9]{2})(?![0-9])'))||t.match(new RegExp('^(?:20)?([0-9]{2})')); if(!m)return t; var cur=String((typeof getTodayISO==='function'?getTodayISO():new Date().toISOString()).slice(2,4));
+  return m[1]===cur?(m[1]+'년'):('['+m[1]+'년]'); }
+function pnyFix(nm){ var s=String(nm==null?'':nm); if(!s)return s;
+  var a=s.match(new RegExp('(^|[ ])((?:20)?[0-9]{2})년[ ]+([0-9]{1,3})$')); if(a)return s.slice(0,a.index)+a[1]+a[3]+' '+pnyYear(a[2]);   /* 옛 길: 「… 2025년 2」 → 「… 2 [25년]」 */
+  var b=s.match(new RegExp('(^|[ ])((?:20)?[0-9]{2})년$')); if(b)return s.slice(0,b.index)+b[1]+pnyYear(b[2]);   /* 수량 없이 연도로 끝남 */
+  return s; }
+function pnyInstall(){ if(window._pnyOn||typeof pnBuild!=='function'||!window._pnmWrapped||typeof dlvParcelName!=='function')return; window._pnyOn=true; var f0=pnBuild;
+  pnBuild=function(ab,mark,brand,pat,size,ply,yy,qty){ var q=String(qty==null?'':qty).trim(); var p2=[String(ply==null?'':ply).trim(),q].filter(Boolean).join(' ');
+    return f0.call(this,ab,mark,brand,pat,size,p2,pnyYear(yy),''); };
+  window.pnBuild=pnBuild;
+  var n0=dlvParcelName; dlvParcelName=function(c){ var nm=n0.apply(this,arguments); try{ if(c&&c._pname_fix)return nm; return pnyFix(nm); }catch(e){ console.error('PNY 품목명',e); return nm; } }; window.dlvParcelName=dlvParcelName; }
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){ setTimeout(pnyInstall,0); }); else setTimeout(pnyInstall,0);   /* PNM1203(품목명 새 규칙)이 먼저 바꾼 뒤에 감쌈 */
+/* ▲PNY1204 */
+/* ▼S8E1204 (12/4 · 정본) 편평비 80 생략 = 80 — 「155R12」「155 12」「155/80R12」「155 80 12」를 모든 비교에서 같은 사이즈로 — 호준님 12/4 "80을 표기해도 되고 안 해도 되고 대신 동일한 걸로 인지는 해 줘야 해 · 모든 타이어에서 · 특이 사이즈 형식들과 섞여서 오류가 나게 해서도 안 되고" → "모든 곳에서 같은 걸로"
+   s8Fix: 글 속 「폭 3자리(125~235·끝자리 5) + 인치 2자리(10~19)」만 「폭/80R인치」로 바꿔 줌. 앞에 영문·숫자·소수점이 붙은 숫자(H123·RF12·12.50)·완전한 사이즈(205 55 16)·연식(2025)·하중(104/102)은 그대로.
+   감싼 것(비교·짝짓기만): jhSzDigits(주문 줄 다시 맞추기·입고 같은 줄·송장 붙이기·사이즈 거르기) · jhLedgerScore(입고표 후보) · jhMatchStock(재고 자동 짝) · nxoSz(넥센·한국 전산 주문 대조) · matSzKeys(송장↔주문) · kdSize7(경동 같은 사람 접수 확인) · apmSizeKey(오토하이브 짝) · pxSzKey · tsrSizeFrom(보관) · rtrSzCore(실물타이어방) · stkParseSize(P수와 섞인 「155R12C 8P」→155 80 8, 「145R13 10P」→145 13 10으로 잘못 읽던 것)
+   그대로 둔 것: 시트 줄 열쇠(jhOrderKey — 사이즈 글자 그대로라 바꾸면 줄이 새로 생김) · 직배송 카드 열쇠(jhLineKey·omKey — DB raw_line에 저장된 값이라 예전 숫자 그대로 계산) · jhNsize가 내는 글자(시트 사이즈 칸 표기) — 단, jhNsize가 「195/70R15C 8P」처럼 C가 붙어 빈칸을 내던 것만 채움 */
+function s8Fix(t){ var s=String(t==null?'':t); if(!s)return s;
+  var re=new RegExp('[0-9]+(?:[.][0-9]+)?','g'), T=[], m; while((m=re.exec(s)))T.push({v:m[0],a:m.index,e:m.index+m[0].length});
+  var D3=new RegExp('^[0-9]{3}$'), D2=new RegExp('^[0-9]{2}$'), PRE=new RegExp('[A-Za-z0-9.*]'), GF=new RegExp('^ *[/ -] *$'), GB=new RegExp('^ *(?:Z?[Rr]|[/-])? *$'), G8=new RegExp('^ *(?:Z?[Rr]|[/-])? *$'), POST=new RegExp('^[A-BD-OQ-Za-bd-oq-z.]'), ins=[];
+  for(var i=0;i+1<T.length;i++){ var A=T[i], B=T[i+1], C=T[i+2]; if(!D3.test(A.v))continue; var pc=A.a>0?s.charAt(A.a-1):''; if(pc&&PRE.test(pc))continue;
+    var gab=s.slice(A.e,B.a);
+    if(D2.test(B.v)&&+B.v>=20&&+B.v<=95&&C&&D2.test(C.v)&&+C.v>=10&&+C.v<=26&&gab.length&&GF.test(gab)&&GB.test(s.slice(B.e,C.a))){ i+=2; continue; }   /* 완전한 사이즈 */
+    var w=+A.v, r=+B.v; if(!(w>=125&&w<=235&&w%10===5&&D2.test(B.v)&&r>=10&&r<=19))continue; if(!gab.length||gab.length>4||!G8.test(gab))continue;
+    if(POST.test(s.charAt(B.e)))continue;   /* 「195 15x…」 같은 것 · C(상용)·P는 됨 */
+    if(C&&D2.test(C.v)&&+C.v>=10&&+C.v<=26&&GB.test(s.slice(B.e,C.a))&&!(new RegExp('^ *[0-9]{1,2} *[Pp]').test(s.slice(B.e))))continue;   /* 숫자 셋이 이어지면 모름 */
+    ins.push({a:A.e,b:B.a}); i++; }
+  for(var k=ins.length-1;k>=0;k--)s=s.slice(0,ins[k].a)+'/80R'+s.slice(ins[k].b);
+  return s; }
+function s8Install(){ if(window._s8On)return; if(typeof jhSzDigits!=='function'||typeof jhNsize!=='function'||typeof stkParseSize!=='function')return; window._s8On=true;
+  var W8=function(nm,mk){ try{ var f=window[nm]; if(typeof f!=='function')return; var g=mk(f); window[nm]=g; }catch(e){ console.error('S8E 감싸기 '+nm,e); } };
+  /* jhNsize: 「…R15C 8P」 C 때문에 빈칸이던 것만 — 나오던 글자는 그대로 */
+  var ns0=jhNsize; jhNsize=function(x){ var r=ns0.apply(this,arguments); if(r)return r; try{ var t=String(x==null?'':x), t2=t.replace(new RegExp('([0-9]{2})[Cc](?![A-Za-z0-9])','g'),'$1 '); if(t2!==t)r=ns0.call(this,t2); }catch(e){} return r||''; }; window.jhNsize=jhNsize;
+  var sd0=jhSzDigits; window._s8SzDigits0=sd0; jhSzDigits=function(x){ var d=sd0.call(this,s8Fix(x)); if(d.length===5){ var w=+d.slice(0,3), r=+d.slice(3); if(w>=125&&w<=235&&w%10===5&&r>=10&&r<=19)d=d.slice(0,3)+'80'+d.slice(3); } return d; }; window.jhSzDigits=jhSzDigits;   /* 붙여 쓴 「15512」(거르기 칸)도 1558012로 */
+  var keep=function(f){ return function(){ var cur=jhSzDigits; jhSzDigits=sd0; window.jhSzDigits=sd0; try{ return f.apply(this,arguments); } finally{ jhSzDigits=cur; window.jhSzDigits=cur; } }; };   /* 저장된 열쇠는 예전 숫자로 */
+  if(typeof jhLineKey==='function'){ jhLineKey=keep(jhLineKey); window.jhLineKey=jhLineKey; }
+  if(typeof omKey==='function'){ omKey=keep(omKey); window.omKey=omKey; }
+  var ps0=stkParseSize; stkParseSize=function(x){ var r=ps0.apply(this,arguments); try{ if(typeof x==='string'||typeof x==='number'){ var s=String(x), t=s8Fix(s); if(t!==s){ var r2=ps0.call(this,t); if(r2&&r2[0]>=100&&r2[1]===80)return r2; } } }catch(e){} return r; }; window.stkParseSize=stkParseSize;
+  if(typeof jhLedgerScore==='function'){ var ls0=jhLedgerScore; jhLedgerScore=function(o,it){ var o2=o, i2=it; try{ o2=Object.assign({},o,{size:s8Fix(o&&o.size)}); i2=Object.assign({},it,{spec:s8Fix(it&&it.spec)}); }catch(e){ o2=o; i2=it; } return ls0.call(this,o2,i2); }; window.jhLedgerScore=jhLedgerScore; }
+  if(typeof jhMatchStock==='function'){ var ms0=jhMatchStock; jhMatchStock=function(u){ var cur=jhNsize, f8=function(x){ return cur(s8Fix(x)); }; jhNsize=f8; window.jhNsize=f8; try{ var u2=u; try{ u2=Object.assign({},u,{size:cur(s8Fix(u&&u.size))||(u&&u.size)}); }catch(e){} return ms0.call(this,u2); } finally{ jhNsize=cur; window.jhNsize=cur; } }; window.jhMatchStock=jhMatchStock; }
+  ['nxoSz','matSzKeys','kdSize7','apmSizeKey','pxSzKey','tsrSizeFrom'].forEach(function(nm){ W8(nm,function(f){ return function(x){ var a=Array.prototype.slice.call(arguments); a[0]=s8Fix(x); return f.apply(this,a); }; }); });  if(typeof rtrSzCore==='function'){ var rc0=rtrSzCore; rtrSzCore=function(r){ var x=rc0.apply(this,arguments); try{ if(r&&(!x||!x.length)){ var t=String(r.size||''), t2=s8Fix(t); if(t2!==t){ var y=rc0.call(this,{size:t2}); if(y&&y.length){ r._szc=y; return y; } } } }catch(e){} return x; }; window.rtrSzCore=rtrSzCore; } }
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){ setTimeout(s8Install,0); }); else setTimeout(s8Install,0);
+/* ▲S8E1204 */
+/* ▼CAR1204 (12/4 · 정본) 송장 메모 차종 — 핑 J열(세부정보) → 핑 상품 OE 칸 → 제품코드 전기차 표 · 차종 전부 + 승인 표시 — 호준님 12/4 "차종을 붙이는 출처는 핑에 있는 상품에 대한 정보 또는 · 표에 없으면 넘겨짚지 말고 시트에서 세부정보 그러니까 J열" → "차종은 다 붙이고 승인 표시도 메모에 남기고 · 대신 추가적인 내용이니까 메모에만"
+   메모 칸(경동 양식 24번째)에만 붙임 — 품목명·상품명·재고는 그대로.
+   ① 그 주문 줄의 핑 시트 세부정보(머리줄 「세부정보」로 읽은 use_note 「비고:」, 없으면 raw_cols[9]=J열)에서 차종 사전(12/4 J열 조사 70여 개)·승인 표시(GOE·MO·★·N0·T0·VOL·AO·LR·K1)
+   ② ①에 차종이 없으면 그 제품번호의 재고방 V2(ping_products) OE 칸에서 같은 사전으로 · 승인 표시는 ①②를 합침
+   ③ 그래도 차종이 없으면 예전 전기차 표(EVC_PNO — 제품코드가 있으면 그 표만, EVC1204)
+   CSi(콘티 흡음)는 승인 표시가 아니라 흡음이라 안 붙임(품목명 [EV 흡 런]에 이미 나옴).
+   읽기: 경동 접수·택배방 양식·직배송방 택배 양식을 만들기 직전에 그 줄들의 주문 줄·핑 상품을 DB에서 한 번 읽어 둠(못 읽으면 차종 없이 만들고 알림). */
+var EVJ={byId:{},byNo:{},oe:{}};
+var EVJ_CARS=[['그랜저 GN7','그랜[저져] *GN7|(^|[^A-Za-z0-9])GN7(?![0-9])|그랜[저져] *신형|신형 *그랜[저져]'],['그랜저','그랜[저져]'],['스포티지','스포티지'],['투싼','투싼|투산'],['싼타페','싼타페|산타페'],['카니발','카니발'],['스타리아','스타리아'],['쏘렌토','쏘렌토|쏘랜토|소렌토'],['코나','코나|KONA'],['레이','(^|[^가-힣]|뉴)레이(?![가-힣])'],['셀토스','셀토스'],
+  ['테슬라','테슬라|TESLA|(^|[^A-Za-z0-9])모델 *[3YXS](?![A-Za-z0-9])'],['아반떼','아반[떼테]'],['쏘나타','[소쏘]나타|(^|[^A-Za-z0-9])DN8(?![0-9])'],['토레스','토레스'],['캐스퍼','캐스퍼'],['스타렉스','스타렉스'],['렉스턴','렉스턴'],['봉고','봉고'],['포터','포터(?!블)'],['니로','니로'],['트랙스','트[랙렉]스'],['모닝','모닝'],['트레일블레이저','트레일 *블레이저'],['넥쏘','넥[쏘소]|NEXO'],['그랑콜레오스','그랑 *콜레오스'],['코란도','코란도'],['무쏘','무쏘'],['팰리세이드','[팰펠]리세이드'],
+  ['베뉴','베뉴'],['벨로스터','벨로스터'],['액티언','[엑액]티언'],['말리부','말리부'],['XM3','(^|[^A-Za-z0-9])XM3(?![0-9])'],['캡처','캡[쳐처]'],['디스커버리','디스커버리'],['모하비','모하비'],['인피니티','인피니티'],['익스페디션','익스페디션'],['타스만','타스만'],['티볼리','티볼리'],['이쿼녹스','이쿼녹'],['파나메라','파나메라'],['루비콘','루비콘|랭글러'],['어코드','어코드'],['엑센트','엑센트'],['카이엔','카이엔'],['쏘울','쏘울'],['ATTO3','ATTO *3'],['마이티','마이티'],['쏠라티','쏠라티'],['트랜짓','트랜짓'],['타이칸','타이칸'],['ID4','(^|[^A-Za-z0-9])ID[.]?4(?![0-9])'],['PV5','(^|[^A-Za-z0-9])PV5(?![0-9])'],
+  ['제네시스','제네시스'],['BMW','BMW'],['벤츠','벤츠'],['아우디','아우디'],['포르쉐','포르쉐'],['볼보','볼보'],['랜드로버','랜드로버|레인지로버']];
+var EVJ_NUM=[['아이오닉','(?:아이오닉|IONIQ) *([569])(?![0-9])'],['EV','(^|[^A-Za-z0-9])EV *([3-9])(?![0-9])'],['','(^|[^A-Za-z0-9])(GV?[6-9]0)(?![0-9])'],['K','(^|[^A-Za-z0-9])K([35789])(?![0-9A-Za-z])'],['QM','(^|[^A-Za-z0-9])QM([356])(?![0-9])'],['X','(^|[^A-Za-z0-9])X([1-7])(?![0-9A-Za-z])']];
+var EVJ_MARKS=[['GOE','(^|[^A-Za-z0-9])GOE(?![A-Za-z0-9])'],['MO','(^|[^A-Za-z0-9])(MO-S|MOE|MO1|MO)(?![A-Za-z0-9])'],['★','★|[*]'],['N0','(^|[^A-Za-z0-9])(N[0-9]|NO|ND0|NF0|NFO)(?![A-Za-z0-9.]| *FOAM)'],['T0','(^|[^A-Za-z0-9])(T0|TO|ELT)(?![A-Za-z0-9])'],['VOL','(^|[^A-Za-z0-9])VOL(?![A-Za-z0-9])'],['AO','(^|[^A-Za-z0-9])AO[+]?(?![A-Za-z0-9])'],['LR','(^|[^A-Za-z0-9])LR(?![A-Za-z0-9])'],['K1','(^|[^A-Za-z0-9])K1(?![A-Za-z0-9])']];
+function evjParse(t){ var s=String(t==null?'':t), C=[], M=[], m; if(!s.trim())return {cars:[],marks:[]};
+  var add=function(arr,name,at){ for(var i=0;i<arr.length;i++)if(arr[i].n===name)return; arr.push({n:name,at:at}); };
+  EVJ_CARS.forEach(function(e){ var r=new RegExp(e[1],'i'); m=r.exec(s); if(m)add(C,e[0],m.index); });
+  EVJ_NUM.forEach(function(e){ var r=new RegExp(e[1],'gi'); while((m=r.exec(s))){ var g=m[m.length-1]; add(C,e[0]+String(g).toUpperCase(),m.index); } });
+  var has=function(n){ return C.some(function(x){ return x.n===n; }); };
+  if(has('그랜저 GN7'))C=C.filter(function(x){ return x.n!=='그랜저'; });
+  if(C.some(function(x){ return new RegExp('^GV?[6-9]0$').test(x.n); }))C=C.filter(function(x){ return x.n!=='제네시스'; });
+  if(C.some(function(x){ return new RegExp('^X[1-7]$').test(x.n); }))C=C.filter(function(x){ return x.n!=='BMW'; });
+  EVJ_MARKS.forEach(function(e){ var r=new RegExp(e[1],'g'); while((m=r.exec(s))){ var g=m[m.length-1]||e[0]; if(e[0]==='★')g='★'; else if(e[0]==='N0')g=({NO:'N0',NFO:'NF0'})[g]||g; else if(e[0]==='T0')g=({TO:'T0'})[g]||g; else if(e[0]==='AO')g='AO'; else if(e[0]!=='MO')g=e[0]; add(M,g,m.index); } });
+  C.sort(function(a,b){ return a.at-b.at; }); M.sort(function(a,b){ return a.at-b.at; });
+  return {cars:C.map(function(x){ return x.n; }),marks:M.map(function(x){ return x.n; })}; }
+function evjRemark(o){ if(!o)return ''; var u=String(o.use_note||''), i=u.indexOf('비고:'); if(i>=0){ var t=u.slice(i+3), j=t.indexOf(' · '); t=(j>=0?t.slice(0,j):t).trim(); if(t)return t; } var rc=o.raw_cols; if(Array.isArray(rc)&&rc[9]!=null)return String(rc[9]).trim(); return ''; }
+function evjCode(o){ var c=String((o&&o.code)||'').trim(); if(!c&&typeof pingPno==='function'){ try{ c=pingPno(o)||''; }catch(e){} } return c; }
+function evjNoOf(c){ var k=String((c&&c.raw_line)||''); return k.indexOf('핑주문 ')===0?k.slice(4).trim():''; }
+function evjMemRows(){ var L=[]; try{ if(typeof PM!=='undefined'&&PM.rows)L=L.concat(PM.rows); }catch(e){} try{ if(typeof OM!=='undefined'&&OM.rows)L=L.concat(OM.rows); }catch(e){} return L; }
+function evjOrderOf(c){ if(!c)return null; var id=(c._plat==='핑')?String(c.id||''):'', no=(c.channel==='ping')?evjNoOf(c):'';
+  if(!id&&!no)return null; if(id&&EVJ.byId[id])return EVJ.byId[id]; if(no&&EVJ.byNo[no])return EVJ.byNo[no];
+  var L=evjMemRows(); for(var i=0;i<L.length;i++){ var o=L[i]; if(!o||o.platform!=='핑')continue; if(id&&String(o.id)===id)return o; if(no&&String(o.order_no||'').trim()===no)return o; } return null; }
+async function evjPrep(cards){ try{ var ids=[], nos=[], codes=[], err=[];
+    (cards||[]).forEach(function(c){ if(!c)return; var o=evjOrderOf(c); if(o){ var cd=evjCode(o); if(cd&&!(cd in EVJ.oe)&&codes.indexOf(cd)<0)codes.push(cd); return; } if(c._plat==='핑'&&c.id)ids.push(String(c.id)); else { var no=evjNoOf(c); if(no&&nos.indexOf(no)<0)nos.push(no); } var cc=String(c.code||'').trim(); if(cc&&!(cc in EVJ.oe)&&codes.indexOf(cc)<0)codes.push(cc); });
+    var keep=function(o){ EVJ.byId[String(o.id)]=o; var n=String(o.order_no||'').trim(); if(n&&!EVJ.byNo[n])EVJ.byNo[n]=o; var cd=evjCode(o); if(cd&&!(cd in EVJ.oe)&&codes.indexOf(cd)<0)codes.push(cd); };
+    for(var i=0;i<ids.length;i+=80){ var r=await sb.from('jonghap_orders').select('id,order_no,platform,raw_cols,use_note,code').in('id',ids.slice(i,i+80)); if(r.error)err.push(r.error.message); else (r.data||[]).forEach(keep); }
+    for(var k=0;k<nos.length;k+=80){ var r2=await sb.from('jonghap_orders').select('id,order_no,platform,raw_cols,use_note,code').eq('platform','핑').in('order_no',nos.slice(k,k+80)).order('id',{ascending:true}); if(r2.error)err.push(r2.error.message); else (r2.data||[]).forEach(keep); }
+    for(var j=0;j<codes.length;j+=80){ var part=codes.slice(j,j+80), r3=await sb.from('ping_products').select('code,extra').in('code',part).order('id',{ascending:true}); if(r3.error){ err.push(r3.error.message); continue; } part.forEach(function(cd){ if(!(cd in EVJ.oe))EVJ.oe[cd]=''; }); (r3.data||[]).forEach(function(p){ var x=p.extra, v=''; try{ if(typeof x==='string')x=JSON.parse(x); }catch(e){} if(x&&typeof x==='object')v=String(x.OE||x.oe||x['OE(Foam)']||'').trim(); var cd=String(p.code||'').trim(); if(v&&cd&&!EVJ.oe[cd])EVJ.oe[cd]=v; }); }
+    if(err.length)throw new Error(err[0]); }catch(e){ console.error('차종 메모 자료 읽기',e); try{ if(typeof kdLabelNote==='function')kdLabelNote('차종 메모용 자료(주문 줄·핑 상품)를 못 읽었어요 — 이번 송장 메모에 차종이 빠질 수 있어요 ('+String(e&&e.message||e).slice(0,60)+')','warn'); else if(typeof stkToast==='function')stkToast('차종 메모용 자료를 못 읽었어요 — 송장 메모에 차종이 빠질 수 있어요'); }catch(_e){} } }
+function evjMemo(c,nm){ var o=evjOrderOf(c), cars=[], marks=[], push=function(a,b){ b.forEach(function(x){ if(a.indexOf(x)<0)a.push(x); }); };
+  if(o){ var p=evjParse(evjRemark(o)); push(cars,p.cars); push(marks,p.marks); }
+  var cd=String((c&&c.code)||'').trim()||(o?evjCode(o):''); var oe=cd?String(EVJ.oe[cd]||''):'';
+  if(oe){ var q=evjParse(oe); if(!cars.length)push(cars,q.cars); push(marks,q.marks); }
+  if(!cars.length){ try{ var tire=String((c&&c.tire)||''), spec=String((c&&c.spec)||''); var ev=evcCar(cd?Object.assign({},c,{code:cd}):c,tire+' '+spec,pnSize(tire,spec)); if(ev){ if(ev==='EV'){ if(String(nm||'').indexOf('[EV ')<0)cars.push('EV용'); } else push(cars,String(ev).split('/')); } }catch(e){} }
+  return [cars.join('/'),marks.join(' ')].filter(Boolean).join(' '); }
+function evjInstall(){ if(window._evjOn)return; if(typeof dlvMemoExtra!=='function'||typeof kdRcptRun!=='function'||typeof dlvSrcOdd!=='function')return; window._evjOn=true;
+  dlvMemoExtra=function(c,nm){ var out=[]; try{ var car=evjMemo(c,String(nm||'')+((typeof PN_MARK!=='undefined'&&PN_MARK)?' '+PN_MARK:'')); if(car)out.push(car); }catch(e){ console.error('차종 메모',e); }
+    try{ var od=dlvSrcOdd(c&&c.src); if(od.length)out.push('출고지확인('+od.join(',')+')'); }catch(e){} return out.join(' '); }; window.dlvMemoExtra=dlvMemoExtra;
+  var kr0=kdRcptRun; kdRcptRun=async function(items){ try{ await evjPrep((items||[]).map(function(x){ return x&&x.card; })); }catch(e){} return kr0.apply(this,arguments); }; window.kdRcptRun=kdRcptRun;
+  if(typeof pmXlsx==='function'){ var px0=pmXlsx; pmXlsx=async function(){ try{ var C=pmCtx(); await evjPrep(C.rows.filter(function(o){ return C.chk[o.id]; }).map(pmPseudoCard)); }catch(e){} return px0.apply(this,arguments); }; window.pmXlsx=pmXlsx; }
+  if(typeof dlvParcelXlsx==='function'){ var dx0=dlvParcelXlsx; dlvParcelXlsx=async function(){ try{ await evjPrep(dlvListOf('parcel')); }catch(e){} return dx0.apply(this,arguments); }; window.dlvParcelXlsx=dlvParcelXlsx; } }
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){ setTimeout(evjInstall,0); }); else setTimeout(evjInstall,0);
+/* ▲CAR1204 */
+/* ▼RQH1204 (12/4 · 정본) 할인율 표 수량 할인 딱지(「20↑54」) — 마우스를 올리면 바로 설명 — 호준님 12/4 "마우스 올리면 바로 보이게 해 줘 · 기다리는 거 너무 오래 걸려"
+   브라우저 기본 설명(title)은 1초쯤 기다려야 떠서, 딱지에 마우스가 닿는 즉시 작은 설명 상자를 띄움. 딱지가 다시 그려져도(새 title) 그때마다 읽음. 내용은 그대로(「20개 이상이면 54%」). */
+function rqhTip(){ var d=document.getElementById('rqh-tip'); if(d)return d; d=document.createElement('div'); d.id='rqh-tip'; d.style.cssText='position:fixed;z-index:10000;display:none;max-width:260px;background:#1e1b4b;color:#fff;border-radius:7px;padding:6px 9px;font-size:12px;font-weight:700;line-height:1.55;box-shadow:0 6px 18px rgba(0,0,0,.25);pointer-events:none;white-space:normal'; document.body.appendChild(d); return d; }
+function rqhShow(g){ var t=g.getAttribute('title'); if(t){ g.setAttribute('data-rqh',t); g.removeAttribute('title'); } t=g.getAttribute('data-rqh')||''; if(!t)return; var d=rqhTip(); d.textContent=''; t.split(' · ').forEach(function(x){ var p=document.createElement('div'); p.textContent=x; d.appendChild(p); });
+  d.style.display='block'; var r=g.getBoundingClientRect(), w=d.offsetWidth, h=d.offsetHeight, x=Math.min(Math.max(6,r.left+r.width/2-w/2),window.innerWidth-w-6), y=r.top-h-6; if(y<6)y=r.bottom+6; d.style.left=x+'px'; d.style.top=y+'px'; }
+function rqhHide(){ var d=document.getElementById('rqh-tip'); if(d)d.style.display='none'; }
+(function(){ if(window._rqhOn)return; window._rqhOn=true;
+  document.addEventListener('mouseover',function(e){ var g=e.target&&e.target.closest?e.target.closest('.rqt-tag'):null; if(g)rqhShow(g); else rqhHide(); },true);
+  document.addEventListener('scroll',rqhHide,true); })();
+/* ▲RQH1204 */
 function jsrHas(v){ v=String(v||'').trim(); return v==='재고있음'||(/^\d+$/.test(v)&&+v>0); }
 /* ── 할인율 찾기: 한국 = ② 할인율마스터 한국본사전산 줄(M코드 > 사이즈 > 인치·P수·원산지 > 기본/계절/주문시기 · 수량 조건은 설명에만) · 넥센 = 기본DC가 기준 ── */
 function jsrRateOf(it){ if(!it.main2)return null;
