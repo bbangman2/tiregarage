@@ -30041,7 +30041,7 @@ function lzMore(k){ LZ[k]=lzSig(k); if(k==='om')omDrawBody(); else pmDrawBody();
 })();
 /* ▲AUK1202 */
 /* ▼VER1202 (12/2 호준님 "전부 다 테스트에") 지금 화면이 어느 판인지 방 목록 맨 아래에 보이고, 켜 둔 화면보다 새 판이 사이트에 올라오면 알려 줌(10분마다 + 화면으로 돌아올 때 · 파일 머리 정보만 물음) */
-var TG_BUILD='2026-12-05 NXQ1205';
+var TG_BUILD='2026-12-06 NXT1205';
 (function(){ if(window._verOn)return; window._verOn=1; var V={base:null,newer:false,busy:false,err:''}; window.TG_VER=V;
   var sigOf=async function(){ if(!/^https?:$/.test(location.protocol))return null; var r=await fetch(location.pathname+'?_v='+Date.now(),{method:'HEAD',cache:'no-store'}); if(!r||!r.ok)throw new Error('사이트 응답 '+(r?r.status:'없음'));
     var e=r.headers.get('etag')||'', l=r.headers.get('content-length')||'', m=r.headers.get('last-modified')||''; return (e||m||l)?(e+'|'+m+'|'+l):null; };
@@ -32595,6 +32595,654 @@ function nxqInstall(){ if(window._nxqOn)return; if(!window._nxsOn||typeof jsrCal
   var k0=jsrCheck; jsrCheck=async function(src){ if(src!=='nx')return k0.apply(this,arguments); NXQ.force=true; try{ return await k0.apply(this,arguments); } finally{ NXQ.force=false; } }; window.jsrCheck=jsrCheck; }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){ setTimeout(nxqInstall,0); }); else setTimeout(nxqInstall,0);
 /* ▲NXQ1205 */
+/* ▼CXA1205 (12/5 · 테스트) 취소 마지막 단계 = 「취소요청확정」 — 호준님 12/5 "취소는 마지막 단계에 취소요청확정이라고 써 주고 버튼도 확실히 눈에 띄게 만들어 줘 색상이나 표시 이런 거"
+   ① 크롬 기본 확인 창(「확인 / 취소」 — 여기서 「취소」가 '안 함'이라 헷갈림) 대신 우리 창: 빨간 머리 「🚫 … 주문 취소 요청」 · 단계 표시(① 내용 확인 › ② 취소요청확정 › ③ 보내는 중 › ④ 끝) · 주문 내용 · 「되돌릴 수 없어요」
+      · 큰 빨간 [🚫 취소요청확정] / 흰 [닫기 · 취소 안 함]. 처음 초점은 닫기(엔터로 잘못 안 나감) · Esc = 닫기 · 바깥을 눌러도 안 닫힘.
+   ② 확정을 누르면 같은 창에서 ⏳ 보내는 중(몇 초째) → 입고방 줄 물음(있을 때만) → ✅ 확정됨 / ⛔ 못 함 / ⚠ 결과 모름 까지 차례로. 보내는 중에 창을 닫아도 뒤에서 계속되고 끝나면 결과 창이 다시 뜸.
+   ③ 표 안의 [취소] 단추 → 빨간 바탕 흰 글씨 「🚫 취소」 · 주문 넣은 직후의 [↩ 잘못 넣었으면 바로 취소]도 빨간 바탕.
+   보내는 요청·주문 기록·입고방 취소 표시는 HKC1204·NXC1205·CXL1205와 똑같음 — 함수를 같은 내용으로 다시 적고 confirm·alert 자리만 이 창으로 바꿈.
+   한 번에 취소 하나만(다른 취소가 진행 중이면 「끝난 뒤에」). */
+var CXA={st:null,res:null,tm:null,t0:0,inb:null,own:0,seq:0,pass:0};
+var CXA_STEPS=['내용 확인','취소요청확정','보내는 중','끝'], CXA_NUM='①②③④', CXA_TRY=0;
+function cxaBegin(){ if(CXA.own){ stkToast('다른 취소를 처리하는 중이에요 — 끝난 뒤에 눌러 주세요'); return 0; } CXA.own=++CXA.seq; CXA.inb=null; return CXA.own; }
+function cxaTake(){ if(CXA.pass&&CXA.pass===CXA.own){ var p=CXA.pass; CXA.pass=0; return p; } return cxaBegin(); }
+function cxaStop(){ if(CXA.tm){ clearInterval(CXA.tm); CXA.tm=null; } }
+function cxaEnd(t){ if(!t||CXA.own!==t)return; CXA.own=0; if(CXA.res){ var r=CXA.res; CXA.res=null; try{ r(false); }catch(e){} } if(CXA.st&&CXA.st.kind!=='done'){ CXA.st=null; cxaStop(); cxaRender(); } }
+function cxaSteps(cur){ var h=''; for(var i=0;i<CXA_STEPS.length;i++){ var n=i+1, c=(cur===1?(n<=2?' on':''):(n<cur?' done':(n===cur?' on':''))); if(i)h+='<span class="ar">›</span>'; h+='<span class="s'+c+'">'+CXA_NUM.charAt(i)+' '+esc(CXA_STEPS[i])+'</span>'; } return '<div class="cxa-steps">'+h+'</div>'; }
+function cxaEl(){ return Math.max(0,Math.round((Date.now()-CXA.t0)/1000))+'초째'; }
+function cxaRender(){ var S=CXA.st, o=document.getElementById('cxa-ov'); if(!S){ if(o)o.remove(); return; }
+  if(!o){ o=document.createElement('div'); o.id='cxa-ov'; document.body.appendChild(o); }
+  var e=esc, tone=S.kind==='busy'?'busy':(S.tone||'red'), h='<div class="cxa-box t-'+tone+'" role="dialog" aria-modal="true"><div class="cxa-hd">'+e(S.title||'')+'</div>'+(S.step>0?cxaSteps(S.step):'<div style="height:6px"></div>')+'<div class="cxa-bd">';
+  if(S.head)h+='<div class="cxa-head">'+e(S.head)+'</div>';
+  if(S.lines&&S.lines.length)h+='<div class="cxa-lines">'+S.lines.map(function(t){ return '<div>'+e(t)+'</div>'; }).join('')+'</div>';
+  if(S.msg)h+='<div class="cxa-msg">'+e(S.msg)+'</div>';
+  if(S.note)h+='<div class="cxa-note">'+e(S.note)+'</div>';
+  if(S.warn)h+='<div class="cxa-warn">'+e(S.warn)+'</div>';
+  if(S.kind==='busy')h+='<div class="cxa-busy"><span class="cxa-spin"></span><b class="cxa-el">'+cxaEl()+'</b><span class="cxa-sm2">끝날 때까지 기다려 주세요</span></div>';
+  if(S.who)h+='<div class="cxa-who">'+e(S.who)+'</div>';
+  h+='</div><div class="cxa-ft">';
+  if(S.kind==='ask')h+='<button class="cxa-no" onclick="cxaAns(false)">'+e(S.noLab||'닫기 · 취소 안 함')+'</button><button class="cxa-ok'+(S.red?' red':'')+'" onclick="cxaAns(true)">'+e(S.okLab||'확인')+'</button>';
+  else if(S.kind==='wait')h+='<button class="cxa-ok'+(S.red?' red':'')+'" disabled>⏳ 처리 중…</button>';
+  else if(S.kind==='busy')h+='<span class="cxa-sm">창을 닫아도 뒤에서 계속돼요 — 끝나면 결과 창이 다시 떠요</span><button class="cxa-no" onclick="cxaHide()">창 닫기</button>';
+  else h+='<button class="cxa-ok" onclick="cxaHide()">닫기</button>';
+  o.innerHTML=h+'</div></div>'; o.style.display='flex';
+  if(S.kind==='ask'){ var b=o.querySelector('.cxa-no'); if(b){ try{ b.focus(); }catch(e2){} } } }
+function cxaSet(t,S){ if(!t||t!==CXA.own)return false; CXA.st=S; if(S.kind!=='busy')cxaStop(); cxaRender(); return true; }
+function cxaAsk(t,S){ if(!t||t!==CXA.own)return Promise.resolve(false); if(CXA.res){ var r0=CXA.res; CXA.res=null; try{ r0(false); }catch(e){} }
+  return new Promise(function(res){ S.kind='ask'; CXA.res=res; cxaSet(t,S); }); }
+function cxaAns(v){ var r=CXA.res; if(!r)return; CXA.res=null; if(v||(CXA.st&&CXA.st.inner)){ if(CXA.st){ CXA.st.kind='wait'; cxaRender(); } } else if(CXA.st){ CXA.st=null; cxaRender(); } r(!!v); }
+function cxaBusy(t,S){ S.kind='busy'; if(!cxaSet(t,S))return; CXA.t0=Date.now(); cxaStop(); CXA.tm=setInterval(function(){ var el=document.querySelector('#cxa-ov .cxa-el'); if(el)el.textContent=cxaEl(); },1000); }
+function cxaDone(t,S){ S.kind='done'; if(!cxaSet(t,S))return; CXA.own=0; }
+function cxaHide(){ var S=CXA.st; if(!S)return; if(S.kind==='ask'){ cxaAns(false); return; } if(S.kind==='busy'||S.kind==='wait'){ var o=document.getElementById('cxa-ov'); if(o)o.style.display='none'; return; } CXA.st=null; cxaRender(); }
+document.addEventListener('keydown',function(ev){ if(!CXA.st||ev.key!=='Escape')return; var o=document.getElementById('cxa-ov'); if(!o||o.style.display==='none')return; ev.preventDefault(); cxaHide(); });
+function cxaInbTxt(){ var I=CXA.inb; if(!I)return ''; if(!I.n)return '입고방: 이 주문으로 등록된 줄 없음';
+  if(I.kept)return '입고방: 줄 '+I.n+'개는 그대로 둠 — 입고방에서 직접 정리해 주세요';
+  return '입고방: 줄 '+I.done+'개 취소 표시함'+(I.skip?' · 건너뜀 '+I.skip+'개(이미 취소됐거나 남은 수량 없음)':'')+(I.bad?' · 못 한 줄 '+I.bad+'개(아래 안내)':''); }
+/* ── 한국타이어: hkcGo · hkcInb (HKC1204와 같은 내용 · 묻는 자리만 이 창) ── */
+async function cxaHkcGo(vb,rows,d,note){ if(!jsrOrdCan()){ alert('먼저 로그인하세요'); return; } if(JSR.ord.busy){ stkToast('처리하는 중이에요 — 한 번만 눌러 주세요'); return; }
+  var t=cxaTake(); if(!t)return;
+  try{ await cxaHkcFlow(t,vb,rows,d,note); }
+  catch(e){ console.error('CXA 한국 취소',e); JSR.ord.busy=''; cxaDone(t,{tone:'unk',step:4,title:'⚠ 화면 처리 중 오류가 났어요',head:'주문번호 '+vb,msg:'취소 요청이 나갔는지 모를 수 있어요 — 다시 누르기 전에 한국 전산 주문현황에서 먼저 확인하세요.'+String.fromCharCode(10)+String((e&&e.message)||e)}); try{ jsrOrdPaint(); }catch(e2){} }
+  finally{ cxaEnd(t); } }
+async function cxaHkcFlow(t,vb,rows,d,note){ var NL=String.fromCharCode(10), who=(me&&me.name)||'?', LN=rows.map(function(x){ return '· '+hkcLine(x); });
+  var yes=await cxaAsk(t,{red:true,step:1,title:'🚫 한국타이어 주문 취소 요청',head:'주문번호 '+vb,lines:LN,note:note||'',warn:'⚠ 한국 전산에서 취소한 주문은 되돌릴 수 없어요 — 다시 필요하면 새로 주문해야 해요.',who:'누르는 사람: '+who+' (주문 기록에 남아요)',okLab:'🚫 취소요청확정'});
+  if(!yes)return;
+  if(JSR.ord.busy){ cxaDone(t,{tone:'info',step:0,title:'다른 처리가 아직 안 끝났어요',msg:'아무것도 안 보냈어요 — 잠시 뒤 다시 눌러 주세요.'}); return; }
+  var pos=rows.map(function(x){ return String(x.POSNR); }), tgt='주문번호 '+vb, det=rows.map(hkcLine).join(NL);
+  JSR.ord.busy='hkc:'+vb+'|'+pos[0]; JSR.ord.err=''; jsrOrdPaint();
+  cxaBusy(t,{step:3,title:'⏳ 한국 전산에 취소 요청을 보내는 중…',head:'주문번호 '+vb,lines:LN,msg:'수집기가 ① 주문현황을 다시 읽고 ② 취소할 수 있는 줄인지 확인한 뒤 ③ 전산에 취소하고 ④ 다시 읽어 결과를 확인해요.'});
+  var j=null, fail='';
+  try{ j=await jsrOrdPost({act:'orderCancel',vbeln:String(vb),posnr:pos,date:String(d||''),by:(me&&me.name)||''},100);
+    if(j&&!j.ok&&j.needLogin){ cxaBusy(t,{step:3,title:'⏳ 한국 전산 로그인부터 하는 중…',head:'주문번호 '+vb,lines:LN,msg:'로그인이 풀려 있어서 아직 취소는 안 보냈어요. 로그인되면 바로 취소 요청을 보내요.'}); await stkOrdHkLogin();
+      cxaBusy(t,{step:3,title:'⏳ 한국 전산에 취소 요청을 보내는 중…',head:'주문번호 '+vb,lines:LN,msg:'로그인 끝 — 이제 취소 요청을 보내요.'}); j=await jsrOrdPost({act:'orderCancel',vbeln:String(vb),posnr:pos,date:String(d||''),by:(me&&me.name)||''},100); } }
+  catch(e){ fail=(e&&e.message)||String(e); }
+  JSR.ord.busy='';
+  if(!j){ JSR.ord.err='⚠ 취소 요청을 보냈는데 답을 못 받았어요('+fail+'). 취소됐는지 모릅니다 — 다시 누르지 말고 전산 주문현황에서 먼저 확인하세요.'; jsrOrdRec('한국타이어 주문 취소(답 못 받음 · 확인 필요)',tgt,det+NL+'사유: '+fail); jsrOrdPaint();
+    cxaDone(t,{tone:'unk',step:4,title:'⚠ 답을 못 받았어요 — 취소됐는지 모릅니다',head:'주문번호 '+vb,lines:LN,msg:'다시 누르지 말고 한국 전산 주문현황에서 먼저 확인하세요.'+NL+'('+fail+')'}); return; }
+  if(!j.ok){ var nf=/모르는 (주문 )?요청/.test(String(j.error||''));
+    JSR.ord.err=nf?'한국 수집기에 취소 기능이 아직 없어요 — 「시험_한국전산_주문취소_추가분_20261204.gs」를 넣고 새 버전으로 배포해 주세요(아무것도 안 보냄)':((j.unknown?'⚠ ':'')+'취소 못 했어요: '+(j.error||'이유 모름'));
+    if(!nf&&!j.off)jsrOrdRec(j.unknown?'한국타이어 주문 취소(결과 모름 · 확인 필요)':'한국타이어 주문 취소 실패',tgt,det+NL+'사유: '+String(j.error||'').slice(0,300));
+    jsrOrdPaint(); cxaDone(t,{tone:j.unknown?'unk':'no',step:4,title:j.unknown?'⚠ 결과를 모릅니다 — 전산에서 확인하세요':'⛔ 취소 못 했어요',head:'주문번호 '+vb,lines:LN,msg:JSR.ord.err}); return; }
+  await jsrOrdRec('한국타이어 주문 취소',tgt,det+(j.after?NL+'취소 뒤 전산에 남은 줄 '+j.after.length+'개':''));
+  var inb=''; try{ inb=await hkcInb(vb,rows); }catch(e){ inb='⚠ 입고방 줄 처리 중 오류 — 입고방에서 주문번호 '+vb+' 줄을 직접 확인하세요: '+((e&&e.message)||e); }
+  if(JSR.ord.res&&String(JSR.ord.res.vbeln)===String(vb))JSR.ord.res.hkcDone=true;
+  if(typeof stkToast==='function')stkToast('한국타이어 주문 '+vb+' 취소됨 ('+rows.length+'줄)');
+  if(inb)JSR.ord.err=inb;
+  var sm=[]; if(j.after)sm.push('전산에서 다시 읽어 보니 이 주문번호에 남은 줄 '+j.after.length+'개'); var it=cxaInbTxt(); if(it)sm.push(it); if(inb&&!(CXA.inb&&CXA.inb.kept))sm.push(inb); sm.push('주문 기록에 남겼어요(누가 · 언제 · 무엇)');
+  cxaDone(t,{tone:'ok',step:4,title:'✅ 취소 요청이 확정됐어요',head:'한국타이어 주문번호 '+vb+' — '+rows.length+'줄 취소',lines:LN,msg:sm.join(NL),who:'처리한 사람: '+who});
+  if(JSR.ord.tab==='list'){ var keep=JSR.ord.err; await jsrOrdList(); if(keep&&!JSR.ord.err)JSR.ord.err=keep; jsrOrdPaint(); } else jsrOrdPaint(); }
+async function cxaHkcInb(vb,rows){ var t=CXA.own, L=await jsrOrdInbLoad(), out=[], NL=String.fromCharCode(10), who=(me&&me.name)||'?';
+  rows.forEach(function(x){ var k=String(vb)+'|'+String(x.MATNR||''); L.filter(function(y){ return jsrOrdInbKey(y.hk)===k&&y.rem>0&&out.indexOf(y)<0; }).forEach(function(y){ y._q=parseInt(x.ORDERQTY,10)||0; out.push(y); }); });
+  CXA.inb={n:out.length,done:0,skip:0,bad:0,kept:false}; if(!out.length)return '';
+  var yes=await cxaAsk(t,{inner:true,tone:'inb',step:4,title:'✅ 한국 전산 취소 완료 — 입고방 줄 정리',head:'입고방에 이 주문(주문번호 '+vb+')으로 등록된 줄이 '+out.length+'개 있어요.',lines:out.map(function(y){ return '· '+String(y.date_str||'')+' 입고방 줄 · 제품코드 '+String((y.hk&&y.hk.code)||'')+' · 남은 '+y.rem+'개'; }),msg:'입고방 줄도 취소로 표시할까요? (입고방에서 고쳐 되돌릴 수 있어요)',okLab:'입고방에도 취소 표시',noLab:'그대로 두기 (입고방에서 직접)'});
+  if(!yes){ CXA.inb.kept=true; return '입고방에 주문번호 '+vb+' 줄이 남아 있어요 — 입고방에서 취소 표시해 주세요'; }
+  cxaBusy(t,{step:4,title:'⏳ 입고방 줄에 취소 표시하는 중…',head:'주문번호 '+vb+' · 입고방 줄 '+out.length+'개'});
+  var bad=[];
+  for(var i=0;i<out.length;i++){ var y=out[i];
+    try{ var r=await sb.from('items').select('id,qty,cancel_qty,out_qty,cancelled,logs').eq('id',y.id).maybeSingle(); if(r.error)throw r.error; var it=r.data; if(!it||it.cancelled){ CXA.inb.skip++; continue; }
+      var qty=parseInt(it.qty,10)||0, cq0=parseInt(it.cancel_qty,10)||0, rem=Math.max(0,qty-cq0-(parseInt(it.out_qty,10)||0)); var cq=Math.min(rem,y._q||rem); if(cq<=0){ CXA.inb.skip++; continue; }
+      var logs=(Array.isArray(it.logs)?it.logs:[]).slice(); var full=(cq0+cq>=qty);
+      logs.push({type:'cancel',text:'🚫 '+(full?'전체취소':cq+'개 취소')+' (한국타이어 전산 주문 '+vb+' 취소) -'+who,at:Date.now(),hkc:{vbeln:String(vb),qty:cq,cq0:cq0}});
+      var upd=full?{cancelled:true,cancel_qty:qty,logs:logs}:{cancel_qty:cq0+cq,logs:logs};
+      var u=await sb.from('items').update(upd).eq('id',it.id).select('id'); if(u.error)throw u.error; if(!(u.data&&u.data.length))throw new Error('바뀐 줄 없음');
+      CXA.inb.done++;
+      try{ await sb.from('audit_logs').insert({who:who,room:'입고방',action:'한타주문 줄 취소 표시',target:'주문번호 '+vb,before_val:'취소수량 '+cq0,after_val:'취소수량 '+(full?qty:cq0+cq),at:new Date().toISOString()}); }catch(e3){}
+    }catch(e){ CXA.inb.bad++; bad.push(String(y.id)+' '+((e&&e.message)||e)); } }
+  return bad.length?('⚠ 입고방 줄 '+bad.length+'개를 취소 표시 못 했어요 — 입고방에서 직접: '+bad.join(' / ')):''; }
+/* ── 넥센: nxcGo · nxcInb (NXC1205와 같은 내용 · 묻는 자리만 이 창) ── */
+async function cxaNxcGo(seq){ seq=String(seq||''); if(!seq)return; if(NXC.busy||NXO.busy){ stkToast('처리하는 중이에요'); return; }
+  var rows=((NXO.data&&NXO.data.rows)||[]).filter(function(r){ return String(r.seq||'')===seq; }); if(!rows.length){ alert('목록에서 그 주문을 못 찾았어요 — 새로 읽어 주세요'); return; }
+  var t=cxaTake(); if(!t)return;
+  try{ await cxaNxcFlow(t,seq,rows); }
+  catch(e){ console.error('CXA 넥센 취소',e); NXC.busy=''; cxaDone(t,{tone:'unk',step:4,title:'⚠ 화면 처리 중 오류가 났어요',msg:'취소 요청이 나갔는지 모를 수 있어요 — 다시 누르기 전에 넥센 주문조회에서 먼저 확인하세요.'+String.fromCharCode(10)+String((e&&e.message)||e)}); try{ nxoPaint(); }catch(e2){} }
+  finally{ cxaEnd(t); } }
+async function cxaNxcFlow(t,seq,rows){ var f=rows[0], NL=String.fromCharCode(10), who=(me&&me.name)||'?', tgt='넥센 주문 '+(f.no||('seq '+seq))+' ('+nxoIso(f.date)+')', LN=rows.filter(function(r){ return r.code; }).map(nxcLine), det=LN.join(NL);
+  var head='주문일 '+nxoIso(f.date)+' · '+String(f.type||'')+' · 지금 상태 '+String(f.stNm||'');
+  var yes=await cxaAsk(t,{red:true,step:1,title:'🚫 넥센 주문 취소 요청',head:head,lines:LN,note:'넥센은 주문 한 건이 통째로 취소돼요 (위 줄 전부).',warn:'⚠ 넥센에서 취소한 주문은 되돌릴 수 없어요 — 다시 필요하면 새로 주문해야 해요.',who:'누르는 사람: '+who+' (주문 기록에 남아요)',okLab:'🚫 취소요청확정'});
+  if(!yes)return;
+  if(NXC.busy||NXO.busy){ cxaDone(t,{tone:'info',step:0,title:'다른 처리가 아직 안 끝났어요',msg:'아무것도 안 보냈어요 — 잠시 뒤 다시 눌러 주세요.'}); return; }
+  NXC.busy=seq; NXC.err=''; nxoPaint();
+  cxaBusy(t,{step:3,title:'⏳ 넥센에 취소 요청을 보내는 중…',head:head,lines:LN,msg:'수집기가 넥센에서 이 주문을 다시 읽어 취소할 수 있는 상태인지(주문확정까지 · 재고부족) 확인한 뒤 취소해요.'});
+  var j=null, fail='';
+  try{ j=await nxrPost({act:'nxOrderCancel',seq:seq,date:String(f.date||''),by:who},150); }catch(e){ fail=(e&&e.message)||String(e); }
+  NXC.busy='';
+  if(!j){ NXC.err='⚠ 취소 요청을 보냈는데 답을 못 받았어요('+fail+'). 넥센 주문조회에서 취소됐는지 꼭 확인하세요.'; await nxrRec('넥센 주문 취소 결과 모름',tgt,det+NL+fail); nxoPaint();
+    cxaDone(t,{tone:'unk',step:4,title:'⚠ 답을 못 받았어요 — 취소됐는지 모릅니다',head:head,lines:LN,msg:'다시 누르지 말고 넥센 [주문조회 및 수정]에서 먼저 확인하세요.'+NL+'('+fail+')'}); return; }
+  if(j.ok&&j.sent){ NXC.done[seq]=1; var aft=j.after?(' · 지금 넥센 상태: '+(j.after.stNm||'')):''; await nxrRec('넥센 주문 취소',tgt,det+NL+'넥센 응답: '+(j.msg||'')+aft); stkToast('🚫 넥센 주문을 취소했어요');
+    var w=''; try{ w=await nxcInb(seq,rows); }catch(e2){ w='⚠ 입고방 줄 취소 표시 중 오류: '+((e2&&e2.message)||e2); } if(w)NXC.err=w;
+    var sm=[]; if(j.after&&j.after.stNm)sm.push('넥센에서 다시 읽어 보니 지금 상태: '+j.after.stNm); if(j.msg)sm.push('넥센 응답: '+j.msg); var it=cxaInbTxt(); if(it)sm.push(it); if(w&&!(CXA.inb&&CXA.inb.kept))sm.push(w); sm.push('주문 기록에 남겼어요(누가 · 언제 · 무엇)');
+    cxaDone(t,{tone:'ok',step:4,title:'✅ 취소 요청이 확정됐어요',head:'넥센 주문 '+(f.no||('seq '+seq))+' ('+nxoIso(f.date)+') — 주문 한 건 통째로 취소',lines:LN,msg:sm.join(NL),who:'처리한 사람: '+who});
+    nxoLoad(); return; }
+  if(j.sent){ NXC.err='넥센이 취소를 거절했어요: '+(j.msg||j.error||''); await nxrRec('넥센 주문 취소 거절',tgt,det+NL+(j.msg||j.error||'')); nxoPaint();
+    cxaDone(t,{tone:'no',step:4,title:'⛔ 넥센이 취소를 거절했어요',head:head,lines:LN,msg:String(j.msg||j.error||'')}); return; }
+  if(j.unknown){ NXC.err='⚠ '+(j.error||'결과 모름'); await nxrRec('넥센 주문 취소 결과 모름',tgt,det+NL+(j.error||'')); nxoPaint();
+    cxaDone(t,{tone:'unk',step:4,title:'⚠ 결과를 모릅니다 — 넥센에서 확인하세요',head:head,lines:LN,msg:String(j.error||'결과 모름')+NL+'다시 누르지 말고 넥센 [주문조회 및 수정]에서 먼저 확인하세요.'}); return; }
+  var m=String(j.error||'이유 모름'); NXC.err=(m.indexOf('모르는 요청')>=0?'넥센 수집기에 취소 기능이 아직 없어요 — 「넥센주문」 파일을 새 것으로 바꾸고 새 버전으로 배포해 주세요':m); nxoPaint();
+  cxaDone(t,{tone:'no',step:0,title:'⛔ 취소 못 했어요',head:head,lines:LN,msg:NXC.err+NL+'(넥센에 취소 요청이 나가지 않았어요)'}); }
+async function cxaNxcInb(seq,rows){ var t=CXA.own, NL=String.fromCharCode(10), who=(me&&me.name)||'?', M=[];
+  rows.forEach(function(r){ if(r._m&&M.indexOf(r._m)<0){ r._m._q=parseInt(r.cq,10)||parseInt(r.oq,10)||0; M.push(r._m); } });
+  CXA.inb={n:M.length,done:0,skip:0,bad:0,kept:false}; if(!M.length)return '';
+  var yes=await cxaAsk(t,{inner:true,tone:'inb',step:4,title:'✅ 넥센 취소 완료 — 입고방 줄 정리',head:'이 넥센 주문에 맞춰 둔 입고방 줄이 '+M.length+'개 있어요 (맞추기는 참고용 — 맞는지 봐 주세요).',lines:M.map(function(it){ return '· '+String(it.date_str||'')+' '+String(it.src||'')+' '+String(it.model||'')+' '+String(it.spec||'')+' '+nxoQty(it)+'개 (적은 사람 '+String(it.user_name||'?')+')'; }),msg:'입고방 줄도 취소로 표시할까요? (입고방에서 고쳐 되돌릴 수 있어요)',okLab:'입고방에도 취소 표시',noLab:'그대로 두기 (입고방에서 직접)'});
+  if(!yes){ CXA.inb.kept=true; return '입고방에 이 주문 줄이 남아 있을 수 있어요 — 입고방에서 확인해 주세요'; }
+  cxaBusy(t,{step:4,title:'⏳ 입고방 줄에 취소 표시하는 중…',head:'넥센 주문 · 입고방 줄 '+M.length+'개'});
+  var bad=[];
+  for(var i=0;i<M.length;i++){ var y=M[i];
+    try{ var r=await sb.from('items').select('id,qty,cancel_qty,out_qty,cancelled,logs').eq('id',y.id).maybeSingle(); if(r.error)throw r.error; var it=r.data; if(!it||it.cancelled){ CXA.inb.skip++; continue; }
+      var qty=parseInt(it.qty,10)||0, cq0=parseInt(it.cancel_qty,10)||0, rem=Math.max(0,qty-cq0-(parseInt(it.out_qty,10)||0)); var cq=Math.min(rem,y._q||rem); if(cq<=0){ CXA.inb.skip++; continue; }
+      var logs=(Array.isArray(it.logs)?it.logs:[]).slice(); var full=(cq0+cq>=qty);
+      logs.push({type:'cancel',text:'🚫 '+(full?'전체취소':cq+'개 취소')+' (넥센 전산 주문 '+seq+' 취소) -'+who,at:Date.now(),nxc:{seq:String(seq),qty:cq,cq0:cq0}});
+      var upd=full?{cancelled:true,cancel_qty:qty,logs:logs}:{cancel_qty:cq0+cq,logs:logs};
+      var u=await sb.from('items').update(upd).eq('id',it.id).select('id'); if(u.error)throw u.error; if(!(u.data&&u.data.length))throw new Error('바뀐 줄 없음');
+      CXA.inb.done++;
+      try{ await sb.from('audit_logs').insert({who:who,room:'입고방',action:'넥센 주문 줄 취소 표시',target:'넥센 주문 '+seq,before_val:'취소수량 '+cq0,after_val:'취소수량 '+(full?qty:cq0+cq),at:new Date().toISOString()}); }catch(e3){}
+    }catch(e){ CXA.inb.bad++; bad.push(String(y.id)+' '+((e&&e.message)||e)); } }
+  return bad.length?('⚠ 입고방 줄 '+bad.length+'개를 취소 표시 못 했어요 — 입고방에서 직접: '+bad.join(' / ')):''; }
+/* ── 대조 창·맞춰 보기에서 누른 한국 취소(CXL1205 cxHkGo와 같은 내용) — 전산에서 다시 읽는 동안도 이 창에 보여 주고, 끝의 alert는 뺌(결과는 이 창에) ── */
+async function cxaCxHkGo(vb,code,d){ if(!jsrOrdCan()){ alert('먼저 로그인하세요'); return; } if(CXL.busy||JSR.ord.busy){ stkToast('처리하는 중이에요'); return; } var key='hk|'+vb+'|'+code, NL=String.fromCharCode(10);
+  try{ if(!JSR.urls.hk){ var u=await jsrSetGet(JSR_SRC.hk.urlKey); JSR.urls.hk=(typeof u==='string')?u:''; } }catch(e0){}
+  if(!JSR.urls.hk){ alert('한국타이어 수집기 주소가 없어요 — 전산재고방에서 먼저 넣어 주세요'); return; }
+  var t=cxaBegin(); if(!t)return; var HD='주문번호 '+vb+(code?' · 제품코드 '+code:'');
+  try{ CXL.busy=key; cxRepaintAll();
+    cxaBusy(t,{step:1,title:'⏳ 한국 전산에서 이 주문을 다시 확인하는 중…',head:HD,msg:'저장해 둔 주문현황이라, 지금 정말 취소할 수 있는지 전산에서 새로 읽어 봐요. (아직 아무것도 안 보냄)'});
+    var t0=Date.parse(nxoIso(d)), days=Math.min(190,Math.max(3,isNaN(t0)?14:Math.ceil((Date.now()-t0)/86400000)+2)), j=null, err='';
+    try{ j=await jsrOrdPost({act:'orderList',q:String(vb),days:days,status:''},100); if(j&&!j.ok&&j.needLogin){ await stkOrdHkLogin(); j=await jsrOrdPost({act:'orderList',q:String(vb),days:days,status:''},100); } }catch(e){ err=(e&&e.message)||String(e); }
+    CXL.busy='';
+    if(!j||!j.ok){ cxRepaintAll(); cxaDone(t,{tone:'no',step:0,title:'⛔ 전산 주문현황을 못 읽었어요',head:HD,msg:'아무것도 안 보냈어요.'+NL+((j&&j.error)||err||'이유 모름')}); return; }
+    var all=(j.rows||[]).filter(function(r){ return String(r.VBELN)===String(vb); }), rows=all.filter(function(r){ return !code||String(r.MATNR||'')===String(code); });
+    if(!rows.length){ cxRepaintAll(); cxaDone(t,{tone:'info',step:0,title:'전산 주문현황에 그 줄이 안 보여요',head:HD,msg:'이미 취소됐거나 아직 반영 전(3분 간격)일 수 있어요. 아무것도 안 보냈어요.'}); return; }
+    var can=rows.filter(hkcCanRow); if(!can.length){ var why=cxHkWhy(rows[0]); CXL.why[key]=why; cxRepaintAll(); cxaDone(t,{tone:'info',step:0,title:'이 줄은 지금 취소할 수 없어요',head:HD+' — '+why,msg:'전산에서 방금 확인했어요 · 아무것도 안 보냈어요.'+NL+NL+'물건이 오면 바로 반품할 거면 표의 [↩ 반품 예정 표시]를 눌러 두세요.'}); return; }
+    var others=all.filter(function(r){ return rows.indexOf(r)<0&&hkcCanRow(r); }), stuck=rows.length-can.length, nt=[], cap=null, p0=jsrOrdPost; JSR.ord.err='';
+    if(others.length)nt.push('같은 주문번호의 다른 줄 '+others.length+'개는 그대로 둬요'); if(stuck>0)nt.push('취소 안 되는 줄 '+stuck+'개(출하 등)는 그대로 남아요');
+    jsrOrdPost=async function(b){ var r=await p0.apply(this,arguments); if(b&&b.act==='orderCancel')cap=r; return r; };
+    CXA.pass=t; try{ await hkcGo(vb,can,String(can[0].ORDERDATE||d||''),nt.join(' · ')); } finally{ jsrOrdPost=p0; CXA.pass=0; }
+    if(cap&&cap.ok){ CXL.done[key]={by:(me&&me.name)||'',at:new Date().toISOString()}; CXL.rec=null; }
+    cxRepaintAll(); }
+  catch(e){ console.error('CXA 대조 창 취소',e); CXL.busy=''; cxaDone(t,{tone:'unk',step:4,title:'⚠ 화면 처리 중 오류가 났어요',head:HD,msg:'다시 누르기 전에 한국 전산 주문현황에서 먼저 확인하세요.'+NL+String((e&&e.message)||e)}); try{ cxRepaintAll(); }catch(e2){} }
+  finally{ cxaEnd(t); } }
+async function cxaCxNxCmpGo(seq){ NXC.err=''; await nxcGo(seq); if(NXC.done[String(seq)])cmpPaint(); }
+/* ── 표 안의 [취소] 단추: 빨간 바탕 흰 글씨 ── */
+var _cxaBtn0=null;
+function cxaBtn(lab,attrs,red){ if(!red||!_cxaBtn0)return _cxaBtn0?_cxaBtn0(lab,attrs,red):''; var L=(lab==='취소')?'🚫 취소':lab; return '<button class="jsr-btn cxa-xbtn" '+attrs+'>'+L+'</button>'; }
+function cxaInstall(){ if(window._cxaOn)return; if(!window._cxlOn||typeof hkcGo!=='function'||typeof hkcInb!=='function'||typeof nxcGo!=='function'||typeof nxcInb!=='function'||typeof cxBtn!=='function'||typeof cxHkGo!=='function'||typeof cxNxCmpGo!=='function'){ if(++CXA_TRY<40)setTimeout(cxaInstall,250); else console.error('CXA1205 설치 못 함 — 취소 묶음(HKC1204·NXC1205·CXL1205)이 먼저 있어야 해요'); return; }
+  window._cxaOn=true;
+  hkcGo=cxaHkcGo; window.hkcGo=cxaHkcGo; hkcInb=cxaHkcInb; window.hkcInb=cxaHkcInb;
+  nxcGo=cxaNxcGo; window.nxcGo=cxaNxcGo; nxcInb=cxaNxcInb; window.nxcInb=cxaNxcInb;
+  cxHkGo=cxaCxHkGo; window.cxHkGo=cxaCxHkGo; cxNxCmpGo=cxaCxNxCmpGo; window.cxNxCmpGo=cxaCxNxCmpGo;
+  _cxaBtn0=cxBtn; cxBtn=cxaBtn; window.cxBtn=cxaBtn; }
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){ setTimeout(cxaInstall,0); }); else setTimeout(cxaInstall,0);
+(function(){ if(document.getElementById('cxa-css'))return; var s=document.createElement('style'); s.id='cxa-css';
+  s.textContent='#cxa-ov{position:fixed;left:0;top:0;right:0;bottom:0;z-index:2147483000;background:rgba(15,23,42,.58);display:flex;align-items:flex-start;justify-content:center;padding:6vh 10px 10px;overflow:auto}'
+  +'.cxa-box{width:min(580px,96vw);background:#fff;border-radius:14px;box-shadow:0 18px 50px rgba(0,0,0,.45);overflow:hidden;font-size:14px;color:#0f172a;border-top:8px solid #dc2626;text-align:left}'
+  +'.cxa-box.t-ok,.cxa-box.t-inb{border-top-color:#059669}.cxa-box.t-unk{border-top-color:#f59e0b}.cxa-box.t-busy{border-top-color:#2563eb}.cxa-box.t-info{border-top-color:#64748b}'
+  +'.cxa-hd{padding:14px 18px 6px;font-size:19px;font-weight:900;color:#b91c1c}.t-ok .cxa-hd,.t-inb .cxa-hd{color:#047857}.t-unk .cxa-hd{color:#b45309}.t-busy .cxa-hd{color:#1d4ed8}.t-info .cxa-hd{color:#334155}'
+  +'.cxa-steps{display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding:2px 18px 10px;font-size:12px}.cxa-steps .s{padding:3px 9px;border-radius:999px;background:#f1f5f9;color:#94a3b8;font-weight:700}'
+  +'.cxa-steps .s.done{background:#e2e8f0;color:#475569}.cxa-steps .s.on{background:#0f172a;color:#fff}.t-red .cxa-steps .s.on{background:#dc2626}.t-ok .cxa-steps .s.on,.t-inb .cxa-steps .s.on{background:#059669}.t-busy .cxa-steps .s.on{background:#2563eb}.cxa-steps .ar{color:#cbd5e1;font-weight:900}'
+  +'.cxa-bd{padding:4px 18px 12px;line-height:1.6}.cxa-head{font-weight:900;font-size:15px}.cxa-lines{margin:6px 0;padding:8px 10px;border:1px solid #e2e8f0;border-radius:9px;background:#f8fafc;font-weight:700}'
+  +'.cxa-msg{white-space:pre-wrap;margin-top:6px}.cxa-note{margin-top:6px;color:#475569;font-size:13px}.cxa-warn{margin-top:8px;padding:8px 10px;border-radius:9px;background:#fef2f2;border:1.5px solid #fca5a5;color:#b91c1c;font-weight:800}.cxa-who{margin-top:8px;font-size:12px;color:#64748b}'
+  +'.cxa-busy{margin-top:10px;display:flex;align-items:center;gap:8px;font-size:15px;color:#1d4ed8}.cxa-sm2{font-size:12.5px;color:#64748b}.cxa-spin{width:18px;height:18px;border-radius:50%;border:3px solid #bfdbfe;border-top-color:#2563eb;animation:cxaspin 1s linear infinite;display:inline-block;flex:none}@keyframes cxaspin{to{transform:rotate(360deg)}}'
+  +'.cxa-ft{display:flex;gap:10px;align-items:center;justify-content:flex-end;padding:12px 18px 16px;border-top:1px solid #e2e8f0;background:#f8fafc;flex-wrap:wrap}.cxa-sm{flex:1;font-size:12px;color:#64748b;min-width:180px}'
+  +'.cxa-no{height:42px;border-radius:10px;border:1.5px solid #cbd5e1;background:#fff;color:#334155;font-weight:800;font-size:14px;padding:0 16px;cursor:pointer;font-family:inherit}'
+  +'.cxa-ok{height:42px;border-radius:10px;border:0;background:#0f172a;color:#fff;font-weight:900;font-size:14.5px;padding:0 18px;cursor:pointer;font-family:inherit}.t-inb .cxa-ok{background:#047857}'
+  +'.cxa-ok.red{height:52px;background:#dc2626;font-size:17.5px;padding:0 26px;box-shadow:0 4px 14px rgba(220,38,38,.45);letter-spacing:.5px;border:2px solid #991b1b}.cxa-ok.red:hover{background:#b91c1c}.cxa-ok:disabled,.cxa-no:disabled{opacity:.55;cursor:default}'
+  +'.jsr-btn.cxa-xbtn{height:28px;padding:0 11px;font-size:12.5px;background:#dc2626;border:1.5px solid #991b1b;color:#fff;font-weight:900;border-radius:8px;box-shadow:0 1px 4px rgba(185,28,28,.35);cursor:pointer}.jsr-btn.cxa-xbtn:hover{background:#b91c1c}.jsr-btn.cxa-xbtn:disabled{opacity:.45;cursor:default}'
+  +'#jsr-ord .hkc-undo .jsr-btn,#nxr-ov button[onclick^=nxcFromOrder]{background:#dc2626!important;border-color:#991b1b!important;color:#fff!important}'
+  +'@media (max-width:640px){.cxa-ft{flex-direction:column-reverse;align-items:stretch}.cxa-ok,.cxa-no{width:100%}.cxa-hd{font-size:17px}}';
+  document.head.appendChild(s); })();
+/* ▲CXA1205 */
+/* ▼OHC1205 (12/5 · 테스트) 주문 기록에 취소도 · 어디서든 주문·취소 — 호준님 12/5 "주문만?에도 취소가 보이게? 어디서든 취소 주문 둘 다 가능하게 하고 싶은 거야"
+   ① 한국 📜 주문 기록: 「주문만」 → 「주문 · 취소」(주문과 취소 기록을 같이 · 취소는 빨간 🚫). 「전부」는 그대로.
+   ② 한국 주문 기록의 주문 줄마다(31일 안) [🚫 취소] — 그 주문을 전산에서 새로 읽어 지금 취소할 수 있는 줄만 「취소요청확정」 창으로(못 하면 이유만 · 아무것도 안 보냄). 취소 기록이 있으면 「🚫 취소 기록 · 누가 · 언제」도 같이.
+   ③ 넥센 주문 창: 탭 줄에 [📋 넥센 주문현황 · 취소](넥센 주문현황을 새로 읽어 엶 — 주문마다 [🚫 취소]) · 「넣은 주문 기록」의 들어간 주문 줄마다 [🚫 취소하러 가기](그 날짜가 들어가게 주문현황을 엶).
+   ④ 한국 주문이 들어간 뒤 나오는 「취소·수정은 전산 화면에서(메신저에는 취소가 없어요)」 → 지금 맞는 말로.
+   ⑤ 넥센 「넣은 주문 기록」의 때 칸: 수집기가 세계 표준시(…Z)로 적는데 그대로 잘라 보여 줘서 9시간 이르게 보였음(수집기 코드 at: new Date().toISOString() 확인 · 시험에서 재현) → 한국 시각으로. */
+var OHC_DAYS=31;
+function ohcIsOrd(a){ return /^한국타이어 전산 주문([(]|$)/.test(a); }
+function ohcIsCan(a){ return String(a).indexOf('한국타이어 주문 취소')===0; }
+function ohcWhen(at){ var d=new Date(at); return isNaN(d)?String(at||''):((d.getMonth()+1)+'/'+d.getDate()+' '+(d.getHours()<10?'0':'')+d.getHours()+':'+(d.getMinutes()<10?'0':'')+d.getMinutes()); }
+function ohcYmd(at){ var t=Date.parse(at||''); if(isNaN(t))return ''; return new Date(t+9*3600000).toISOString().slice(0,10).split('-').join(''); }
+function ohcHistHtml(){ var O=JSR.ord, H=O.hist, busy=!!O.busy, f=O.histF||'ord';
+  var chip=function(k,l){ return '<button class="jsr-btn" style="height:30px'+(f===k?';background:#0f172a;color:#fff;border-color:#0f172a':'')+'" data-k="'+k+'" onclick="JSR.ord.histF=this.dataset.k;jsrOrdPaint()">'+l+'</button>'; };
+  var h='<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:10px">'+chip('ord','주문 · 취소')+chip('all','전부(잠금·입고방 등록·실패 포함)')+'<button class="jsr-btn pri" style="height:30px" '+(busy?'disabled ':'')+'onclick="jsrOrdHistLoad()">'+(O.busy==='hist'?'⏳ 읽는 중…':'↻ 새로 고침')+'</button><span style="font-size:11.5px;color:#64748b">메신저에서 넣은 주문·취소는 누가·언제·무엇을 했는지 여기에 전부 남아요(최근 300건 · 11/12부터). 주문 줄의 [🚫 취소]는 전산에서 지금 상태를 다시 읽어, 취소할 수 있는 줄만 물어봐요. 전산에서 직접 넣은 주문은 [📋 주문현황]에서.</span></div>';
+  if(!H)return h+'<div style="padding:16px 4px;color:#64748b">'+(busy?'기록을 읽는 중…':'[새로 고침]을 누르면 기록을 읽어 옵니다.')+'</div>';
+  var canRec={}; H.rows.forEach(function(x){ if(String(x.action||'')==='한국타이어 주문 취소'){ var tg=String(x.target||''); if(!canRec[tg])canRec[tg]=x; } });
+  var R=H.rows.filter(function(x){ var a=String(x.action||''); return f==='all'||ohcIsOrd(a)||ohcIsCan(a); }); if(!R.length)return h+'<div style="padding:16px 4px;color:#64748b">아직 기록이 없어요.</div>';
+  h+='<div style="overflow:auto;max-height:62vh;margin-top:8px;border:1px solid #e2e8f0;border-radius:8px"><table style="margin-top:0;font-size:12.5px"><tr><th style="white-space:nowrap">언제</th><th>누가</th><th>무엇</th><th>주문번호</th><th>내용</th></tr>'+R.map(function(x){ var a=String(x.action||''), ok=(a==='한국타이어 전산 주문'), cn=ohcIsCan(a), bad=/확인 필요|답 못 받음|실패/.test(a);
+      var bg=bad?'#fef2f2':(cn?'#fff1f2':(ok?'':'#f8fafc')), col=bad?'#b91c1c':(cn?'#be123c':(ok?'#15803d':'#475569')), lab=a.replace('한국타이어 전산 ','').replace('한국타이어 ','');
+      var vb=String(x.target||'').replace('주문번호 ',''), act='';
+      if(ok&&/^[0-9]{6,12}$/.test(vb)){ var cr=canRec[String(x.target||'')], t=Date.parse(x.at||''), recent=!isNaN(t)&&(Date.now()-t)<=OHC_DAYS*86400000;
+        if(cr)act+='<div style="font-size:11px;color:#be123c;font-weight:800;margin-top:3px">🚫 취소 기록 · '+esc(cr.who||'')+' '+esc(ohcWhen(cr.at))+'</div>';
+        if(recent)act+='<div style="margin-top:4px"><button class="jsr-btn cxa-xbtn" style="height:26px;font-size:12px;padding:0 9px" '+(busy?'disabled ':'')+'data-vb="'+esc(vb)+'" data-d="'+esc(ohcYmd(x.at))+'" onclick="ohcHkGo(this.dataset.vb,this.dataset.d)" title="전산에서 이 주문을 새로 읽어, 지금 취소할 수 있는 줄만 물어봐요">🚫 '+(cr?'남은 줄 취소':'취소')+'</button></div>'; }
+      return '<tr'+(bg?' style="background:'+bg+'"':'')+'><td style="white-space:nowrap">'+esc(ohcWhen(x.at))+'</td><td style="white-space:nowrap"><b>'+esc(x.who||'')+'</b></td><td style="white-space:nowrap;font-weight:800;color:'+col+'">'+(cn?'🚫 ':'')+esc(lab)+'</td><td style="white-space:nowrap"><b>'+esc(vb)+'</b>'+act+'</td><td style="white-space:pre-wrap;line-height:1.45">'+esc(String(x.after_val||''))+'</td></tr>'; }).join('')+'</table></div>';
+  return h; }
+async function ohcHkGo(vb,d){ if(typeof cxHkGo!=='function'){ alert('취소 묶음이 아직 안 들어와 있어요'); return; } await cxHkGo(String(vb),'',String(d||''));
+  try{ if(JSR.ord.open&&JSR.ord.tab==='hist'&&!JSR.ord.busy)await jsrOrdHistLoad(); }catch(e){ console.error('OHC 기록 다시 읽기',e); } }
+/* 넥센 주문 창 */
+function ohcNxList(){ if(typeof nxcFromOrder==='function')nxcFromOrder(); }
+function ohcNxGo(d){ if(typeof cxNxOpen==='function')cxNxOpen(d); else ohcNxList(); }
+function ohcNxPost(){ var o=document.getElementById('nxr-ov'); if(!o)return;
+  if(!o.querySelector('.ohc-nxl')){ var tabs=o.querySelectorAll('button[onclick*=nxrTab]'); var last=tabs.length?tabs[tabs.length-1]:null; if(last){ var b=document.createElement('button'); b.className='ohc-nxl'; b.textContent='📋 넥센 주문현황 · 취소'; b.title='넥센 주문현황을 새로 읽어 열어요 — 주문마다 [🚫 취소] (입고방 대조도 같이)'; b.setAttribute('onclick','ohcNxList()'); last.parentNode.insertBefore(b,last.nextSibling); } }
+  if(NXR.tab==='log'){ var LG=(NXR.st&&NXR.st.log)||[], tb=o.querySelector('table'); if(!tb||tb.getAttribute('data-ohc'))return; var trs=tb.querySelectorAll('tr'); if(trs.length!==LG.length+1)return; tb.setAttribute('data-ohc','1');
+    LG.forEach(function(g,i){ var c0=trs[i+1].firstElementChild, t0=Date.parse(g.at||''); if(c0&&!isNaN(t0))c0.textContent=kstMDHMof(g.at); if(!g.ok)return; var td=trs[i+1].lastElementChild; if(!td)return; var t=Date.parse(g.at||''); if(isNaN(t)||(Date.now()-t)>OHC_DAYS*86400000)return; var d=new Date(t+9*3600000).toISOString().slice(0,10);
+      var w=document.createElement('div'); w.style.marginTop='4px'; w.innerHTML='<button class="jsr-btn cxa-xbtn" style="height:24px;font-size:11.5px;padding:0 8px" data-d="'+d+'" onclick="ohcNxGo(this.dataset.d)" title="넥센 주문현황을 그 날짜가 들어가게 새로 읽어 열어요 — 그 주문의 [🚫 취소]">🚫 취소하러 가기</button>'; td.appendChild(w); }); } }
+var OHC_TRY=0; function ohcInstall(){ if(window._ohcOn)return; if(!window._cxaOn||typeof jsrOrdHistHtml!=='function'||typeof nxrPaint!=='function'||typeof jsrOrdPaint!=='function'){ if(++OHC_TRY<40)setTimeout(ohcInstall,250); else console.error('OHC1205 설치 못 함 — CXA1205가 먼저 있어야 해요'); return; }
+  window._ohcOn=true; jsrOrdHistHtml=ohcHistHtml; window.jsrOrdHistHtml=ohcHistHtml;
+  var n0=nxrPaint; nxrPaint=function(){ var r=n0.apply(this,arguments); try{ ohcNxPost(); }catch(e){ console.error('OHC 넥센 주문 창',e); } return r; }; window.nxrPaint=nxrPaint;
+  var p0=jsrOrdPaint; jsrOrdPaint=function(){ var r=p0.apply(this,arguments); try{ var ds=document.querySelectorAll('#jsr-ord .ok div'); for(var i=0;i<ds.length;i++){ if(!ds[i].children.length&&String(ds[i].textContent||'').indexOf('메신저에는 취소가 없어요')>=0){ ds[i].textContent='잘못 넣었으면 아래 [↩ 잘못 넣었으면 바로 취소] 또는 [📋 주문현황] 줄의 [🚫 취소]로 취소할 수 있어요(접수·처리중일 때만 · 「취소요청확정」을 눌러야 나가요). 수정은 전산 화면에서.'; } } }catch(e){ console.error('OHC 안내 글',e); } return r; }; window.jsrOrdPaint=jsrOrdPaint; }
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){ setTimeout(ohcInstall,0); }); else setTimeout(ohcInstall,0);
+(function(){ if(document.getElementById('ohc-css'))return; var s=document.createElement('style'); s.id='ohc-css';
+  s.textContent='.ohc-nxl{height:32px;border-radius:8px;border:1.5px solid #fca5a5;background:#fff;color:#b91c1c;font-weight:800;font-size:13px;padding:0 12px;cursor:pointer;font-family:inherit}.ohc-nxl:hover{background:#fef2f2}';
+  document.head.appendChild(s); })();
+/* ▲OHC1205 */
+/* ▼UIW1205 (12/5 · 테스트) 전산재고방 한국·넥센 단추 자리 같게 · 표 너비 줄이기 · 주황 8칸 한 칸으로 — 호준님 12/5 "한국에서 눌렀을 때 넥센에서 눌렀을 때 버튼 위치를 동일하게 하는 게 직관적이지 않겠어 이름은 다르더라도? / 표의 너비가 과하게 넓은 것들은 좀 줄여서 한눈에 들어오는 게 좋은데 / 선주문부터 장기재고까지의 내용이 이렇게 보이는 방법 말고는 없나?" → 주황 칸은 안 A(한 칸에 0이 아닌 것만)
+   ① 넥센도 한국과 같은 모양의 「담은 것」 줄(파랑) · 상품마다 ✕ · [비우기] · [🛒 넥센 주문하기 (n개) →]. 맨 위 파란 「넥센 주문」 띠는 감춤(그 띠의 [주문 창 열기]는 → 담은 게 없을 때 줄 안의 [넣은 주문 기록]).
+   ⑥ (12/5 오후 호준님 "한국누르면 한국주문 넥센누르면 넥센주문 이렇게보이든가 아니면 애시당초 고정적으로 둘다 계속 담긴걸 보여주든가해야지" → 고르신 것 「늘 둘 다, 같은 자리」) 어느 탭이든(한국·넥센·썬베이·아파치·핑·통합 / 검색·재고표) 검색 칸 바로 아래에 한국 줄 → 넥센 줄을 늘 둘 다 · 두 줄을 한 묶음으로 화면 위에 붙어 따라오게 · 비어 있으면 얇은 한 줄(「한국 담은 것 없음」 · 주문하기 단추는 담으면 나옴). 전에는 한국 줄은 「● 한국」 결과 아래, 넥센 줄은 「● 넥센」 결과 아래라 탭마다 자리가 달랐음.
+   ② 담은 넥센 상품은 한국처럼 [− n개 +](파랑) · 그 표 줄도 파랗게. 한국 줄의 [🛒 주문하기] → [🛒 한국 주문하기](두 줄이 같이 보일 때 헷갈리지 않게).
+   ③ 한국 재고표의 [담기] 칸을 맨 오른쪽 끝으로(넥센과 같은 자리 · 오른쪽에 붙어 따라옴). 전에는 주황 8칸 앞이라 오른쪽에 붙은 「장기재고」 칸에 가려졌음(시험에서 재현).
+   ④ 한국·넥센 재고표 너비: 브랜드 칸 없앰(라우펜처럼 다른 브랜드만 패턴 앞에 작게) · 상품명은 패턴 아래 작은 글씨(넥센 상품명은 사이즈·규격·패턴을 이어 붙인 것이라 뺌 — 카드도 원래 안 보여 줌 · 패턴에 마우스를 올리면 보임) · 규격은 사이즈 아래 작은 글씨(4P가 아니면 P수는 사이즈 바로 옆에 굵게) · 칸 여백 조금 줄임.
+   ⑤ 주황 8칸(선주문~장기재고) → 한 칸 「선주문~장기재고」에 0이 아닌 것만(예: 전사물류 292 · 공장 1,208), 다 0이면 「—」, 지난 결과라 자료가 없으면 「자료 없음」. 마우스를 올리면 8칸 전부. 한국 재고표·「다른 브랜드」 표 둘 다. 카드의 주황 상자는 그대로.
+   숫자·계산·저장은 하나도 안 바꿈(그려진 표만 다시 배치). 정렬은 패턴·사이즈 머리로 그대로(브랜드·상품명·규격 정렬은 없어짐). 썬베이·아파치·핑 표는 그대로. */
+var UIW_EX=['선주문(관할)','선주문(전사)','전사물류','제주물류','공장','공장(수출)','금주생산','장기'];
+function uiwThTxt(c){ return String(c.textContent||'').replace(' ▲','').replace(' ▼','').trim(); }
+function uiwColIdx(tr){ var m={}; [].forEach.call(tr.cells,function(c,i){ m[uiwThTxt(c)]=i; }); return m; }
+function uiwExHtml(it){ var x=it&&it.ex, NL=String.fromCharCode(10), full=[], parts=[];
+  HKV_COL.forEach(function(c,i){ var v=hkvVal(it,c[0]); full.push(c[1]+' '+v); if(v!=='—'&&v!=='0')parts.push('<span class="uiw-ex"><i>'+UIW_EX[i]+'</i> <b>'+v+'</b></span>'); });
+  var note=(!x||!x.full)?'아래 칸 자료 없음 — 지난 결과예요. 다시 조회하면 나옵니다.':'';
+  var h=!x?'<span class="uiw-old">자료 없음</span>':((parts.length?parts.join(' '):'<span class="uiw-none">—</span>')+(note?' <span class="uiw-old">일부만</span>':''));
+  return {html:h,title:(note?note+NL:'')+full.join(NL)}; }
+function uiwExCell(it){ if(!it){ var th=document.createElement('th'); th.className='uiw-exh'; th.textContent='선주문~장기재고'; th.title='한국 전산 주문 화면 아래 8칸(선주문(관할물류) · 선주문(전사물류) · 전사물류재고(제주제외) · 제주물류재고 · 공장재고 · 공장재고(수출용) · 금주생산계획 · 장기재고) 중 0이 아닌 것만 — 칸에 마우스를 올리면 8칸 전부'; return th; }
+  var e=uiwExHtml(it), td=document.createElement('td'); td.className='uiw-exc'; td.innerHTML='<div>'+e.html+'</div>'; td.title=e.title; return td; }
+function uiwTpl(h){ var t=document.createElement('template'); t.innerHTML=h; return t; }
+/* 한국·넥센 재고표 */
+function uiwMainTable(h,L,src){ var S=jsrSorted(L), t=uiwTpl(h), tb=t.content.querySelector('table.jsr-tb'); if(!tb)return h; var R=tb.rows;
+  if(R.length!==S.length+1){ console.error('UIW 표 줄 수가 안 맞아 원래대로',R.length,S.length); return h; }
+  var M=uiwColIdx(R[0]), need=['브랜드','패턴','상품명','사이즈','규격']; for(var k=0;k<need.length;k++){ if(!(need[k] in M)){ console.error('UIW 칸을 못 찾아 원래대로',need[k]); return h; } }
+  var exIdx=HKV_COL.map(function(c){ return M[c[1]]; }), hasEx=(src==='hk')&&exIdx.every(function(i){ return i!=null; }), oi=M['주문'], main=(src==='nx')?'넥센':'한국';
+  var drop={}; drop[M['브랜드']]=1; drop[M['상품명']]=1; drop[M['규격']]=1; if(hasEx)exIdx.forEach(function(i){ drop[i]=1; }); if(oi!=null)drop[oi]=1;
+  tb.classList.add('uiw');
+  for(var r=0;r<R.length;r++){ var row=R[r], cells=[].slice.call(row.cells), it=r?S[r-1]:null, cP=cells[M['패턴']], cS=cells[M['사이즈']], cO=(oi!=null)?cells[oi]:null;
+    if(r===0){ if(src==='hk')cP.insertAdjacentHTML('beforeend','<small class="uiw-ths"> · 상품명</small>'); cS.insertAdjacentHTML('beforeend','<small class="uiw-ths"> · 규격</small>'); }
+    else { var br=String(it.br||''); cP.innerHTML='<div class="uiw-pc">'+((br&&br!==main)?'<span class="uiw-br">'+esc(br)+'</span>':'')+'<b>'+esc(it.pat)+'</b>'+((src==='hk'&&it.nm)?'<div class="uiw-sub">'+esc(it.nm)+'</div>':'')+'</div>'; if(src==='nx'&&it.nm)cP.title=String(it.nm);
+      var pTag=''; var tags=(it.tags||[]).filter(function(g){ if(/^[0-9]{1,2}P$/.test(String(g))){ pTag=String(g); return false; } return true; }); var sub=[it.spec].concat(tags).filter(Boolean).join(' ');
+      cS.innerHTML=esc(it.size)+(pTag?' <b class="uiw-p">'+esc(pTag)+'</b>':'')+(sub?'<div class="uiw-sub">'+esc(sub)+'</div>':''); }
+    var keep=cells.filter(function(c,i){ return !drop[i]; }); while(row.firstChild)row.removeChild(row.firstChild); keep.forEach(function(c){ row.appendChild(c); });
+    if(hasEx)row.appendChild(uiwExCell(it)); if(cO)row.appendChild(cO); }
+  [].forEach.call(tb.querySelectorAll('.jsfp-cell small'),function(x){ x.textContent=String(x.textContent||'').replace('⚡ 전체 ','⚡'); });   /* 긴급 칸 「⚡ 전체 3곳」 → 「⚡3곳」(누르면 똑같이 긴급 전체 창) */
+  return t.innerHTML; }
+/* 「한국타이어 전산 · 다른 브랜드」 표 — 브랜드는 여러 개라 둠 · 상품명은 패턴 아래 · 주황 8칸 → 한 칸 */
+function uiwOthTable(h,L){ var t=uiwTpl(h), tb=t.content.querySelector('table.jsr-tb'); if(!tb)return h; var R=tb.rows;
+  if(R.length!==L.length+1){ console.error('UIW 다른 브랜드 줄 수가 안 맞아 원래대로',R.length,L.length); return h; }
+  var M=uiwColIdx(R[0]); if(!('패턴' in M)||!('상품명' in M))return h; var exIdx=HKV_COL.map(function(c){ return M[c[1]]; }), hasEx=exIdx.every(function(i){ return i!=null; });
+  var drop={}; drop[M['상품명']]=1; if(hasEx)exIdx.forEach(function(i){ drop[i]=1; }); tb.classList.add('uiw');
+  for(var r=0;r<R.length;r++){ var row=R[r], cells=[].slice.call(row.cells), it=r?L[r-1]:null, cP=cells[M['패턴']];
+    if(r===0)cP.insertAdjacentHTML('beforeend','<small class="uiw-ths"> · 상품명</small>'); else cP.innerHTML='<b>'+esc(it.pat)+'</b>'+(it.nm?'<div class="uiw-sub">'+esc(it.nm)+'</div>':'');
+    var keep=cells.filter(function(c,i){ return !drop[i]; }); while(row.firstChild)row.removeChild(row.firstChild); keep.forEach(function(c){ row.appendChild(c); });
+    if(hasEx)row.appendChild(uiwExCell(it)); }
+  return t.innerHTML; }
+/* 넥센 담은 것 줄 — 한국 줄(juiStrip)과 같은 모양 */
+function uiwNxSum(){ var q=0,a=0; NXR.cart.forEach(function(c){ q+=c.qty; a+=c.qty*(+c.lp||0); }); return {q:q,a:a}; }
+function uiwNxStrip(){ var C=NXR.cart, S=uiwNxSum(), n=C.length, d=document.createElement('div'); d.className='jui-strip uiw-nxs'+(n?' has':'');
+  var h='<span class="sum">🛒 '+(n?'넥센 주문 담은 것 <b>'+n+'종 '+S.q+'개</b> <small>· 공장도 합계 '+S.a.toLocaleString()+'원</small>':'넥센 담은 것 없음 <small>— 아래 [🛒 담기]를 누르면 여기에 바로 쌓입니다</small>')+'</span>';
+  h+=n?'<span class="items">'+C.map(function(c){ var nm=[c.pat,c.size].filter(Boolean).join(' ')||c.code; return '<span class="it" title="'+esc(c.code+' '+(c.nm||''))+'">'+esc(nm)+' × '+c.qty+'<button data-c="'+esc(c.code)+'" onclick="uiwNxDel(this.dataset.c)" title="빼기">✕</button></span>'; }).join('')+'</span><button class="clr" onclick="nxrClear()">비우기</button>'
+    :'<span style="flex:1"></span><button class="clr" onclick="uiwNxLog()" title="넥센 주문 창의 「넣은 주문 기록」을 엶">넣은 주문 기록</button>';
+  h+='<button class="go" onclick="uiwNxGo()"'+(n?'':' disabled')+'>🛒 넥센 주문하기'+(n?' ('+S.q+'개)':'')+' →</button>'; d.innerHTML=h; return d; }
+function uiwNxGo(){ if(!NXR.cart.length){ stkToast('먼저 [🛒 담기]를 눌러 주세요'); return; } NXR.tab='cart'; nxrOpen(); }
+function uiwNxLog(){ if(NXR.busy){ stkToast('넥센 주문을 처리하는 중이에요'); return; } NXR.tab='log'; nxrOpen(); }
+function uiwNxDel(code){ if(NXR.busy){ stkToast('넥센 주문을 처리하는 중이에요 — 끝난 뒤에'); return; } nxrDel(code); stkToast('넥센 담은 것에서 뺐어요: '+code); }
+function uiwNxDec(code){ if(NXR.busy){ stkToast('넥센 주문을 처리하는 중이에요 — 끝난 뒤에'); return; } var c=nxrIn(code); if(!c)return; c.qty-=1; if(c.qty<=0)NXR.cart=NXR.cart.filter(function(x){ return x!==c; });
+  nxrDirty(); nxrSave(); stkToast(c.qty>0?('🛒 넥센 '+c.code+' '+c.qty+'개'):('넥센 담은 것에서 뺐어요: '+c.code)); try{ jsrRender(); }catch(e){ console.error('UIW 다시 그리기',e); } if(NXR.open)nxrPaint(); }
+function uiwPost(){ var root=document.getElementById('jsr-root'); if(!root)return;
+  [].forEach.call(root.querySelectorAll('.jui-strip:not(.uiw-nxs) .go'),function(b){ if(b.textContent.indexOf('🛒 주문하기')===0)b.textContent=b.textContent.replace('🛒 주문하기','🛒 한국 주문하기'); });
+  /* ⑥ 검색 칸 바로 아래 한 묶음: 한국 줄(JUI가 「● 한국」 아래에 만든 것을 옮김 · 없으면 새로) → 넥센 줄 */
+  var can=jsrOrdCan(), hkOn=can&&!!JSR.urls.hk, nxOn=can&&!!JSR.urls.nx, srch=root.querySelector('.jsr-search');
+  if(srch&&(hkOn||nxOn)){ var box=document.createElement('div'); box.className='uiw-strips';
+    var hs=root.querySelector('.jui-strip:not(.uiw-nxs)');
+    if(!hs&&hkOn){ hs=juiStrip(); var g=hs.querySelector('.go'); if(g&&g.textContent.indexOf('🛒 주문하기')===0)g.textContent=g.textContent.replace('🛒 주문하기','🛒 한국 주문하기'); }
+    if(hs){ if(!hs.classList.contains('has')){ var sm=hs.querySelector('.sum'); if(sm)sm.innerHTML=sm.innerHTML.replace('🛒 담은 것 없음','🛒 한국 담은 것 없음'); } box.appendChild(hs); }
+    if(nxOn)box.appendChild(uiwNxStrip());
+    srch.parentNode.insertBefore(box,srch.nextSibling); }
+  if(!nxOn)return;
+  [].forEach.call(root.querySelectorAll('button.jsr-ordadd[onclick^="nxrAdd"]'),function(b){ var code=String(b.getAttribute('data-c')||''), c=nxrIn(code), small=!!b.closest('td');
+    if(!c){ b.innerHTML=small?'🛒 담기':'🛒 넥센 담기'; return; }
+    var sp=document.createElement('span'); sp.className='jui-step uiw-nx'; sp.innerHTML='<button data-c="'+esc(code)+'" onclick="uiwNxDec(this.dataset.c)" title="하나 빼기">−</button><span>'+c.qty+'개</span><button data-c="'+esc(code)+'" onclick="nxrAdd(this.dataset.c)" title="하나 더">+</button>'; b.parentNode.replaceChild(sp,b);
+    var tr=sp.closest('tr'); if(tr){ tr.classList.add('jui-in'); tr.classList.add('uiw-nxin'); } }); }
+var UIW_TRY=0; function uiwInstall(){ if(window._uiwOn)return; if(!window._juiOn||!window._nxrOn||!window._hkvOn||typeof jsrTable!=='function'||typeof jsrOthers!=='function'||typeof jsrRender!=='function'){ if(++UIW_TRY<40)setTimeout(uiwInstall,250); else console.error('UIW1205 설치 못 함 — JUI1204·NXR1204·HKV1204가 먼저 있어야 해요'); return; }
+  window._uiwOn=true;
+  var t0=jsrTable; jsrTable=function(L,src){ var h=t0.apply(this,arguments); if(src!=='hk'&&src!=='nx')return h; try{ return uiwMainTable(h,L,src); }catch(e){ console.error('UIW 재고표',e); return h; } }; window.jsrTable=jsrTable;
+  var o0=jsrOthers; jsrOthers=function(L){ var h=o0.apply(this,arguments); if(!L||!L.length)return h; try{ return uiwOthTable(h,L); }catch(e){ console.error('UIW 다른 브랜드',e); return h; } }; window.jsrOthers=jsrOthers;
+  var r0=jsrRender; jsrRender=function(){ var r=r0.apply(this,arguments); try{ uiwPost(); }catch(e){ console.error('UIW 담은 것 줄',e); } return r; }; window.jsrRender=jsrRender;
+  try{ if(document.getElementById('jsr-root'))jsrRender(); }catch(e){} }
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){ setTimeout(uiwInstall,0); }); else setTimeout(uiwInstall,0);
+(function(){ if(document.getElementById('uiw-css'))return; var s=document.createElement('style'); s.id='uiw-css';
+  s.textContent='.jsr-tb.uiw th{padding:6px 5px}.jsr-tb.uiw td{padding:4px 5px}'
+  +'.uiw-sub{font-size:11px;color:#64748b;font-weight:600;white-space:normal;word-break:keep-all;max-width:150px;line-height:1.3;margin-top:1px}.uiw-pc{white-space:normal;word-break:keep-all;max-width:132px;line-height:1.3}.uiw-ths{font-weight:600;color:#94a3b8}'
+  +'.uiw-br{display:inline-block;font-size:10.5px;font-weight:800;color:#475569;background:#f1f5f9;border:1px solid #cbd5e1;border-radius:5px;padding:0 4px;margin-right:4px}.uiw-p{color:#c2410c}'
+  +'.jsr-tb th.uiw-exh{background:#fff1e6;color:#7c2d12}.jsr-tb td.uiw-exc{white-space:normal;background:#fffaf5}.uiw-exc>div{min-width:178px;max-width:215px;line-height:1.35}#jsr-root.jui .jsr-tb.uiw .jui-step button{width:25px}#jsr-root.jui .jsr-tb.uiw .jui-step span{min-width:36px}'
+  +'.uiw-ex{white-space:nowrap;margin-right:5px;font-size:12px}.uiw-ex i{font-style:normal;color:#9a3412;font-size:11px;font-weight:700}.uiw-ex b{color:#0f172a}.uiw-none{color:#cbd5e1}.uiw-old{color:#b45309;font-size:11px;font-weight:700}'
+  +'#jsr-root.jui #nxr-bar{display:none!important}'
+  +'.jui-strip.uiw-nxs{border-color:#93c5fd;background:#eff6ff;color:#1e3a8a}.jui-strip.uiw-nxs.has{border-color:#1d4ed8;background:#eff6ff;box-shadow:0 3px 10px rgba(29,78,216,.18)}.jui-strip.uiw-nxs .sum small{color:#1d4ed8}'
+  +'.jui-strip.uiw-nxs .it{border-color:#60a5fa}.jui-strip.uiw-nxs .go{background:#1d4ed8}.jui-strip.uiw-nxs .go:disabled{background:#cbd5e1}.jui-strip.uiw-nxs .clr{border-color:#93c5fd;color:#1e3a8a}'
+  +'.jui-step.uiw-nx{border-color:#1d4ed8;background:#1d4ed8}.jui-step.uiw-nx button{background:#1d4ed8}.jui-step.uiw-nx span{color:#1e3a8a}'
+  +'#jsr-root.jui tr.jui-in.uiw-nxin td{background:#e0f2fe}#jsr-root.jui table:has(.jsr-ordadd,.jui-step) tr.jui-in.uiw-nxin>*:last-child{background:#e0f2fe}'
+  +'.uiw-strips{position:sticky;top:0;z-index:20;background:#fff;margin:2px 0 6px;padding:2px 0}.uiw-strips>.jui-strip{position:static;margin:0 0 5px}.uiw-strips>.jui-strip:last-child{margin-bottom:0}'
+  +'.uiw-strips>.jui-strip:not(.has){padding:3px 10px;font-size:12.5px}.uiw-strips>.jui-strip:not(.has) .go{display:none}.uiw-strips>.jui-strip:not(.has) .clr{height:24px;font-size:11.5px;padding:0 8px}'
+  +'@media (max-width:640px){.uiw-strips>.jui-strip:not(.has) .sum{flex-basis:auto;flex:1;min-width:0}.uiw-strips>.jui-strip:not(.has) .sum small{display:none}}';
+  document.head.appendChild(s); })();
+/* ▲UIW1205 */
+/* ▼HKW1205 (12/5 · 테스트) 한국 전산 근무 시간 자동 로그인 표시 — 호준님 12/5 "9시 전에 미리 로그인 또는 8시부터 10분 트리거" · "한국은 로그인 유지해도 문제가 생기는 것 같다" → 08:30 자동 로그인 · 07:50~20:00 살리기
+   한국 수집기 새 파일 「근무시간로그인」(메신저종합방 시험_한국전산_근무시간로그인_20261205.gs)이 접속 확인 답(keep.work)에 적는 것을 보여 줌. 그 파일이 없으면(keep.work 없음) 화면은 그대로.
+   ① 한국 접속 칸을 누르면 뜨는 작은 창: 시간표(자동 로그인 08:30 · 살리기 07:50~20:00) · 오늘 자동 로그인 기록(08:31 ✓ · 실패는 ✗, 이유는 마우스)
+   ② 끊겨 있을 때 다음에 할 일: 「08:30에 자동 로그인해요」 · 「10분 안에 자동으로 로그인해요」 · 「오늘 자동 로그인 멈춤」 · 「밤에는 안 해요」
+   ③ 오늘 자동 로그인이 연달아 실패해 멈췄고 지금 끊겨 있으면 머리줄 아래 빨간 줄 + [🔑 한국 로그인] (폰 문자 → 지메일 전달 확인 안내)
+   ④ 밤(살리기 쉼)에는 「살리기 ✓」 대신 「살리기 쉼(밤)」 */
+var HKW_DAYS='일월화수목금토', HKW_TRY=0;
+function hkwK(){ var d=JSR.diag&&JSR.diag.hk, k=d&&d.keep; return (k&&k.work&&k.work.on)?k:null; }
+function hkwKst(){ return new Date(Date.now()+9*3600000).toISOString(); }
+function hkwToday(){ return hkwKst().slice(0,10); }
+function hkwHm(){ return hkwKst().slice(11,16); }
+function hkwWd(){ return HKW_DAYS.charAt(new Date(Date.now()+9*3600000).getUTCDay()); }
+function hkwTries(w){ return (w&&w.day===hkwToday()&&Array.isArray(w.tries))?w.tries:[]; }
+function hkwTriesHtml(w){ var L=hkwTries(w); if(!L.length)return '오늘 자동 로그인 없음';
+  return '오늘 자동 로그인 '+L.map(function(x){ return '<span class="'+(x.ok?'hkw-ok':'hkw-no')+'" title="'+esc(x.ok?('성공 · '+(x.s||0)+'초'):('실패 · '+(x.why||'')))+'">'+esc(x.t)+(x.ok?' ✓':' ✗')+'</span>'; }).join(' · '); }
+function hkwNext(w){ var hm=hkwHm(), L=hkwTries(w), mx=w.max||3, wd=hkwWd();
+  if(String(w.days||HKW_DAYS).indexOf(wd)<0)return '오늘('+wd+')은 자동 로그인 안 하는 날 — [로그인]을 눌러 주세요';
+  if(hm>=w.to)return '밤에는 자동 로그인 안 해요 — 내일 '+w.loginAt+'에';
+  if(w.day===hkwToday()&&w.stop)return '오늘 자동 로그인 멈춤(연달아 '+(w.stopFails||2)+'번 실패) — [로그인]을 눌러 주세요';
+  if(L.length>=mx)return '오늘 자동 로그인 '+mx+'번 다 씀 — [로그인]을 눌러 주세요';
+  if(hm<w.loginAt)return w.loginAt+'에 자동 로그인해요';
+  return '10분 안에 자동으로 로그인해요 — 급하면 [로그인]'; }
+function hkwPlan(w){ return '자동 로그인 '+esc(w.loginAt)+' · 살리기 '+esc(w.from)+'~'+esc(w.to)+((w.days&&String(w.days).length<7)?' · '+esc(w.days)+'만':''); }
+function hkwStopBar(){ var k=hkwK(); if(!k)return null; var w=k.work, d=JSR.diag.hk; if(!(w.day===hkwToday()&&w.stop))return null; if(!d||!d.ok||jsrOn('hk')||JSR.lgn.hk||JSR.needCode)return null;
+  var L=hkwTries(w).filter(function(x){ return !x.ok; }).slice(-(w.stopFails||2)), b=document.createElement('div'); b.className='jui-warn hkw-stop';
+  b.innerHTML='🔴 <b>한국 자동 로그인이 오늘 멈췄어요</b><span>연달아 '+L.length+'번 실패: '+L.map(function(x){ return esc(x.t)+' '+esc(x.why||''); }).join(' · ')+'</span><button class="jsr-btn pri" data-k="login" data-s="hk" onclick="juiDo(this.dataset.k,this.dataset.s)">🔑 한국 로그인</button><small>폰에 온 한국타이어 인증 문자가 지메일로 넘어가는지(문자 전달 앱) 봐 주세요 · 내일 '+esc(w.loginAt)+'에는 다시 자동으로 해요</small>';
+  return b; }
+function hkwInstall(){ if(window._hkwOn)return;
+  if(typeof jsrSrcStatus!=='function'||typeof jsrKeepTxt!=='function'||typeof juiPost!=='function'||!window._juiOn){ if(++HKW_TRY<40)setTimeout(hkwInstall,250); else console.error('HKW1205 설치 못 함 — JUI1204가 먼저 있어야 해요'); return; }
+  window._hkwOn=true;
+  var k0=jsrKeepTxt; jsrKeepTxt=function(s){ var r=k0.apply(this,arguments); try{ var k=(s==='hk')?hkwK():null; if(k&&k.rest&&k.trigger)r=' · <span title="'+esc(k.why||'')+'">살리기 쉼(밤)</span>'; }catch(e){ console.error('HKW 살리기 글',e); } return r; }; window.jsrKeepTxt=jsrKeepTxt;
+  var s0=jsrSrcStatus; jsrSrcStatus=function(s){ var r=s0.apply(this,arguments); try{ var k=(s==='hk')?hkwK():null; if(k&&JSR.urls.hk&&JSR.diag.hk&&JSR.diag.hk.ok&&!JSR.lgn.hk){ var w=k.work; r+='<div class="hkw-plan">⏰ '+hkwPlan(w)+'<br>'+hkwTriesHtml(w)+(jsrOn('hk')?'':'<br><b>'+esc(hkwNext(w))+'</b>')+'</div>'; } }catch(e){ console.error('HKW 접속 글',e); } return r; }; window.jsrSrcStatus=jsrSrcStatus;
+  var p0=juiPost; juiPost=function(){ var r=p0.apply(this,arguments); try{ var root=document.getElementById('jsr-root'); if(root){ [].forEach.call(root.querySelectorAll('.hkw-stop'),function(x){ x.remove(); }); var b=hkwStopBar(), hd=root.querySelector('.jsr-hd'); if(b&&hd){ var at=hd; while(at.nextElementSibling&&at.nextElementSibling.classList.contains('jui-warn'))at=at.nextElementSibling; at.parentNode.insertBefore(b,at.nextSibling); } } }catch(e){ console.error('HKW 빨간 줄',e); } return r; }; window.juiPost=juiPost;
+  if(!document.getElementById('hkw-css')){ var st=document.createElement('style'); st.id='hkw-css';
+    st.textContent='.hkw-plan{margin-top:5px;padding-top:5px;border-top:1px dashed #cbd5e1;font-size:11.5px;color:#475569;line-height:1.55}.hkw-plan b{color:#0f172a}.hkw-ok{color:#15803d;font-weight:700}.hkw-no{color:#b91c1c;font-weight:700}'
+      +'.jui-warn.hkw-stop{background:#fee2e2;border-bottom:1px solid #fca5a5;color:#7f1d1d;max-width:100vw;box-sizing:border-box;position:sticky;left:0}.jui-warn.hkw-stop b{color:#991b1b}.jui-warn.hkw-stop span{color:#7f1d1d}.jui-warn.hkw-stop small{color:#991b1b;flex-basis:100%}.jui-warn.hkw-stop .jsr-btn{margin-left:auto}';
+    document.head.appendChild(st); }
+  try{ if(document.getElementById('jsr-root'))jsrRender(); }catch(e){} }
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){ setTimeout(hkwInstall,0); }); else setTimeout(hkwInstall,0);
+/* ▲HKW1205 */
+/* ▼NXT1205 (12/5 · 테스트) 넥센 주문 창을 한국처럼 4탭 — 호준님 12/4 "넥센 주문방식도 한국과 동일하게" · 12/5 "순서대로 다 해 보자"의 ②
+   ① 탭: 🛒 주문 · 🎯 목표 부족분 · 📋 주문현황 · 📜 주문 기록 — 한국 주문 창과 같은 순서·같은 이름(넥센은 파란 머리 그대로).
+   ② 🛒 주문: 상품마다 「재고용 — 주문되면 입고방에 줄 등록」(한국과 같음 · 직접 담은 것은 꺼진 채로 시작 · 목표 부족분으로 담은 것은 늘 켜짐).
+      넥센 주문이 들어가면 체크한 상품을 입고방에 재고용 줄로(출처 넥센 · 모델 「패턴 제품코드 재고용」 = 주문현황 [➕ 입고방에 추가]와 같은 모양 · 수량은 넥센이 확정한 수량).
+      못 만들면 창 위에 [📦 입고방 줄 만들기]를 남김.
+      주문 넣기 확인 글의 「넣은 뒤 취소·수정은 넥센 사이트에서만」 → 지금 맞는 말로(메신저에서 취소 가능).
+   ③ 🎯 목표 부족분: 재고표(재고방 V2)에서 목표수량이 적힌 넥센 줄. 부족 = 목표 − 그 줄(그 연식) 재고 − 오는 중(입고방의 넥센 전산주문 재고용 줄 — 메신저 주문·주문현황 [➕ 입고방에 추가] — 의 남은 수량).
+      재고표 제품번호(넥센 제품코드)가 비었거나 모양이 다르면 「담을 수 없음」. 넥센 주문현황(최근 14일)에 입고방에 없는 주문이 있으면 그 줄에 ⚠ + 담기 전에 한 번 더 물음.
+      미리보기 때 목표 부족분으로 담은 줄은 넥센 이름의 사이즈와 재고표 사이즈를 대조 — 다르거나 못 읽으면 주문 막음 · 그 사이 부족 수량이 줄었으면 ⚠(한국과 같음).
+   ④ 📋 주문현황: 「📋 넥센 주문현황 · 입고방 대조」를 이 창 안에 그대로(취소 칸 · 입고방 대조 · 줄마다 [➕ 입고방에 추가](12/4 MAT1204) 그대로 — 새 단추 없음).
+   ⑤ 📜 주문 기록: 메신저 주문 기록(nx_ordrec) 「주문 · 취소」 / 「전부」 / 「수집기 기록」(전의 「넣은 주문 기록」) · 들어간 주문 줄(31일 안)에 [🚫 취소하러 가기].
+   ⑥ 입고방 [재고편입] 창: 넥센 주문으로 만든 줄은 그때 정한 재고표 상품(없으면 제품코드 같은 상품)을 맨 위에(한국과 같음).
+   넥센으로 보내는 요청은 그대로(미리보기·주문·취소·주문현황 읽기 모두 기존 함수). 기존 함수는 감싸기만 하고 nxrGo만 같은 내용으로 다시 적어 확인 글·입고방 등록을 더함. */
+var NXT={tg:null,tgBusy:false,tgErr:'',tgOpen:{},hist:null,histBusy:false,histErr:'',histF:'ord',ib:null};
+var NXT_BASE=null, NXT_TRY=0, NXT_TODO='jsr_nx_inbtodo', NXT_DAYS=31, NXT_WARN_DAYS=14, NXT_SRC='넥센';
+function nxtNL(){ return String.fromCharCode(10); }
+function nxtKst(){ return new Date(Date.now()+9*3600000).toISOString(); }
+function nxtOrdKey(){ var s=nxtKst(); return 'NX'+s.slice(0,10).split('-').join('')+'-'+s.slice(11,19).split(':').join('')+'-'+(Math.random().toString(36).slice(2,5)||'x'); }   /* 끝 3글자 = 같은 초에 넣은 두 주문도 다른 열쇠 */
+function nxtKeyTxt(k){ k=String(k||''); return /^NX[0-9]{8}-[0-9]{6}/.test(k)?(parseInt(k.slice(6,8),10)+'/'+parseInt(k.slice(8,10),10)+' '+k.slice(11,13)+':'+k.slice(13,15)+' 메신저 주문'):k; }
+function nxtCodeOk(c){ return /^[0-9][0-9A-Z]{3}[0-9][A-Z]{2,4}$/.test(String(c||'').trim()); }
+function nxtSzDig(s){ return (String(s||'').match(/[0-9]+/g)||[]).join(''); }
+function nxtSz80(d){ d=String(d||''); return d.length===5?(d.slice(0,3)+'80'+d.slice(3)):d; }
+function nxtSzSame(nm,size){ var a=nxoSz(nm), b=nxtSzDig(size); if(!(a.length===5||a.length===7))return null; if(!(b.length===5||b.length===7))return null; return nxtSz80(a)===nxtSz80(b); }
+function nxtSzTxt(s){ var w=String(s||'').match(/[0-9]+/g)||[]; if(w.length===3&&w[0].length===3)return w[0]+'/'+w[1]+'R'+w[2]; if(w.length===2&&w[0].length===3)return w[0]+'R'+w[1]; return String(s||''); }
+function nxtSzSp(s){ var w=String(s||'').match(/[0-9]+/g)||[];
+  if(w.length>=3&&w[0].length===3&&w[1].length===2&&w[2].length===2&&+w[1]>=25&&+w[1]<=95&&+w[2]>=10&&+w[2]<=26)return w[0]+' '+w[1]+' '+w[2];
+  if(w.length>=2&&w[0].length===3&&w[1].length===2&&+w[1]>=10&&+w[1]<=26)return w[0]+' '+w[1]; return String(s||'').trim(); }
+function nxtPlyOf(x){ var n=parseInt(String(x.ply||'').replace(/[^0-9]/g,''),10); if(n>0&&n<=24)return n; var m=String(x.full||x.nm||'').match(/([0-9]{1,2}) ?PR/); return m?(parseInt(m[1],10)||4):4; }
+function nxtRe(t){ if(NXR.open&&NXR.tab===t&&!NXR.busy)nxrPaint(); }
+/* ── 입고방: 넥센 주문으로 만든 재고용 줄 (logs 안 nx_order — 메신저 주문 · 주문현황 [➕ 입고방에 추가] 둘 다 · 용도에 「넥센 전산주문」) ── */
+async function nxtInbLoad(){ var since=new Date(Date.now()+9*3600000-120*86400000).toISOString().slice(0,10), out=[], off=0;
+  while(true){ var r=await sb.from('items').select('id,qty,cancel_qty,out_qty,cancelled,is_return,date_str,created_at,model,spec,logs').like('use_note','%넥센 전산주문%').gte('date_str',since).order('id',{ascending:true}).range(off,off+999); if(r.error)throw r.error;
+    (r.data||[]).forEach(function(it){ if(it.cancelled||it.is_return)return; var nx=null; (Array.isArray(it.logs)?it.logs:[]).forEach(function(g){ if(g&&g.nx_order&&!nx)nx=g.nx_order; }); if(!nx)return;
+      var rem=Math.max(0,(parseInt(it.qty,10)||0)-(parseInt(it.cancel_qty,10)||0)-(parseInt(it.out_qty,10)||0)); out.push({id:it.id,nx:nx,rem:rem,qty:parseInt(it.qty,10)||0,date_str:it.date_str,created_at:it.created_at}); });
+    if(!r.data||r.data.length<1000)break; off+=1000; }
+  return out; }
+function nxtInbKey(nx){ return String(nx.key||'')+'|'+String(nx.code||''); }
+function nxtInbKeys(L){ var m={}; (L||[]).forEach(function(x){ var k=nxtInbKey(x.nx); if(!m[k])m[k]={n:0,rem:0}; m[k].n++; m[k].rem+=x.rem; }); return m; }
+function nxtOurs(L){ var m={}; (L||[]).forEach(function(x){ var d=String(x.nx.d||''); if(d&&x.nx.code)m[d+'|'+x.nx.code]=1; }); return m; }
+async function nxtInbMake(lines,key,by,d){ var R={made:0,skip:0,fail:[],failLines:[],ids:[],why:''}, NL=nxtNL(); var rid=(typeof jhInboundRoomId==='function')?jhInboundRoomId():null;
+  if(!rid||!key){ R.why=!rid?'입고방을 못 찾았어요':'주문 열쇠가 비어 있어요'; R.fail=lines.map(function(x){ return x.code; }); R.failLines=lines.slice(); return R; }
+  var have=nxtInbKeys(await nxtInbLoad()), today=getTodayISO(), yNow=String(new Date(Date.now()+9*3600000).getUTCFullYear()).slice(2), mine={}, ref=nxtKeyTxt(key);
+  for(var i=0;i<lines.length;i++){ var x=lines[i], q=parseInt(x.qty,10)||0, code=String(x.code||'').trim(), k=key+'|'+code;
+    if(q<1||!code){ R.fail.push(code||'?'); R.failLines.push(x); continue; } if(have[k]||mine[k]){ R.skip++; continue; }
+    var size=nxtSzSp(x.size||x.full||''), plyN=nxtPlyOf(x), pat=String(x.pat||'').trim(), yy=/^[0-9]{4}$/.test(String(x.dk||''))?String(x.dk).slice(2):yNow;
+    var spec=(size+(plyN&&plyN!==4?' '+plyN+'P':'')+' '+yy+'년').trim();
+    var item={room_id:rid,date_str:today,src:NXT_SRC,model:((pat||String(x.nm||'').slice(0,30))+' '+code+' 재고용').trim(),spec:spec,qty:q,use_note:'재고 '+q+' · 넥센 전산주문 '+ref+' · '+code,cancel_qty:0,cancelled:false,user_name:by||'?',
+      logs:[{type:'',text:'🛒 넥센 전산 '+ref+' — 재고용 '+q+'개'+(x.nm?' · '+x.nm:'')+' ('+(by||'?')+' '+today+') · 연식은 도착한 타이어를 보고 편입할 때 맞추세요',at:Date.now(),nx_order:{key:key,d:d||'',code:code,pid:x.pid||null,dk:x.dk||null,qty:q}}]};
+    try{ var ins=await sb.from('items').insert(item).select('id,created_at'); if(ins.error)throw ins.error; if(!ins.data||!ins.data[0])throw new Error('만든 줄을 확인 못 함'); mine[k]={id:ins.data[0].id,at:ins.data[0].created_at}; R.made++; R.ids.push(ins.data[0].id); }
+    catch(e){ R.fail.push(code); R.failLines.push(x); R.why=((e&&e.message)||String(e)); } }
+  /* 겹침 확인: 같은 열쇠의 줄이 둘 이상이면 가장 먼저 만든 줄만 남기고, 방금 만든 늦은 줄은 취소(한국과 같음) */
+  if(R.made){ try{ var all=await nxtInbLoad(), by2={}; all.forEach(function(a){ var kk=nxtInbKey(a.nx); (by2[kk]=by2[kk]||[]).push(a); });
+      for(var k2 in mine){ var G=by2[k2]||[]; if(G.length<2)continue; G.sort(function(a,b){ return String(a.created_at||'').localeCompare(String(b.created_at||''))||String(a.id).localeCompare(String(b.id)); }); if(String(G[0].id)===String(mine[k2].id))continue;
+        var fr=await sb.from('items').select('logs').eq('id',mine[k2].id).maybeSingle(); var lg=(fr&&fr.data&&Array.isArray(fr.data.logs))?fr.data.logs:[];
+        var cu=await sb.from('items').update({cancelled:true,cancelled_at:new Date().toISOString(),logs:lg.concat([{type:'cancel',text:'✕ 같은 넥센 주문 줄이 이미 있어 자동으로 취소(겹쳐 등록됨)',at:Date.now()}])}).eq('id',mine[k2].id).select('id');
+        if(cu.error||!cu.data||!cu.data.length){ R.dupLeft=(R.dupLeft||0)+1; } else { R.made--; R.skip++; } } }catch(e2){ R.checkFail=((e2&&e2.message)||String(e2)); } }
+  if(R.made){ try{ await nxrRec('📦 입고방 자동 등록(넥센 전산주문)',ref,lines.map(function(x){ return x.code+' ×'+x.qty; }).join(NL)+NL+'만든 줄 '+R.made); }catch(e3){} }
+  return R; }
+function nxtTodoGet(){ try{ var v=JSON.parse(localStorage.getItem(NXT_TODO)||'null'); return (v&&v.key&&Array.isArray(v.lines)&&v.lines.length)?v:null; }catch(e){ return null; } }
+function nxtTodoSet(v){ try{ if(v)localStorage.setItem(NXT_TODO,JSON.stringify(v)); else localStorage.removeItem(NXT_TODO); }catch(e){} }
+async function nxtTodoGo(){ if(!jsrOrdCan()){ alert('먼저 로그인하세요'); return; } if(NXR.busy){ stkToast('처리하는 중이에요 — 한 번만 눌러 주세요'); return; } var TD=nxtTodoGet(); if(!TD)return; NXR.busy=true; NXR.err=''; nxrPaint(); var IR=null;
+  try{ IR=await nxtInbMake(TD.lines,TD.key,(me&&me.name)||'',TD.d||''); }catch(e){ IR={made:0,skip:0,fail:['전체'],failLines:TD.lines,why:((e&&e.message)||String(e))}; }
+  NXR.busy=false; if(IR.failLines&&IR.failLines.length){ NXR.err='입고방 줄을 못 만들었어요'+(IR.why?' ('+IR.why+')':'')+': '+IR.failLines.map(function(x){ return x.code+' ×'+x.qty; }).join(', '); nxtTodoSet({key:TD.key,d:TD.d||'',lines:IR.failLines,at:TD.at,why:IR.why||''}); }
+  else { nxtTodoSet(null); stkToast('📦 입고방에 '+IR.made+'줄 등록'+(IR.skip?' · 이미 있어 건너뜀 '+IR.skip:'')); NXT.tg=null; NXT.ib=null; } nxrPaint(); }
+function nxtTodoDrop(){ if(NXR.busy)return; var TD=nxtTodoGet(); if(!TD)return; if(!confirm('넥센 주문('+nxtKeyTxt(TD.key)+')의 입고방 줄 만들기를 그만둘까요?'+nxtNL()+'(입고방 줄이 없으면 목표 부족분에서 그 상품이 다시 부족으로 잡힙니다)'))return; nxtTodoSet(null); nxrPaint(); }
+function nxtSt(code,on){ if(NXR.busy)return; var c=nxrIn(code); if(!c||c.tg)return; c.st=!!on; nxrSave(); }
+/* ── 🛒 주문 넣기 — NXR1204 nxrGo와 같은 내용 + 확인 글 고침 + 재고용 줄 입고방 등록 ── */
+function nxtLinesOf(snap,P,j){ var out=[]; snap.forEach(function(c){ if(!(c.st||c.tg))return; var rs=(j.res||[]).filter(function(x){ return String(x.code)===c.code; })[0], q=rs?(parseInt(rs.orderQty,10)||0):0; if(!(q>0))q=c.qty;
+    var l=(P.lines||[]).filter(function(x){ return String(x.code)===c.code; })[0]||{}; out.push({code:c.code,qty:q,pat:c.pat||l.pattern||'',size:c.size||'',nm:c.nm||l.full||'',full:l.full||c.full||'',ply:c.ply||(c.tg&&c.tg.ply)||'',pid:c.tg?c.tg.pid:null,dk:c.tg?c.tg.dk:null}); }); return out; }
+async function nxtGo(force){ if(!jsrOrdCan()){ alert('먼저 로그인하세요'); return; } if(NXR.busy)return; var P=NXR.prep; if(!P||!P.token){ alert('미리보기를 먼저 해 주세요'); return; }
+  if(Date.now()-P.at>(P.tokenMin||5)*60000){ alert('미리보기 뒤 '+(P.tokenMin||5)+'분이 지났어요 — 미리보기를 다시 해 주세요'); return; }
+  var NL=nxtNL(), sum=P.lines.map(function(x){ return x.code+' '+x.pattern+' ×'+x.qty; }).join(NL), snap=JSON.parse(JSON.stringify(NXR.cart)), stN=snap.filter(function(c){ return c.st||c.tg; }).length;
+  if(!confirm((P.on?'넥센에 실제 주문을 넣습니다.':'수집기 주문 스위치가 꺼져 있어 넥센에는 안 보내고 「보낼 내용」만 확인합니다.')+NL+NL+P.typeNm+' · 배송요청일 '+P.head.deliveryReqDt+NL+sum+NL+'전체 '+P.totalQty+'개 · 공장도 합계 '+nxrW(P.amount)+'원'+(force?NL+NL+'(같은 내용 주문이 방금 있었지만 그래도 넣기)':'')
+    +(P.on?NL+NL+(stN?'📦 재고용으로 체크한 '+stN+'종은 주문이 들어가면 입고방에 재고용 줄로 적어요.':'📦 재고용으로 체크한 상품이 없어 입고방에는 안 적어요.')
+      +NL+'잘못 넣었으면 결과 칸의 [↩ 잘못 넣었으면 바로 취소] 또는 [📋 주문현황] 탭 그 주문의 [🚫 취소]로 취소할 수 있어요(넥센 진행상태 30 이하·재고부족일 때만 · 「취소요청확정」을 눌러야 나가요). 수정은 넥센 사이트 [주문조회 및 수정]에서.':'')))return;
+  NXR.busy=true; NXR.err=''; nxrPaint(); var who=(me&&me.name)||'?', tgt=P.typeNm+' · '+P.lines.map(function(x){ return x.code+'×'+x.qty; }).join(', ');
+  try{ var j=await nxrPost({act:'nxOrderGo',token:P.token,by:who,force:!!force},150); NXR.res=j;
+    if(j.ok&&j.sent){ await nxrRec('넥센 주문',tgt,'넥센 응답: '+(j.msg||'')+' · 확정 '+((j.res||[]).map(function(x){ return x.code+' 주문'+x.orderQty+' 잔량'+x.remainQty; }).join(', '))); NXR.cart=[]; NXR.prep=null; nxrSave(); stkToast('✅ 넥센 주문을 넣었어요');
+      var L=nxtLinesOf(snap,P,j); if(L.length){ var key=nxtOrdKey(), d=key.slice(2,10); j.inbBusy=true; nxrPaint(); var IR=null;
+        try{ IR=await nxtInbMake(L,key,who,d); }catch(e1){ IR={made:0,skip:0,fail:L.map(function(x){ return x.code; }),failLines:L,why:((e1&&e1.message)||String(e1))}; }
+        j.inbBusy=false; j.inb=IR; if(IR.failLines&&IR.failLines.length)nxtTodoSet({key:key,d:d,lines:IR.failLines,at:new Date().toISOString(),why:IR.why||''}); NXT.tg=null; NXT.ib=null; } }
+    else if(j.ok&&j.dry){ await nxrRec('넥센 주문(스위치 꺼짐 · 안 보냄)',tgt,j.msg||''); }
+    else if(j.dup){ NXR.force=true; }
+    else if(j.unknown){ await nxrRec('넥센 주문(결과 모름)',tgt,j.error||''); NXR.prep=null; }
+    else if(j.sent){ await nxrRec('넥센 주문 거절',tgt,j.error||j.msg||''); NXR.prep=null; }
+    else NXR.err=j.error||'주문 실패';
+  }catch(e){ NXR.err=String(e&&e.message||e)+' — 넥센에 들어갔는지 모르면 넥센 주문조회에서 꼭 확인하세요'; await nxrRec('넥센 주문(응답 없음)',tgt,NXR.err); NXR.prep=null; }
+  NXR.busy=false; nxrPaint(); try{ jsrRender(); }catch(e2){} nxrState(); }
+function nxtInbResHtml(R){ if(R.inbBusy)return '<div style="margin-top:6px;font-size:12px;color:#64748b;font-weight:700">📦 입고방에 재고용 줄을 만드는 중…</div>'; var I=R.inb;
+  if(!I)return '';
+  return '<div style="margin-top:6px;font-size:12px;color:#0f766e;font-weight:700">📦 입고방에 재고용 줄 '+I.made+'개 등록'+(I.skip?' · 이미 있어 건너뜀 '+I.skip:'')+((I.failLines&&I.failLines.length)?' · <span style="color:#b91c1c">못 만든 줄 '+I.failLines.length+' — 위 [📦 입고방 줄 만들기]</span>':'')+' — 물건이 오면 입고방 [재고편입]에서 [재고로 편입]</div>'; }
+/* ── 미리보기 뒤: 목표 부족분으로 담은 줄 대조(한국 jsrOrdTgCheck·jsrOrdTgStale과 같은 규칙) ── */
+function nxtTgCheck(P){ P.block=P.block||[]; NXR.cart.forEach(function(c){ if(!c.tg)return; var l=(P.lines||[]).filter(function(x){ return String(x.code)===c.code; })[0]; if(!l)return; var nm=String(l.full||l.nm||''), s=nxtSzSame(nm,c.tg.size);
+    if(s===false)P.block.push(c.code+' 재고표와 넥센 상품의 사이즈가 달라요 — 재고표 '+nxtSzTxt(c.tg.size)+' ↔ 넥센 「'+nm+'」 (목표 부족분으로는 주문 불가)');
+    else if(s===null)P.block.push(c.code+' 사이즈를 확인하지 못했어요 — 재고표 '+nxtSzTxt(c.tg.size)+' ↔ 넥센 「'+nm+'」 (목표 부족분으로는 주문 불가 · 전산재고방에서 직접 검색해 담으세요)'); }); }
+async function nxtTgStale(P){ var L=NXR.cart.filter(function(c){ return c.tg&&c.tg.pid; }); if(!L.length)return; var D=await nxtTgData(); NXT.tg=D; NXT.ib={at:Date.now(),rows:D.ib}; P.warn=P.warn||[];
+  L.forEach(function(c){ var r=D.rows.filter(function(x){ return String(x.pid)===String(c.tg.pid)&&x.dk===c.tg.dk; })[0]; var cap=r?r.short:0;
+    if(c.qty>cap)P.warn.push(c.code+' '+(r?('지금 재고표 기준 부족은 '+cap+'개인데 '+c.qty+'개 담김'+(r.coming?' (오는 중 '+r.coming+'개 있음)':'')):'재고표에서 이 목표 줄을 못 찾음(목표를 지웠거나 연식을 옮김)')); }); }
+/* ── 🎯 목표 부족분 ── */
+async function nxtTgData(){ var now=Date.now(), BR=['넥센'], SEL='id,brand,name,code,size,ply,spec,target_map';
+  var T=[], off=0; while(true){ var r=await sb.from('ping_products').select(SEL).in('brand',BR).not('target_map','is',null).order('id',{ascending:true}).range(off,off+999); if(r.error)throw r.error; T=T.concat(r.data||[]); if(!r.data||r.data.length<1000)break; off+=1000; }
+  var A=T.slice(), seen={}, codes=[]; T.forEach(function(p){ seen[p.id]=1; var c=String(p.code||'').trim(); if(c&&codes.indexOf(c)<0)codes.push(c); });
+  for(var ci=0;ci<codes.length;ci+=80){ var r2=await sb.from('ping_products').select(SEL).in('brand',BR).in('code',codes.slice(ci,ci+80)).order('id',{ascending:true}).range(0,999); if(r2.error)throw r2.error; (r2.data||[]).forEach(function(p){ if(!seen[p.id]){ seen[p.id]=1; A.push(p); } }); }
+  var ids=A.map(function(p){ return p.id; }), lots=[]; for(var i=0;i<ids.length;i+=80){ var o2=0; while(true){ var q=await sb.from('ping_lots').select('id,product_id,dot,qty,loc').in('product_id',ids.slice(i,i+80)).order('id',{ascending:true}).range(o2,o2+999); if(q.error)throw q.error; lots=lots.concat(q.data||[]); if(!q.data||q.data.length<1000)break; o2+=1000; } }
+  var cur={}, has={}, locs={}; lots.forEach(function(l){ var k=l.product_id+'|'+jsrOrdTgDk(l.dot); cur[k]=(cur[k]||0)+(parseInt(l.qty,10)||0); has[k]=1; var lc=String(l.loc||'U'); locs[k]=locs[k]||{}; locs[k][lc]=(locs[k][lc]||0)+(parseInt(l.qty,10)||0); });
+  var G={}, order=[]; A.forEach(function(p){ var c=String(p.code||'').trim(); var k=c?(c+'|'+String(p.size||'').replace(/[^0-9]/g,'')):('id:'+p.id); if(!G[k]){ G[k]={ps:[],code:c}; order.push(k); } G[k].ps.push(p); });
+  var tmapOf=function(p){ var m=p.target_map; try{ if(typeof m==='string')m=JSON.parse(m); }catch(e){ m=null; } return (m&&typeof m==='object'&&!Array.isArray(m))?m:{}; };
+  var IB=await nxtInbLoad(), rows=[], ghost=[], firstOf={};
+  order.forEach(function(k){ var g=G[k];
+    g.ps.forEach(function(p){ var m=tmapOf(p), TK=[]; Object.keys(m).forEach(function(dk){ var tt=parseInt(m[dk],10); if(isNaN(tt)||tt<0)return; if(!has[p.id+'|'+dk]){ if(tt>0)ghost.push({nm:(p.brand+' '+p.name).trim(),size:String(p.size||''),code:String(p.code||'').trim(),dk:dk,target:tt}); return; } TK.push(dk); }); TK.sort(); var maxK=TK[TK.length-1];
+      TK.forEach(function(dk){ var tt=parseInt(m[dk],10), c=cur[p.id+'|'+dk]||0, fk=k+'|'+dk, first=!firstOf[fk]; firstOf[fk]=1;
+        var il=IB.filter(function(x){ if(!(x.rem>0))return false; var mine=x.nx.pid?(String(x.nx.pid)===String(p.id)):(first&&!!g.code&&String(x.nx.code||'')===g.code); if(!mine)return false; var xd=String(x.nx.dk||''); return xd===dk||(TK.indexOf(xd)<0&&dk===maxK); });
+        var cm=0; il.forEach(function(x){ cm+=x.rem; }); var sib=0; g.ps.forEach(function(q2){ if(q2.id!==p.id)sib+=(cur[q2.id+'|'+dk]||0); });
+        var nw=0, ys=[]; if(/^[0-9]{4}$/.test(dk)){ Object.keys(cur).forEach(function(kk){ var ix=kk.lastIndexOf('|'); if(kk.slice(0,ix)!==String(p.id))return; var d2=kk.slice(ix+1); if(/^[0-9]{4}$/.test(d2)&&parseInt(d2,10)>parseInt(dk,10)&&cur[kk]>0){ nw+=cur[kk]; ys.push(d2.slice(2)+'년 '+cur[kk]); } }); }
+        var lm=locs[p.id+'|'+dk]||{};
+        rows.push({pid:p.id,code:g.code,okCode:nxtCodeOk(g.code),nm:(p.brand+' '+p.name).trim(),pat:String(p.name||'').trim(),size:String(p.size||''),ply:String(p.ply||''),dk:dk,target:tt,cur:c,newer:nw,newerTxt:ys.sort().join(' · '),sibStock:sib,coming:cm,inb:il,short:Math.max(0,tt-c-cm),
+          locTxt:Object.keys(lm).filter(function(x){ return lm[x]!==0; }).sort().map(function(x){ return (x==='U'?'미배치':x)+' '+lm[x]; }).join(' · ')}); }); }); });
+  rows.sort(function(a,b){ return (b.short>0?1:0)-(a.short>0?1:0)||(b.coming>0?1:0)-(a.coming>0?1:0)||a.nm.localeCompare(b.nm,'ko')||a.size.localeCompare(b.size); });
+  return {at:now,rows:rows,ghost:ghost,ib:IB}; }
+async function nxtTgLoad(){ if(!jsrOrdCan()){ alert('먼저 로그인하세요'); return; } if(NXT.tgBusy)return; NXT.tgBusy=true; NXT.tgErr=''; nxtRe('tgt');
+  try{ var D=await nxtTgData(); NXT.tg=D; NXT.ib={at:Date.now(),rows:D.ib}; }
+  catch(e){ NXT.tg=null; NXT.tgErr='목표수량을 못 읽었어요(옛 숫자로 담지 않게 표를 비웠어요): '+((e&&e.message)||e); }
+  finally{ NXT.tgBusy=false; nxtRe('tgt'); }
+  if(!NXO.data&&!NXO.busy&&typeof nxvShow==='function'){ try{ await nxvShow(); }catch(e2){ console.error('NXT 주문현황 저장분',e2); } nxtRe('tgt'); } }
+function nxtOrdW(r){ var D=NXO.data; if(!D||!r.code)return null; var ours=nxtOurs((NXT.ib&&NXT.ib.rows)||[]), lim=new Date(Date.now()+9*3600000-NXT_WARN_DAYS*86400000).toISOString().slice(0,10).split('-').join('');
+  var L=(D.rows||[]).filter(function(x){ return String(x.code||'')===r.code&&x.stNm!=='취소'&&String(x.date||'')>=lim; }); if(!L.length)return {n:0,bad:[],all:[]};
+  return {n:L.length,all:L,bad:L.filter(function(x){ return !x._m&&!ours[String(x.date||'')+'|'+r.code]; })}; }
+function nxtOrdTxt(x){ return oscMD(x.date)+' '+String(x.stNm||'')+' '+(parseInt(x.cq,10)||parseInt(x.oq,10)||0)+'개'+(x._m?' · 입고방 있음':' · 입고방 없음'); }
+function nxtTgAdd(i,quiet){ var T=NXT.tg, r=T&&T.rows[i]; if(!r||NXR.busy||r.short<=0)return 'x';
+  if(!r.okCode){ if(!quiet)alert('이 줄은 재고표의 제품번호(넥센 제품코드)가 비어 있거나 모양이 달라 담을 수 없어요: '+r.nm+' '+nxtSzTxt(r.size)+(r.code?' (제품번호 칸: '+r.code+')':'')); return 'nocode'; }
+  var c=nxrIn(r.code); if(c){ if(c.tg&&c.tg.dk===r.dk&&String(c.tg.pid)===String(r.pid))return 'in'; if(!quiet)alert('같은 제품코드가 이미 담겨 있어요 ('+r.code+') — 수량은 [🛒 주문] 탭에서 고치세요'); return 'dup'; }
+  if(NXR.cart.length>=20){ if(!quiet)stkToast('한 주문에 20종류까지예요'); return 'full'; }
+  NXR.cart.push({code:r.code,qty:Math.min(r.short,40),pat:r.pat,size:nxtSzTxt(r.size),nm:(r.nm+' '+nxtSzTxt(r.size)+(r.dk!=='-'?' ('+r.dk+')':'')).trim(),lp:0,std:0,st:true,ply:jsrOrdPlyN(r.ply),tg:{pid:r.pid,dk:r.dk,size:r.size,pat:r.pat,ply:r.ply||'',cur0:r.cur}}); nxrDirty(); nxrSave(); return 'ok'; }
+function nxtTgAddOne(i){ var T=NXT.tg, r=T&&T.rows[i]; if(!r||NXR.busy)return; var NL=nxtNL();
+  if(!NXO.data&&!confirm('⚠ 넥센 주문현황을 읽지 못한 상태예요.'+NL+'이미 넣어서 오는 중인 주문이 있는지 확인하지 못했습니다.'+NL+NL+'그래도 '+r.nm+' '+nxtSzTxt(r.size)+' '+r.short+'개를 담을까요?'))return;
+  var w=nxtOrdW(r); if(w&&w.bad.length&&!confirm('⚠ 넥센 주문현황에 입고방에 없는 최근 주문이 있어요.'+NL+NL+r.nm+' '+nxtSzTxt(r.size)+NL+w.bad.map(nxtOrdTxt).join(NL)+NL+NL+'이미 넣은 주문이면 또 주문하면 안 됩니다 — [📋 주문현황] 탭에서 그 줄의 [➕ 입고방에 추가]를 누르면 「오는 중」으로 잡혀요.'+NL+'그래도 '+r.short+'개를 담을까요?'))return;
+  var k=nxtTgAdd(i,false); if(k==='ok'){ stkToast('🛒 담음 — '+r.code+' '+Math.min(r.short,40)+'개'); try{ jsrRender(); }catch(e){} nxrPaint(); } }
+function nxtTgAddAll(){ var T=NXT.tg; if(!T||NXR.busy)return; var NL=nxtNL();
+  if(!NXO.data&&!confirm('⚠ 넥센 주문현황을 읽지 못한 상태예요.'+NL+'이미 넣어서 오는 중인 주문이 있는지 확인하지 못했습니다(중복 주문이 될 수 있어요).'+NL+NL+'그래도 부족분을 담을까요?'))return;
+  var WR=T.rows.filter(function(r){ if(r.short<=0||!r.okCode||nxrIn(r.code))return false; var w=nxtOrdW(r); return !!(w&&w.bad.length); }), withW=true;
+  if(WR.length)withW=confirm('⚠ 넥센 주문현황에 입고방에 없는 최근 주문이 있는 상품이 '+WR.length+'종 있어요(이미 넣은 주문일 수 있음).'+NL+NL+WR.map(function(r){ return '· '+r.nm+' '+nxtSzTxt(r.size)+' — '+nxtOrdW(r).bad.map(nxtOrdTxt).join(', '); }).join(NL)+NL+NL+'[확인] 이 상품들도 같이 담기'+NL+'[취소] 이 상품들은 빼고 나머지만 담기');
+  var n=0, full=0, bad=[], skipW=0;
+  T.rows.forEach(function(r,i){ if(r.short<=0)return; if(!withW&&WR.indexOf(r)>=0){ skipW++; return; } var k=nxtTgAdd(i,true); if(k==='ok')n++; else if(k==='full')full++; else if(k==='nocode'||k==='dup')bad.push(r.nm+' '+nxtSzTxt(r.size)+(k==='dup'?' (같은 코드가 이미 담김)':' (제품번호 없음·모양 다름)')); });
+  try{ jsrRender(); }catch(e){} nxrPaint(); var msg='🛒 '+n+'종 담음'+(skipW?' · 주문현황에 주문이 있어 뺀 것 '+skipW+'종':'')+(full?' · '+full+'종은 한 주문 20종류가 넘어 못 담음(다음 주문에)':''); if(bad.length)alert(msg+NL+NL+'못 담은 줄:'+NL+bad.join(NL)); else stkToast(msg); }
+function nxtTgRemove(i){ var T=NXT.tg, r=T&&T.rows[i]; if(!r||NXR.busy||!nxrIn(r.code))return; NXR.cart=NXR.cart.filter(function(x){ return x.code!==r.code; }); nxrDirty(); nxrSave(); stkToast('담은 것에서 뺌: '+r.nm+' '+nxtSzTxt(r.size)); try{ jsrRender(); }catch(e){} nxrPaint(); }
+function nxtTgRemoveAll(){ if(NXR.busy)return; var n=NXR.cart.filter(function(x){ return x.tg; }).length; if(!n)return; if(!confirm('목표 부족분으로 담은 '+n+'종을 모두 뺄까요?'+nxtNL()+'(직접 담은 다른 상품은 그대로 둡니다)'))return; NXR.cart=NXR.cart.filter(function(x){ return !x.tg; }); nxrDirty(); nxrSave(); stkToast('목표 부족분 '+n+'종을 뺌'); try{ jsrRender(); }catch(e){} nxrPaint(); }
+function nxtTgTog(k){ NXT.tgOpen[k]=!NXT.tgOpen[k]; nxrPaint(); }
+function nxtTgRow(r,i){ var e=esc, inC=nxrIn(r.code), inT=!!(inC&&inC.tg&&String(inC.tg.pid)===String(r.pid)&&inC.tg.dk===r.dk), busy=NXT.tgBusy||NXR.busy, w=nxtOrdW(r), act;
+  if(inC&&r.code)act='<span style="color:#047857;font-weight:800">🛒 담김 '+inC.qty+'개</span>'+(inT?' <a href="javascript:void(0)" data-i="'+i+'" onclick="nxtTgRemove(+this.dataset.i)" style="font-size:11.5px;color:#b91c1c;font-weight:800">[빼기]</a>':'');
+  else if(r.short>0&&!r.okCode)act='<span style="color:#b45309;font-weight:900">⚠ 담을 수 없음</span><div style="font-size:10.5px;color:#92400e;white-space:normal;max-width:160px">재고표 제품번호(넥센 제품코드)가 '+(r.code?'모양이 달라요 ('+e(r.code)+')':'비어 있어요')+'</div>';
+  else if(r.short>0)act='<button class="jsr-ordadd" style="border-color:#1d4ed8;color:#1d4ed8" '+(busy?'disabled ':'')+'data-i="'+i+'" onclick="nxtTgAddOne(+this.dataset.i)">🛒 '+r.short+'개 담기</button>';
+  else if(r.coming>0)act='<span style="color:#1d4ed8;font-weight:800">✅ 주문 완료 · 오는 중</span>';
+  else act='<span style="color:#94a3b8">충분</span>';
+  var bg=(r.short>0?(r.okCode?'#fef2f2':'#fffbeb'):(r.coming>0?'#eff6ff':'')), fx='목표 '+r.target+' − 재고 '+r.cur+' − 오는 중 '+r.coming, ordH;
+  if(!NXO.data)ordH='<span style="color:#94a3b8">못 읽음</span>'; else if(!w||!w.n)ordH='<span style="color:#94a3b8">없음</span>';
+  else ordH=w.all.map(function(x){ var b=w.bad.indexOf(x)>=0; return '<div style="white-space:nowrap;'+(b?'color:#b91c1c;font-weight:800':'color:#475569')+'">'+(b?'⚠ ':'')+e(nxtOrdTxt(x))+'</div>'; }).join('');
+  var k=String(r.pid)+'|'+r.dk, op=!!NXT.tgOpen[k];
+  var main='<tr'+(bg?' style="background:'+bg+'"':'')+'><td style="cursor:pointer;white-space:normal" data-k="'+e(k)+'" onclick="nxtTgTog(this.dataset.k)" title="눌러서 이 줄의 근거 펼치기"><span style="color:#64748b;font-weight:900;margin-right:4px">'+(op?'▾':'▸')+'</span><b>'+e(r.nm)+'</b> '+e(nxtSzTxt(r.size))+jsrOrdPlyB(r.ply)
+    +'<div style="font-size:10.5px;color:#64748b">'+e(r.code||'제품번호 없음')+(r.dk==='-'?'':' · '+e(r.dk)+'년')+'</div>'+(r.sibStock>0?'<div style="font-size:10.5px;color:#b45309;font-weight:700">⚠ 같은 제품번호의 다른 줄에 재고 '+r.sibStock+'개 (계산에 안 넣음)</div>':'')+'</td>'
+    +'<td class="num nxt-gc">'+r.target+'</td><td class="num nxt-gc">'+r.cur+(r.newer?'<div style="font-size:10.5px;color:#b45309;white-space:nowrap" title="같은 상품의 다른 연식 재고 — 이 줄 계산에는 안 넣음">다른 연식 '+r.newer+'</div>':'')+'</td><td class="num nxt-gc" style="color:#166534;font-weight:800">'+(r.coming||'')+'</td>'
+    +'<td class="num nxt-gc">'+(r.short>0?'<div style="font-size:19px;font-weight:900;color:#b91c1c;line-height:1.1">'+r.short+'</div><div style="font-size:10.5px;font-weight:800;color:#b91c1c;white-space:normal;min-width:92px">'+fx+'</div>':'<span style="color:#94a3b8;font-weight:800">0</span>')+'</td>'
+    +'<td class="nxt-bc" style="font-size:11.5px">'+ordH+'</td><td style="white-space:nowrap">'+act+'</td></tr>';
+  if(!op)return main;
+  return main+'<tr><td colspan="7" style="padding:8px 10px 12px;background:#fff;font-size:12px;line-height:1.65;white-space:normal"><b>재고표 '+(r.dk==='-'?'연식 없는':e(String(r.dk).slice(2))+'년')+' 줄</b>: '+r.cur+'개 · '+e(r.locTxt||'자리 없음')+' · 목표 '+r.target
+    +(r.newer?'<br>다른 연식 재고 '+r.newer+' ('+e(r.newerTxt)+') — 계산에 안 넣음':'')
+    +((r.inb&&r.inb.length)?r.inb.map(function(x){ return '<br>📦 입고방 '+e(String(x.date_str||'').slice(5))+' · '+e(x.nx.no?('넥센 주문 '+x.nx.no):nxtKeyTxt(x.nx.key))+' · 남은 '+x.rem+'개'; }).join(''):'<br>오는 중 0 — 입고방에 넥센 전산주문 재고용 줄 없음')
+    +'<br><b>부족 '+r.short+'</b> = '+fx+'</td></tr>'; }
+function nxtTgHtml(){ var T=NXT.tg, busy=NXT.tgBusy||NXR.busy, e=esc;
+  var h='<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="jsr-btn pri" style="height:32px" '+(busy?'disabled ':'')+'onclick="nxtTgLoad()">'+(NXT.tgBusy?'⏳ 재고표 읽는 중…':'↻ 새로 고침')+'</button>';
+  if(!T)return h+'</div>'+(NXT.tgErr?'<div class="nxt-er">'+e(NXT.tgErr)+'</div>':'')+'<div style="padding:16px 4px;color:#64748b">'+(NXT.tgBusy?'재고표에서 목표수량과 재고를 읽는 중…':'[새로 고침]을 누르면 재고표를 읽어 옵니다.')+'</div>';
+  var S=T.rows.filter(function(r){ return r.short>0&&r.okCode; }), sq=0; S.forEach(function(r){ sq+=r.short; });
+  var nBad=T.rows.filter(function(r){ return r.short>0&&!r.okCode; }).length, cm=T.rows.filter(function(r){ return r.coming>0; }).length, nIn=NXR.cart.filter(function(c){ return c.tg; }).length;
+  h+='<button class="nxt-go" '+((busy||!S.length)?'disabled ':'')+'onclick="nxtTgAddAll()">🎯 부족분 전부 담기 ('+S.length+'종 '+sq+'개)</button>'+(nIn?'<button class="jsr-btn" style="height:34px;border-color:#fca5a5;color:#b91c1c" '+(busy?'disabled ':'')+'onclick="nxtTgRemoveAll()">담은 것 전부 빼기 ('+nIn+'종)</button>':'')
+    +'<span style="font-size:12px;color:#475569">목표 잡힌 줄 <b>'+T.rows.length+'</b> · 부족 <b style="color:#b91c1c">'+(S.length+nBad)+'</b>'+(nBad?' (그중 제품번호 문제로 못 담음 '+nBad+')':'')+' · 오는 중 <b style="color:#1d4ed8">'+cm+'</b> · '+e(kstMDHMof(new Date(T.at).toISOString()))+'에 읽음</span></div>';
+  h+='<div style="font-size:11.5px;color:#64748b;margin-top:4px">한 줄 = 재고표에서 목표수량이 적힌 그 줄(제품번호·사이즈·연식이 같은 줄). 부족 = 그 줄의 목표수량 − 그 줄의 변동재고 − 오는 중(넥센 주문으로 입고방에 적힌 재고용 줄의 남은 수량). 다른 연식·다른 줄의 재고는 넣지 않고 알림만 보여 줍니다. 담은 뒤 수량 고치기·빼기는 [🛒 주문] 탭에서. 주문이 들어가면 입고방에 재고용 줄이 생겨 "오는 중"으로 잡혀 다시 담기지 않아요. 입고방에서 [재고로 편입]하면 재고표로 넘어갑니다. 제품번호 = 재고표의 제품번호 칸(넥센 제품코드, 예: 17562NXK).</div>';
+  var D=NXO.data, nvb=(typeof NXV!=='undefined')&&NXV.busy;
+  h+='<div style="font-size:12px;margin-top:6px">'+(D?('🟦 넥센 주문현황: '+((typeof NXV!=='undefined'&&NXV.at)?e(kstMDHMof(NXV.at))+'에 넥센에서 읽은 것':'읽음')+(D.saved?' (저장해 둔 것)':'')+' · 최근 '+NXT_WARN_DAYS+'일 주문 중 입고방에 없는 것이 있으면 줄에 ⚠ — 새로 읽으려면 [📋 주문현황] 탭')
+    :((nvb||NXO.busy)?'<span style="color:#64748b">넥센 주문현황 읽는 중…</span>':'<b style="color:#b45309">⚠ 넥센 주문현황을 아직 못 읽었어요 — 이미 넣은 주문이 있는지 확인 못 함 · [📋 주문현황] 탭에서 읽어 주세요</b>'))+'</div>';
+  if(NXT.tgErr)h+='<div class="nxt-er">'+e(NXT.tgErr)+'</div>';
+  if(T.ghost&&T.ghost.length)h+='<div class="nxt-note">ℹ 재고표에 그 연식 줄이 없는 상품에 적힌 목표 '+T.ghost.length+'건은 셈에서 뺐어요: '+T.ghost.map(function(x){ return e(x.nm+' '+nxtSzTxt(x.size)+' ['+(x.code||'제품번호 없음')+'] '+x.dk+'년 목표 '+x.target); }).join(' · ')+'</div>';
+  if(!T.rows.length)return h+'<div style="padding:16px 4px;color:#64748b">재고표에 목표수량이 적힌 넥센 줄이 없어요.</div>';
+  h+='<div style="overflow:auto;max-height:60vh;margin-top:8px;border:1px solid #e2e8f0;border-radius:8px"><table class="jsr-tb nxt-tg" style="width:100%;margin:0"><tr><th rowspan="2" style="vertical-align:bottom">상품<div class="nxt-s" style="color:#94a3b8">▸ 누르면 근거가 펼쳐져요</div></th><th colspan="4" class="nxt-g">🟩 우리 메신저 — 우리가 정했거나 적은 숫자</th><th class="nxt-b">🟦 넥센</th><th rowspan="2"></th></tr>'
+    +'<tr><th class="num nxt-g2">목표<div class="nxt-s">우리가 정함</div></th><th class="num nxt-g2">재고<div class="nxt-s">재고표</div></th><th class="num nxt-g2">오는 중<div class="nxt-s">입고방 줄</div></th><th class="num nxt-g2">부족<div class="nxt-s">목표 − 재고 − 오는 중</div></th><th class="nxt-b2">주문현황<div class="nxt-s">최근 '+NXT_WARN_DAYS+'일 · 이 제품</div></th></tr>'
+    +T.rows.map(nxtTgRow).join('')+'</table></div>';
+  return h; }
+/* ── 📜 주문 기록 ── */
+async function nxtHistLoad(){ if(!jsrOrdCan()){ alert('먼저 로그인하세요'); return; } if(NXT.histBusy)return; NXT.histBusy=true; NXT.histErr=''; nxtRe('hist');
+  try{ var r=await sb.from('settings').select('key,value').like('key','nx_ordrec:%').order('key',{ascending:false}).limit(300); if(r.error)throw r.error;
+    NXT.hist={at:Date.now(),rows:(r.data||[]).map(function(x){ var v=x.value||{}; if(typeof v==='string'){ try{ v=JSON.parse(v); }catch(e0){ v={}; } } return {who:v.who,action:String(v.action||''),target:String(v.target||''),detail:String(v.detail||''),at:v.at}; })}; }
+  catch(e){ NXT.histErr='주문 기록을 못 읽었어요: '+((e&&e.message)||e); } finally{ NXT.histBusy=false; nxtRe('hist'); } }
+function nxtIsOrd(a){ return /^넥센 주문([(]| 거절|$)/.test(String(a||'')); }
+function nxtIsCan(a){ return String(a||'').indexOf('넥센 주문 취소')===0; }
+function nxtTypeNm(t){ var L=(typeof NXR_TYPES!=='undefined')?NXR_TYPES:[]; for(var i=0;i<L.length;i++){ if(L[i][0]===t)return L[i][1]; } return String(t||''); }
+function nxtCanBtn(at){ var t=Date.parse(at||''); if(isNaN(t)||(Date.now()-t)>NXT_DAYS*86400000)return ''; var d=new Date(t+9*3600000).toISOString().slice(0,10);
+  return '<div style="margin-top:4px"><button class="jsr-btn cxa-xbtn" style="height:24px;font-size:11.5px;padding:0 8px" data-d="'+d+'" onclick="ohcNxGo(this.dataset.d)" title="넥센 주문현황을 그 날짜가 들어가게 새로 읽어 [📋 주문현황] 탭에 보여 줘요 — 그 주문의 [🚫 취소]">🚫 취소하러 가기</button></div>'; }
+function nxtHistF(k){ NXT.histF=k; if(k==='col'&&!NXR.st)nxrState(); nxrPaint(); }
+function nxtColHtml(){ var e=esc, S=NXR.st; if(!S)return '<div style="padding:16px 4px;color:#94a3b8">수집기 상태 읽는 중…</div>'; if(S.err)return '<div class="nxt-er">수집기: '+e(S.err)+'</div>'; var LG=S.log||[];
+  if(!LG.length)return '<div style="padding:16px 4px;color:#94a3b8">수집기로 넣은 넥센 주문이 아직 없어요 (최근 30건까지 보여요)</div>';
+  return '<div style="overflow:auto;max-height:62vh;margin-top:8px;border:1px solid #e2e8f0;border-radius:8px"><table class="jsr-tb" style="width:100%;margin:0;font-size:12.5px"><tr><th>때</th><th>누가</th><th>종류</th><th>제품</th><th>결과</th></tr>'+LG.map(function(g){ var t=Date.parse(g.at||'');
+    return '<tr><td style="white-space:nowrap">'+e(isNaN(t)?String(g.at||''):kstMDHMof(g.at))+'</td><td>'+e(g.by||'')+'</td><td>'+e(nxtTypeNm(g.type))+'</td><td style="white-space:normal">'+e((g.items||[]).map(function(x){ return x.code+'×'+x.qty; }).join(', '))+'</td><td style="white-space:normal;color:'+(g.ok?'#047857':'#b91c1c')+';font-weight:800">'+(g.ok?'들어감':(g.unknown?'결과 모름':'거절'))+' <span style="font-weight:500;color:#475569">'+e(String(g.msg||'').slice(0,80))+'</span>'+(g.ok?nxtCanBtn(g.at):'')+'</td></tr>'; }).join('')+'</table></div>'; }
+function nxtHistHtml(){ var H=NXT.hist, f=NXT.histF||'ord', busy=NXT.histBusy, e=esc;
+  var chip=function(k,l){ return '<button class="jsr-btn" style="height:30px'+(f===k?';background:#0f172a;color:#fff;border-color:#0f172a':'')+'" data-k="'+k+'" onclick="nxtHistF(this.dataset.k)">'+l+'</button>'; };
+  var h='<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">'+chip('ord','주문 · 취소')+chip('all','전부(잠금·입고방 등록·실패 포함)')+chip('col','수집기 기록')+'<button class="jsr-btn pri" style="height:30px" '+(busy?'disabled ':'')+'onclick="nxtHistLoad();nxrState()">'+(busy?'⏳ 읽는 중…':'↻ 새로 고침')+'</button>'
+    +'<span style="font-size:11.5px;color:#64748b">메신저에서 넣은 넥센 주문·취소는 누가·언제·무엇을 했는지 여기에 전부 남아요(최근 300건). 「수집기 기록」은 넥센 수집기가 따로 적어 둔 최근 30건. 넥센 사이트에서 직접 넣은 주문은 [📋 주문현황]에서.</span></div>';
+  if(NXT.histErr)h+='<div class="nxt-er">'+e(NXT.histErr)+'</div>';
+  if(f==='col')return h+nxtColHtml();
+  if(!H)return h+'<div style="padding:16px 4px;color:#64748b">'+(busy?'기록을 읽는 중…':'[새로 고침]을 누르면 기록을 읽어 옵니다.')+'</div>';
+  var R=H.rows.filter(function(x){ return f==='all'||nxtIsOrd(x.action)||nxtIsCan(x.action); }); if(!R.length)return h+'<div style="padding:16px 4px;color:#64748b">아직 기록이 없어요.</div>';
+  return h+'<div style="overflow:auto;max-height:62vh;margin-top:8px;border:1px solid #e2e8f0;border-radius:8px"><table class="jsr-tb" style="width:100%;margin:0;font-size:12.5px"><tr><th style="white-space:nowrap">언제</th><th>누가</th><th>무엇</th><th>대상</th><th>내용</th></tr>'+R.map(function(x){ var a=x.action, ok=(a==='넥센 주문'), cn=nxtIsCan(a), bad=/결과 모름|응답 없음|거절|실패/.test(a);
+      var bg=bad?'#fef2f2':(cn?'#fff1f2':(ok?'':'#f8fafc')), col=bad?'#b91c1c':(cn?'#be123c':(ok?'#15803d':'#475569')), lab=a.indexOf('넥센 ')===0?a.slice(3):a;
+      return '<tr'+(bg?' style="background:'+bg+'"':'')+'><td style="white-space:nowrap">'+e(kstMDHMof(x.at))+'</td><td style="white-space:nowrap"><b>'+e(x.who||'')+'</b></td><td style="white-space:nowrap;font-weight:800;color:'+col+'">'+(cn?'🚫 ':'')+e(lab)+'</td><td style="white-space:normal">'+e(x.target)+(ok?nxtCanBtn(x.at):'')+'</td><td style="white-space:pre-wrap;line-height:1.45">'+e(x.detail)+'</td></tr>'; }).join('')+'</table></div>'; }
+/* ── 창: 탭 머리 · 탭 바꾸기 · 그리기 ── */
+function nxtTabsHtml(){ var t=NXR.tab, n=NXR.cart.length, b=function(k,l){ return '<b class="'+(t===k?'on':'')+'" data-t="'+k+'" onclick="nxtTab(this.dataset.t)">'+l+'</b>'; };
+  return '<span class="jsr-seg2 nxt-seg">'+b('cart','🛒 주문'+(n?' ('+n+')':''))+b('tgt','🎯 목표 부족분')+b('list','📋 주문현황')+b('hist','📜 주문 기록')+'</span>'; }
+function nxtFixTabs(o){ var tabs=o.querySelectorAll('button[onclick*="nxrTab"]'); if(!tabs.length)return null; var row=tabs[0].parentNode, w=document.createElement('span'); w.innerHTML=nxtTabsHtml(); row.insertBefore(w.firstChild,tabs[0]);
+  for(var i=0;i<tabs.length;i++)tabs[i].parentNode.removeChild(tabs[i]); [].forEach.call(row.querySelectorAll('.ohc-nxl'),function(x){ x.parentNode.removeChild(x); }); row.style.alignItems='center'; row.style.flexWrap='wrap'; return row; }
+function nxtTab(t){ if(NXR.busy){ stkToast('넥센 주문을 처리하는 중이에요 — 끝난 뒤에'); return; } if(t==='log')t='hist'; NXR.tab=t; nxrPaint(); nxtAfterTab(t); }
+function nxtAfterTab(t){ if(t==='log')t='hist';
+  if(t==='tgt'){ if(!NXT.tg&&!NXT.tgBusy)nxtTgLoad(); else if(!NXO.data&&!NXO.busy&&typeof nxvShow==='function')nxvShow().then(function(){ nxtRe('tgt'); }); }
+  if(t==='hist'){ if((!NXT.hist||Date.now()-NXT.hist.at>60000)&&!NXT.histBusy)nxtHistLoad(); if(!NXR.st)nxrState(); }
+  if(t==='list'){ if(typeof nxvShow==='function')nxvShow(); } }
+function nxtCartPost(box,row){ var e=esc;
+  var tb=box.querySelector('table.jsr-tb'); if(tb&&!tb.getAttribute('data-nxt')&&NXR.cart.length){ var trs=tb.querySelectorAll('tr'); if(trs.length===NXR.cart.length+1){ tb.setAttribute('data-nxt','1');
+      NXR.cart.forEach(function(c,i){ var td=trs[i+1].children[1]; if(!td)return; var d=document.createElement('div');
+        d.innerHTML=(c.tg?'<div style="font-size:11px;color:#7c3aed;font-weight:800">🎯 목표 부족분 · '+e(c.tg.dk==='-'?'연식 없음':c.tg.dk+'년')+'</div>':'')+'<label class="nxt-st" title="주문이 들어가면 입고방에 재고용 줄(출처 넥센 · 용도 재고 n)을 자동으로 만듭니다. 손님 주문 때문에 사는 것이면 끄세요(시트에서 자동 등록됨)"><input type="checkbox" '+((c.st||c.tg)?'checked ':'')+((c.tg||NXR.busy)?'disabled ':'')+'data-c="'+e(c.code)+'" onchange="nxtSt(this.dataset.c,this.checked)"> 재고용 — 주문되면 입고방에 줄 등록</label>';
+        td.appendChild(d); }); } }
+  var R=NXR.res; if(R&&R.ok&&R.sent){ var rb=null; [].forEach.call(box.children,function(d){ if(!rb&&String(d.textContent||'').indexOf('넥센 주문이 들어갔어요')>=0)rb=d; }); if(rb&&!rb.querySelector('.nxt-inb')){ var x=document.createElement('div'); x.className='nxt-inb'; x.innerHTML=nxtInbResHtml(R); rb.appendChild(x); } }
+  var TD=nxtTodoGet(); if(TD&&row){ var bn=document.createElement('div'); bn.className='nxt-er nxt-todo'; bn.style.margin='8px 16px 0';
+    bn.innerHTML='⚠ 넥센 주문('+e(nxtKeyTxt(TD.key))+')의 입고방 줄('+TD.lines.length+'개)을 아직 못 만들었어요. <button class="jsr-btn" style="height:30px;margin-left:6px" '+(NXR.busy?'disabled ':'')+'onclick="nxtTodoGo()">📦 입고방 줄 만들기</button> <button class="jsr-btn" style="height:30px" '+(NXR.busy?'disabled ':'')+'onclick="nxtTodoDrop()">필요 없음(지우기)</button><div style="font-weight:400;font-size:11.5px;margin-top:4px">'+TD.lines.map(function(x){ return e(x.code)+' ×'+x.qty; }).join(' · ')+(TD.why?' · 이유: '+e(TD.why):'')+' — 이미 만들어진 줄은 건너뜁니다.</div>';
+    row.parentNode.insertBefore(bn,row.nextSibling); } }
+function nxtPost(t,keep){ var o=document.getElementById('nxr-ov'); if(!o)return; var box=o.firstElementChild; if(!box)return; var row=nxtFixTabs(o);
+  box.style.maxWidth=(t==='list')?'1240px':((t==='tgt'||t==='hist')?'1020px':'860px');
+  if(t==='cart'){ nxtCartPost(box,row); return; }
+  if(!row)return; while(row.nextSibling)row.parentNode.removeChild(row.nextSibling);
+  var body=document.createElement('div'); body.className='nxt-body'; box.appendChild(body);
+  if(t==='tgt'){ body.innerHTML=nxtTgHtml(); return; }
+  if(t==='hist'){ body.innerHTML=nxtHistHtml(); return; }
+  [].forEach.call(document.querySelectorAll('#nxo-ov'),function(x){ if(!(x.closest&&x.closest('#nxr-ov')))x.parentNode.removeChild(x); });
+  if(keep){ body.appendChild(keep); return; }
+  var em=document.createElement('div'); em.id='nxo-ov'; body.appendChild(em); nxoPaint(); }
+function nxtPaint(){ if(!NXT_BASE)return; if(!NXR.open)return NXT_BASE.apply(this,arguments);
+  if(NXR.tab==='log')NXR.tab='hist'; var t=NXR.tab; if(t!=='cart'&&t!=='tgt'&&t!=='list'&&t!=='hist')t=NXR.tab='cart';
+  var ov=document.getElementById('nxr-ov'), keep=null; if(ov&&t==='list'){ var k0=ov.querySelector('#nxo-ov'); if(k0){ keep=k0; k0.parentNode.removeChild(k0); } }
+  var r; if(t==='cart')r=NXT_BASE.apply(this,arguments); else { NXR.tab='log'; try{ r=NXT_BASE.apply(this,arguments); } finally{ NXR.tab=t; } }
+  try{ nxtPost(t,keep); }catch(e){ console.error('NXT 넥센 주문 창',e); }
+  return r; }
+function nxtInstall(){ if(window._nxtOn)return;
+  if(!window._ohcOn||!window._nxcOn||!window._cxlOn||typeof nxrPaint!=='function'||typeof nxoPaint!=='function'||typeof nxoLoad!=='function'||typeof nxvShow!=='function'||typeof cxNxOpen!=='function'||typeof ohcNxGo!=='function'||typeof nxrRec!=='function'){ if(++NXT_TRY<40)setTimeout(nxtInstall,250); else console.error('NXT1205 설치 못 함 — NXR1204·NXC1205·CXL1205·OHC1205가 먼저 있어야 해요'); return; }
+  window._nxtOn=true;
+  NXT_BASE=nxrPaint; nxrPaint=nxtPaint; window.nxrPaint=nxtPaint;
+  nxrTab=nxtTab; window.nxrTab=nxtTab; nxrGo=nxtGo; window.nxrGo=nxtGo;
+  var op=nxrOpen; nxrOpen=function(){ var r=op.apply(this,arguments); try{ if(NXR.open)nxtAfterTab(NXR.tab); }catch(e){ console.error('NXT 열기',e); } return r; }; window.nxrOpen=nxrOpen;
+  var pp=nxrPrep; nxrPrep=async function(){ var r=await pp.apply(this,arguments); try{ var P=NXR.prep; if(P&&NXR.cart.some(function(c){ return c.tg; })){ nxtTgCheck(P); try{ await nxtTgStale(P); }catch(e1){ P.warn=P.warn||[]; P.warn.push('목표 부족분을 다시 확인하지 못했어요: '+((e1&&e1.message)||e1)); } nxrPaint(); } }catch(e){ console.error('NXT 미리보기 대조',e); } return r; }; window.nxrPrep=nxrPrep;
+  var ad=nxrAdd; nxrAdd=function(code){ var r=ad.apply(this,arguments); try{ var c=nxrIn(code), it=nxrItemOf(code); if(c&&it){ var ch=false; if(!c.ply&&it.ply){ c.ply=+it.ply||0; ch=true; } if(!c.full&&it.nm){ c.full=String(it.nm); ch=true; } if(ch)nxrSave(); } }catch(e){ console.error('NXT 담기',e); } return r; }; window.nxrAdd=nxrAdd;
+  var rc=nxrRec; nxrRec=async function(){ var r=await rc.apply(this,arguments); NXT.hist=null; return r; }; window.nxrRec=nxrRec;
+  var oo=nxoOpen; nxoOpen=function(){ if(NXR.open){ nxtTab('list'); return; } return oo.apply(this,arguments); }; window.nxoOpen=nxoOpen;
+  var oc=nxoClose; nxoClose=function(){ var em=document.getElementById('nxo-ov'); if(em&&em.closest&&em.closest('#nxr-ov')){ nxrClose(); return; } return oc.apply(this,arguments); }; window.nxoClose=nxoClose;
+  /* 주문현황을 넥센에서 새로 읽기가 끝나면 🎯 탭도 다시 그림(⚠ 표시가 바로 붙게) */
+  var ol=nxoLoad; nxoLoad=async function(){ try{ return await ol.apply(this,arguments); } finally{ try{ nxtRe('tgt'); }catch(e){} } }; window.nxoLoad=nxoLoad;
+  if(typeof ibsFind==='function'){ var f0=ibsFind; ibsFind=function(it,o){ var out=f0.apply(this,arguments); try{ var nx=null; (Array.isArray(it&&it.logs)?it.logs:[]).forEach(function(g){ if(g&&g.nx_order&&!nx)nx=g.nx_order; }); if(!nx)return out; var P=(typeof stkP!=='undefined'&&stkP)||[];
+      var p=nx.pid?P.filter(function(x){ return String(x.id)===String(nx.pid); })[0]:null, why='넥센 주문 때 정해 둔 재고표 상품'; if(!p&&nx.code){ var c=P.filter(function(x){ return String(x.code||'').trim()===String(nx.code); }); if(c.length===1){ p=c[0]; why='제품코드 '+nx.code+' 같음(넥센 주문)'; } }
+      if(p){ out=out.filter(function(x){ return String(x.p.id)!==String(p.id); }); out.unshift({p:p,why:why,rank:0}); } }catch(e){ console.error('ibsFind 넥센 주문',e); } return out; }; window.ibsFind=ibsFind; }
+  if(!document.getElementById('nxt-css')){ var st=document.createElement('style'); st.id='nxt-css';
+    st.textContent='#nxr-ov .jsr-seg2{display:inline-flex;max-width:100%;border:1px solid #cbd5e1;border-radius:9px;overflow-x:auto;overflow-y:hidden}#nxr-ov .jsr-seg2 b{padding:6px 12px;font-size:13px;cursor:pointer;background:#fff;color:#475569}#nxr-ov .jsr-seg2 b.on{background:#0f172a;color:#fff}'   /* 한국 주문 창(#jsr-ord .jsr-seg2)과 같은 탭 모양 — 그 규칙은 한국 창 안에만 걸려서 넥센 창에선 글자만 붙어 보였음(12/5 사진에서 재현) */
+      +'#nxr-ov .nxt-seg b{white-space:nowrap}#nxr-ov .nxt-body{padding:10px 16px 16px;font-size:13px}'
+      +'#nxr-ov #nxo-ov{position:static;display:block;background:transparent;padding:0;overflow:visible;z-index:auto}#nxr-ov #nxo-ov > div{max-width:none !important;padding:0 !important;border-radius:0 !important}#nxr-ov #nxo-ov button[onclick="nxoClose()"]{display:none}'
+      +'.nxt-er{margin-top:8px;padding:8px 11px;border:1.5px solid #fca5a5;border-radius:9px;background:#fef2f2;color:#b91c1c;font-weight:700;font-size:12.5px;white-space:pre-wrap}.nxt-note{margin-top:6px;padding:6px 10px;border-radius:8px;background:#f8fafc;color:#475569;font-size:12px}'
+      +'.nxt-go{height:36px;border:0;border-radius:9px;background:#7c3aed;color:#fff;font-weight:900;font-size:13.5px;padding:0 14px;cursor:pointer;font-family:inherit}.nxt-go:disabled{background:#c4b5fd;cursor:default}'
+      +'.nxt-tg th.nxt-g{background:#bbf7d0;color:#14532d;text-align:center;font-weight:900}.nxt-tg th.nxt-g2{background:#dcfce7;color:#14532d}.nxt-tg th.nxt-b{background:#bfdbfe;color:#1e3a8a;text-align:center;font-weight:900}.nxt-tg th.nxt-b2{background:#dbeafe;color:#1e3a8a}.nxt-tg th.num{text-align:right}.nxt-tg td.nxt-gc{background:#f0fdf4}.nxt-tg td.nxt-bc{background:#eff6ff}.nxt-s{font-size:10px;font-weight:600}'
+      +'.nxt-st{display:inline-flex;gap:4px;align-items:center;font-size:11px;color:#0f766e;font-weight:700;white-space:nowrap;margin-top:2px;cursor:pointer}'
+      +'@media (max-width:520px){#nxr-ov .nxt-seg b{padding:6px 8px;font-size:12px}}';
+    document.head.appendChild(st); }
+  try{ if(NXR.open)nxrPaint(); }catch(e){} }
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){ setTimeout(nxtInstall,0); }); else setTimeout(nxtInstall,0);
+/* ▲NXT1205 */
 function jsrHas(v){ v=String(v||'').trim(); return v==='재고있음'||(/^\d+$/.test(v)&&+v>0); }
 /* ── 할인율 찾기: 한국 = ② 할인율마스터 한국본사전산 줄(M코드 > 사이즈 > 인치·P수·원산지 > 기본/계절/주문시기 · 수량 조건은 설명에만) · 넥센 = 기본DC가 기준 ── */
 function jsrRateOf(it){ if(!it.main2)return null;
