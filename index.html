@@ -30041,7 +30041,7 @@ function lzMore(k){ LZ[k]=lzSig(k); if(k==='om')omDrawBody(); else pmDrawBody();
 })();
 /* ▲AUK1202 */
 /* ▼VER1202 (12/2 호준님 "전부 다 테스트에") 지금 화면이 어느 판인지 방 목록 맨 아래에 보이고, 켜 둔 화면보다 새 판이 사이트에 올라오면 알려 줌(10분마다 + 화면으로 돌아올 때 · 파일 머리 정보만 물음) */
-var TG_BUILD='2026-12-06 NXT1205';
+var TG_BUILD='2026-12-06 BKV1206';
 (function(){ if(window._verOn)return; window._verOn=1; var V={base:null,newer:false,busy:false,err:''}; window.TG_VER=V;
   var sigOf=async function(){ if(!/^https?:$/.test(location.protocol))return null; var r=await fetch(location.pathname+'?_v='+Date.now(),{method:'HEAD',cache:'no-store'}); if(!r||!r.ok)throw new Error('사이트 응답 '+(r?r.status:'없음'));
     var e=r.headers.get('etag')||'', l=r.headers.get('content-length')||'', m=r.headers.get('last-modified')||''; return (e||m||l)?(e+'|'+m+'|'+l):null; };
@@ -33243,6 +33243,560 @@ function nxtInstall(){ if(window._nxtOn)return;
   try{ if(NXR.open)nxrPaint(); }catch(e){} }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){ setTimeout(nxtInstall,0); }); else setTimeout(nxtInstall,0);
 /* ▲NXT1205 */
+/* ▼BKV1206 (12/6 저녁 · 호준님 "백업은 지금 새로만든것들까지 전부다 가능하게해야해 물론 업로드해서 복구하는것도가능하게해야하고 이건바로 정본에 적용해줘 앱스크립트가 너무많은데")
+   💾 백업/복구 창(대표 전용)의 ① 전체 백업 · ② 복구를 새로 바꿈. 새 앱스 스크립트 없음 — 메신저 안에서만 돎.
+   옛 판(코드 확인): 표 34개뿐(전산재고방 파일재고 jsr 표 4개 · 반품교환 · 보관타이어 · 플랫폼 등록 체크 빠짐 — 정본 DB jsr 표에 4,003줄 있음, 12/6 실측) · 정렬 없이 나눠 읽기 · 한 덩어리 JSON · 복구는 덮어쓰기 하나
+   ① 표 41개(+ DB에 tg_list_tables 함수가 생기면 DB의 모든 표) · 번호 순서로 끝까지 읽기 · 표마다 DB 줄 수 앞·뒤 / 받은 줄 / 열쇠 겹침 / 마지막 번호까지 DB 줄 수 확인
+     → 표마다 .json.gz(2만 줄 조각) + _목록.json + 그 시점 메신저 화면 → ZIP 한 파일 · 직원 비밀번호 칸은 비움 · 작업기록에 남김 · 마지막 백업은 설정 bk_last_manual
+   ② 새 ZIP · 12/6 손 백업 폴더 파일들 · 구글 드라이브에서 받은 폴더 ZIP · 옛 JSON(전체 백업·일일 백업) → 파일 확인(sha256·줄 수·빠진 조각) → 지금 DB와 표마다 비교
+     → [빠진 줄만 채우기](지금 줄은 안 바꿈 · 되돌리기 있음) / [그 시점 값으로 되돌리기](먼저 지금 상태 백업을 받고 · 확인 글자 · 새로 생긴 줄은 기본으로 둠 · 지울 땐 휴지통으로)
+   쓰기는 전부 기존 감사·휴지통 관문(tgWrapExec)을 지남. 읽기·쓰기 모두 표 이름 그대로(_origFrom) — 긴 작업 동안 STK_STORE(재고방 V2 표 바꿔 읽기)를 안 건드림. */
+var BKV={busy:false,rs:null,undo:null,pendB:null}, BKV_TRY=0;
+var BKV_PART=20000, BKV_PAGE=1000, BKV_CHUNK=500, BKV_DEL_CHUNK=100;
+var BKV_BASE=['rooms','users','settings','stock_settings','used_settings','stock_products','stock_lots','stock_logs','used_products','used_lots','used_logs','ping_settings','ping_products','ping_lots','ping_logs','jsr_settings','jsr_products','jsr_lots','jsr_logs','reservations','reservation_links','staff_schedules','items','deliveries','delivery_logs','jonghap_orders','messages','trade_settle','trade_logs','price_rules','price_rows','returns','stored_sets','listing_checks','kd_waybills','tab_logs','day_duty','push_subscriptions','push_mutes','tg_trash','audit_logs'];
+var BKV_KEYS={listing_checks:['product_id','platform','store'],push_mutes:['endpoint','mute_key']};
+var BKV_LABEL_MORE={jsr_settings:'전산재고방 파일재고 설정',jsr_products:'전산재고방 파일재고 상품',jsr_lots:'전산재고방 파일재고 로트',jsr_logs:'전산재고방 파일재고 기록',returns:'반품교환',stored_sets:'보관타이어',listing_checks:'플랫폼 등록 체크'};
+var BKV_NO_DELETE={rooms:1,users:1,settings:1,stock_settings:1,used_settings:1,ping_settings:1,jsr_settings:1};
+var BKV_NO_B={audit_logs:1,tg_trash:1,push_subscriptions:1,push_mutes:1,tab_logs:1,messages:1};
+var BKV_PWCOL=new RegExp('(^|_)(pw|pwd|pass|passwd|password|pin|secret|token|hash)($|_)|pw','i');
+var BKV_BLANKV={'(백업에서 뺌)':1,'(비공개)':1};
+var BKV_NL=String.fromCharCode(10);
+var BKV_WORD='그 시점으로';
+function bkvNoB(t){ return !!BKV_NO_B[t]||t.slice(-5)==='_logs'; }
+function bkvLabel(t){ var l=(typeof XLSX_LABEL!=='undefined'&&XLSX_LABEL&&XLSX_LABEL[t])||BKV_LABEL_MORE[t]||''; return l?(l+' · '+t):t; }
+function bkvEsc(s){ return String(s==null?'':s).split('&').join('&amp;').split('<').join('&lt;').split('>').join('&gt;').split('"').join('&quot;'); }
+function bkvWait(ms){ return new Promise(function(r){ setTimeout(r,ms); }); }
+function bkvFrom(t){ return (typeof _origFrom==='function'&&_origFrom)?_origFrom(t):sb.from(t); }
+function bkvMe(){ return (typeof me!=='undefined'&&me&&me.name)?me.name:'?'; }
+function bkvKst(d){ return new Date(d.getTime()+9*3600000).toISOString(); }
+function bkvIso(d){ return bkvKst(d).slice(0,19)+'+09:00'; }
+function bkvStamp(d){ var k=bkvKst(d); return k.slice(0,4)+k.slice(5,7)+k.slice(8,10)+'_'+k.slice(11,13)+k.slice(14,16); }
+function bkvShort(iso){ var d=new Date(iso); if(!iso||isNaN(d.getTime()))return String(iso||'?'); var k=bkvKst(d); return (+k.slice(5,7))+'/'+(+k.slice(8,10))+' '+k.slice(11,16); }
+function bkvSec(t0){ var s=Math.round((Date.now()-t0.getTime())/1000); return s<60?(s+'초'):(Math.floor(s/60)+'분 '+(s%60)+'초'); }
+function bkvMB(n){ return (n/1048576).toFixed(1)+'MB'; }
+function bkvN(n){ return (n==null?'-':Number(n).toLocaleString()); }
+function bkvDbKind(){ try{ return (typeof KD_SB_URL!=='undefined'&&typeof SUPA_URL!=='undefined'&&SUPA_URL===KD_SB_URL)?'정본 DB':'테스트 DB'; }catch(e){ return '?'; } }
+function bkvHex(buf){ var u=new Uint8Array(buf), s=''; for(var i=0;i<u.length;i++){ s+=(u[i]<16?'0':'')+u[i].toString(16); } return s; }
+async function bkvSha(buf){ try{ return bkvHex(await crypto.subtle.digest('SHA-256',buf)); }catch(e){ return ''; } }
+async function bkvDbTag(){ try{ return (await bkvSha(new TextEncoder().encode(String(SUPA_URL)))).slice(0,8); }catch(e){ return ''; } }
+var BKV_CRC=null;
+function bkvCrc32(u8){ if(!BKV_CRC){ BKV_CRC=new Int32Array(256); for(var n=0;n<256;n++){ var c=n; for(var k=0;k<8;k++)c=(c&1)?(0xEDB88320^(c>>>1)):(c>>>1); BKV_CRC[n]=c; } } var crc=-1; for(var i=0;i<u8.length;i++)crc=BKV_CRC[(crc^u8[i])&255]^(crc>>>8); return (crc^-1)>>>0; }
+async function bkvGzip(txt){ return await new Response(new Blob([txt]).stream().pipeThrough(new CompressionStream('gzip'))).blob(); }
+async function bkvGunzipText(ab){ return await new Response(new Blob([ab]).stream().pipeThrough(new DecompressionStream('gzip'))).text(); }
+async function bkvInflateRaw(blob){ return await new Response(blob.stream().pipeThrough(new DecompressionStream('deflate-raw'))).blob(); }
+function bkvDownload(blob,name){ var a=document.createElement('a'), u=URL.createObjectURL(blob); a.href=u; a.download=name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function(){ URL.revokeObjectURL(u); },120000); }
+function bkvGuard(e){ if(BKV.busy){ e.preventDefault(); e.returnValue='백업·복구 중이에요'; return e.returnValue; } }
+function bkvBusy(on){ BKV.busy=!!on; if(on)window.addEventListener('beforeunload',bkvGuard); else window.removeEventListener('beforeunload',bkvGuard); }
+function bkvNoTable(err){ var m=String(err&&(err.message||err.code)||err||''); return /does not exist|schema cache|PGRST205|42P01/i.test(m)&&!/column/i.test(m); }
+function bkvStatus(id){ return function(msg,kind){ var el=document.getElementById(id); if(!el)return; el.style.display='block'; el.textContent=msg; el.style.color=kind==='bad'?'#b91c1c':(kind==='ok'?'#15803d':'#334155'); }; }
+/* 창 안 알림 — 종합방 3분 자동 동기화가 도는 몇 초 동안은 메신저가 alert 를 잠깐 가로채서(jhAutoSync 안) 알림 창이 안 뜰 수 있음 → 복구 창 안에도 같은 글을 보임 */
+function bkvSay(m){ var el=document.getElementById('bkv-msg'); if(el){ el.textContent=m||''; el.style.display=m?'block':'none'; } if(m){ try{ alert(m); }catch(e){} } }
+
+/* ── 읽기: 다시 시도 · 줄 수 · 칸 · 열쇠 · 번호 순서로 끝까지 ── */
+async function bkvQ(mk,what){ var last=null; for(var k=0;k<4;k++){ try{ var r=await mk(); if(r&&!r.error)return r; last=r&&r.error; if(bkvNoTable(last))return r; }catch(e){ last=e; } await bkvWait(1500*(k+1)); } var er=new Error((what||'읽기')+' 실패: '+String(last&&last.message||last||'?').slice(0,160)); er.inner=last; throw er; }
+async function bkvCount(t,flt){ var r=await bkvQ(function(){ var q=bkvFrom(t).select('*',{count:'exact',head:true}); return flt?flt(q):q; },t+' 줄 수'); if(r.error)throw r.error; return r.count==null?0:r.count; }
+async function bkvCols(t){ var r=await bkvQ(function(){ return bkvFrom(t).select('*').limit(1); },t+' 칸 보기'); if(r.error)throw r.error; return (r.data&&r.data[0])?Object.keys(r.data[0]):[]; }
+function bkvOrderOf(t,cols){ if(!cols||!cols.length)return []; if(cols.indexOf('id')>=0)return ['id']; var k=BKV_KEYS[t]; if(k&&k.every(function(c){ return cols.indexOf(c)>=0; }))return k.slice(); if(cols.indexOf('key')>=0)return ['key']; if(cols.indexOf('waybill_no')>=0)return ['waybill_no']; if(cols.indexOf('endpoint')>=0&&cols.indexOf('mute_key')>=0)return ['endpoint','mute_key']; return cols.slice(); }
+function bkvKeyOf(r,ord){ if(ord.length===1){ var v=r[ord[0]]; return v==null?'':String(v); } return JSON.stringify(ord.map(function(c){ return r[c]===undefined?null:r[c]; })); }
+async function bkvReadAll(t,ord,sel,onPage,stat){
+  var n=0;
+  if(ord.length===1&&ord[0]==='id'){
+    var last=null;
+    while(true){
+      var r=await bkvQ(function(){ var q=bkvFrom(t).select(sel).order('id',{ascending:true}).limit(BKV_PAGE); return last===null?q:q.gt('id',last); },t+' 읽기');
+      if(r.error)throw r.error; var d=r.data||[]; if(!d.length)break;
+      await onPage(d); n+=d.length; last=d[d.length-1].id; if(stat)stat(n);
+    }
+  }else{
+    var off=0;
+    while(true){
+      var r2=await bkvQ(function(){ var q=bkvFrom(t).select(sel); ord.forEach(function(c){ q=q.order(c,{ascending:true}); }); return q.range(off,off+BKV_PAGE-1); },t+' 읽기');
+      if(r2.error)throw r2.error; var d2=r2.data||[]; if(!d2.length)break;
+      await onPage(d2); n+=d2.length; off+=d2.length; if(stat)stat(n);
+      if(!ord.length&&d2.length<BKV_PAGE)break;
+    }
+  }
+  return n;
+}
+async function bkvDbKeys(t,ord,stat){ var s=new Set(), sel=(ord.length&&ord.length<=3)?ord.join(','):'*'; await bkvReadAll(t,ord,sel,function(rows){ for(var i=0;i<rows.length;i++)s.add(bkvKeyOf(rows[i],ord)); },stat); return s; }
+
+/* ── ① 백업: 표 하나 ── */
+async function bkvBackupTable(t,ctx,stat,keep){
+  var c={table:t,db_before:0,db_after:0,rows:0,order:[],keys_unique:false,db_upto_last_id:null,ok:false,files:[],blanked_cols:[]};
+  c.db_before=await bkvCount(t);
+  var cols=await bkvCols(t), ord=bkvOrderOf(t,cols); c.order=ord;
+  var blank=(t==='users')?cols.filter(function(x){ return BKV_PWCOL.test(x); }):[]; c.blanked_cols=blank;
+  var keys=new Set(), buf=[], part=0, lastRow=null; if(keep)c.keep=new Map();
+  async function flush(rows){ part++; var obj={meta:{table:t,part:part,rows:rows.length,order:ord},data:{}}; obj.data[t]=rows; var gz=await bkvGzip(JSON.stringify(obj)); var ab=await gz.arrayBuffer(); var f={name:t+'_part'+part+'.json.gz',rows:rows.length,bytes:ab.byteLength,sha256:await bkvSha(ab),crc:bkvCrc32(new Uint8Array(ab)),blob:gz}; c.files.push(f); ctx.files.push(f); }
+  var onPage=async function(rows){ for(var i=0;i<rows.length;i++){ var r=rows[i]; for(var j=0;j<blank.length;j++){ if(r[blank[j]]!=null&&r[blank[j]]!=='')r[blank[j]]='(백업에서 뺌)'; } var kk=bkvKeyOf(r,ord); keys.add(kk); if(keep)c.keep.set(kk,r); buf.push(r); } if(rows.length)lastRow=rows[rows.length-1]; c.rows+=rows.length; while(buf.length>=BKV_PART){ var take=buf.slice(0,BKV_PART); buf=buf.slice(BKV_PART); await flush(take); } };
+  try{ await bkvReadAll(t,ord,'*',onPage,stat); }
+  catch(e){
+    if(bkvNoTable(e.inner||e)||c.files.length||c.db_before>BKV_PAGE||(ord.length===1&&ord[0]==='id'))throw e;
+    keys=new Set(); buf=[]; c.rows=0; lastRow=null; if(keep)c.keep=new Map();
+    var r1=await bkvQ(function(){ return bkvFrom(t).select('*').limit(BKV_PAGE); },t+' 읽기(순서 없이)'); if(r1.error)throw r1.error;
+    c.note='순서 없이 한 번에 읽음(작은 표)'; await onPage(r1.data||[]);
+  }
+  if(buf.length||!c.files.length)await flush(buf); buf=[];
+  if(c.files.length===1)c.files[0].name=t+'.json.gz';
+  c.db_after=await bkvCount(t);
+  if(ord.length===1&&ord[0]==='id'&&lastRow)c.db_upto_last_id=await bkvCount(t,function(q){ return q.lte('id',lastRow.id); });
+  c.keys_unique=(keys.size===c.rows);
+  c.ok=c.keys_unique&&(c.db_upto_last_id!=null?(c.db_upto_last_id===c.rows):(c.rows===c.db_after&&c.rows===c.db_before));
+  return c;
+}
+function bkvPub(c){ var o={}; ['db_before','db_after','rows','order','keys_unique','db_upto_last_id','ok','blanked_cols','note','db_true_rows','absent'].forEach(function(k){ if(c[k]!==undefined)o[k]=c[k]; }); o.files=(c.files||[]).map(function(f){ return {name:f.name,rows:f.rows,bytes:f.bytes,sha256:f.sha256}; }); return o; }
+async function bkvTableList(){
+  var out=BKV_BASE.slice(), truth={}, src='메신저에 적힌 표 '+BKV_BASE.length+'개';
+  try{ (typeof DB_TABLES!=='undefined'?DB_TABLES:[]).forEach(function(t){ if(out.indexOf(t)<0)out.splice(out.length-1,0,t); }); }catch(e){}
+  try{ var r=await sb.rpc('tg_list_tables');
+    if(r&&!r.error&&Array.isArray(r.data)){ var add=[]; r.data.forEach(function(x){ var n=(typeof x==='string')?x:(x&&(x.table_name||x.name)); if(!n)return; if(x&&x.row_count!=null)truth[n]=Number(x.row_count); if(out.indexOf(n)<0){ out.splice(out.length-1,0,n); add.push(n); } }); src+=' + DB 표 목록 '+r.data.length+'개'+(add.length?(' (메신저에 안 적힌 새 표: '+add.join(', ')+')'):''); }
+    else src+=' · DB 표 목록 함수(tg_list_tables)는 아직 없음'; }catch(e){ src+=' · DB 표 목록 함수(tg_list_tables)는 아직 없음'; }
+  return {tables:out,truth:truth,src:src};
+}
+async function bkvTruthNow(t){ try{ var r=await sb.rpc('tg_list_tables'); if(r&&!r.error&&Array.isArray(r.data)){ for(var i=0;i<r.data.length;i++){ var x=r.data[i]; if(x&&x.table_name===t&&x.row_count!=null)return Number(x.row_count); } } }catch(e){} return null; }
+function bkvZip(ents,when){
+  var enc=new TextEncoder(), parts=[], cd=[], off=0, cdSize=0, d=when||new Date();
+  var dt=((d.getHours()<<11)|(d.getMinutes()<<5)|(Math.floor(d.getSeconds()/2)))&65535, dd=(((d.getFullYear()-1980)<<9)|((d.getMonth()+1)<<5)|d.getDate())&65535;
+  ents.forEach(function(e){
+    var nm=enc.encode(e.name), h=new DataView(new ArrayBuffer(30)), c=new DataView(new ArrayBuffer(46));
+    h.setUint32(0,0x04034b50,true); h.setUint16(4,20,true); h.setUint16(6,0x0800,true); h.setUint16(8,0,true); h.setUint16(10,dt,true); h.setUint16(12,dd,true); h.setUint32(14,e.crc,true); h.setUint32(18,e.size,true); h.setUint32(22,e.size,true); h.setUint16(26,nm.length,true); h.setUint16(28,0,true);
+    c.setUint32(0,0x02014b50,true); c.setUint16(4,20,true); c.setUint16(6,20,true); c.setUint16(8,0x0800,true); c.setUint16(10,0,true); c.setUint16(12,dt,true); c.setUint16(14,dd,true); c.setUint32(16,e.crc,true); c.setUint32(20,e.size,true); c.setUint32(24,e.size,true); c.setUint16(28,nm.length,true); c.setUint16(30,0,true); c.setUint16(32,0,true); c.setUint16(34,0,true); c.setUint16(36,0,true); c.setUint32(38,0,true); c.setUint32(42,off,true);
+    parts.push(h.buffer,nm,e.data); cd.push(c.buffer,nm); cdSize+=46+nm.length; off+=30+nm.length+e.size;
+  });
+  var z=new DataView(new ArrayBuffer(22)); z.setUint32(0,0x06054b50,true); z.setUint16(4,0,true); z.setUint16(6,0,true); z.setUint16(8,ents.length,true); z.setUint16(10,ents.length,true); z.setUint32(12,cdSize,true); z.setUint32(16,off,true); z.setUint16(20,0,true);
+  return new Blob(parts.concat(cd,[z.buffer]),{type:'application/zip'});
+}
+/* opt: tables(고른 표만) · purpose · prefix · keep(지금 줄을 기억 — 그 시점 되돌리기용) · noPage(메신저 화면 파일 빼기) */
+async function bkvBackupCore(opt,st){
+  opt=opt||{}; st=st||function(){};
+  var t0=new Date(), ctx={files:[]};
+  var L=opt.tables?{tables:opt.tables.slice(),truth:{},src:'고른 표 '+opt.tables.length+'개'}:await bkvTableList();
+  var man={app:'tiregarage',format:'v5-zip-parts',gzip:true,by:bkvMe(),source:bkvDbKind(),db_tag:await bkvDbTag(),started:bkvIso(t0),messenger_build:(typeof TG_BUILD!=='undefined'?TG_BUILD:''),made_in:'메신저 💾 백업/복구 (BKV1206)',purpose:opt.purpose||'전체 백업',table_source:L.src,part_rows:BKV_PART,tables:{},files:[],failed:[],check:{}};
+  var total=0, kept={};
+  for(var i=0;i<L.tables.length;i++){
+    var t=L.tables[i];
+    try{
+      var c=await bkvBackupTable(t,ctx,function(n){ st('표 '+(i+1)+'/'+L.tables.length+' · '+bkvLabel(t)+' · '+bkvN(n)+'줄 받음 · '+bkvSec(t0)); },!!opt.keep);
+      if(L.truth[t]!=null){ c.db_true_rows=L.truth[t];
+        if(L.truth[t]>c.db_after){ var fr=await bkvTruthNow(t); if(fr!=null)c.db_true_rows=fr;   /* 처음 센 뒤 누가 지웠을 수 있음 → 지금 다시 세어 봄 */
+          if(c.db_true_rows>c.db_after){ c.ok=false; c.note=(c.note?c.note+' · ':'')+'DB에는 '+c.db_true_rows+'줄인데 메신저 권한으로는 '+c.db_after+'줄만 보임'; } } }
+      man.check[t]=bkvPub(c); man.tables[t]=c.rows; total+=c.rows; if(opt.keep)kept[t]=c;
+      if(!c.ok)man.failed.push(t+' — 확인 안 맞음 (DB '+c.db_before+'→'+c.db_after+'줄 · 받은 줄 '+c.rows+(c.db_upto_last_id!=null?(' · 마지막 번호까지 DB '+c.db_upto_last_id):'')+(c.keys_unique?'':' · 열쇠 겹침')+(c.note?' · '+c.note:'')+')');
+    }catch(e){
+      if(bkvNoTable(e.inner||e)){ man.tables[t]='표 없음'; man.check[t]={absent:true,ok:true,rows:0,files:[]}; continue; }
+      man.tables[t]='ERR'; man.failed.push(t+' — 못 읽음: '+String(e&&e.message||e).slice(0,160));
+    }
+  }
+  if(!opt.noPage){
+    st('메신저 화면 파일 담는 중 · '+bkvSec(t0));
+    try{ var resp=await fetch(location.href.split('#')[0],{cache:'no-store'}); if(!resp.ok)throw new Error('HTTP '+resp.status); var gzh=await bkvGzip(await resp.text()), abh=await gzh.arrayBuffer();
+      var mf={name:'_메신저화면_index.html.gz',rows:0,bytes:abh.byteLength,sha256:await bkvSha(abh),crc:bkvCrc32(new Uint8Array(abh)),blob:gzh}; ctx.files.push(mf);
+      man.messenger_file={name:mf.name,from:location.pathname,bytes:mf.bytes,sha256:mf.sha256,build:man.messenger_build};
+    }catch(e){ man.messenger_file={error:'메신저 화면 파일은 못 담음: '+String(e&&e.message||e).slice(0,100)}; }
+  }
+  man.total=total; man.finished=bkvIso(new Date());
+  man.files=ctx.files.filter(function(f){ return f.name.charAt(0)!=='_'; }).map(function(f){ return f.name; });
+  st('ZIP 만드는 중 · '+bkvSec(t0));
+  var mu=new TextEncoder().encode(JSON.stringify(man,null,1));
+  var ents=[{name:'_목록.json',data:mu,size:mu.length,crc:bkvCrc32(mu)}].concat(ctx.files.map(function(f){ return {name:f.name,data:f.blob,size:f.bytes,crc:f.crc}; }));
+  var zip=bkvZip(ents,t0);
+  var fname=(opt.prefix||'티지_전체백업')+'_'+(man.source==='정본 DB'?'정본':'테스트')+'_'+bkvStamp(t0)+'_'+total+'줄'+(man.failed.length?'_미완성':'')+'.zip';
+  return {man:man,zip:zip,fname:fname,total:total,ok:!man.failed.length,failed:man.failed,ntables:Object.keys(man.check).length,bytes:zip.size,sec:bkvSec(t0),kept:kept};
+}
+async function bkvSetPut(k,v){ var p={key:k,value:v,updated_at:new Date().toISOString()}; var fb=bkvFrom('settings').upsert(p,{onConflict:'key'}); var r=(typeof tgWrapExec==='function')?await tgWrapExec(fb,'settings','upsert',p):await fb; if(r&&r.error)throw r.error; }
+async function bkvSetGet(k){ var r=await bkvFrom('settings').select('value').eq('key',k).maybeSingle(); if(r&&r.error)throw r.error; return r&&r.data?r.data.value:null; }
+async function bkvAfterBackup(r,full){
+  var info={at:r.man.finished,by:r.man.by,rows:r.total,tables:r.ntables,failed:r.failed.length,file:r.fname,bytes:r.bytes,source:r.man.source,purpose:r.man.purpose};
+  try{ await logAudit('💾 '+r.man.purpose,'DB '+r.ntables+'표','',r.fname+' · '+r.total+'줄 · '+bkvMB(r.bytes)+' · '+(r.ok?'표마다 확인 맞음':('확인 안 맞음 '+r.failed.length+'개: '+r.failed.join(' / ')))); }catch(e){}
+  if(full){ try{ await bkvSetPut('bk_last_manual',info); }catch(e){ console.error('BKV 마지막 백업 기록 실패',e); } window._dbBackupAt=Date.now(); }
+  return info;
+}
+async function bkvBackupClick(){
+  if(!dbIsAdmin()){ alert('대표 전용입니다'); return; }
+  if(BKV.busy){ dbToast('백업·복구가 이미 돌고 있어요 — 끝난 뒤에'); return; }
+  if(!confirm('전체 백업을 받습니다 — 모든 표, 보통 2~4분.'+BKV_NL+'받는 동안 이 창을 닫거나 새로고침하지 마세요.'+BKV_NL+BKV_NL+'진행할까요?'))return;
+  var st=bkvStatus('bkv-st'); bkvBusy(true);
+  try{
+    var r=await bkvBackupCore({},st);
+    bkvDownload(r.zip,r.fname);
+    await bkvAfterBackup(r,true);
+    st((r.ok?'✓ 백업 받기 끝':'⚠ 백업은 받았지만 확인이 안 맞은 표가 있어요')+BKV_NL+r.fname+BKV_NL+bkvN(r.total)+'줄 · 표 '+r.ntables+'개 · '+bkvMB(r.bytes)+' · '+r.sec+(r.ok?'':BKV_NL+r.failed.join(BKV_NL))+BKV_NL+'받은 파일은 「다운로드」 폴더에 있어요 — 구글 드라이브 「메신저_DB백업」 폴더로 옮겨 두세요.',r.ok?'ok':'bad');
+  }catch(e){ st('백업 실패: '+String(e&&e.message||e),'bad'); console.error('BKV 백업',e); try{ await logAudit('💾 전체 백업 실패','DB','',String(e&&e.message||e).slice(0,400)); }catch(e2){} }
+  finally{ bkvBusy(false); bkvShowLast(); }
+}
+async function bkvShowLast(){
+  var el=document.getElementById('bkv-last'); if(!el)return;
+  try{ var v=await bkvSetGet('bk_last_manual'); if(typeof v==='string'){ try{ v=JSON.parse(v); }catch(e){} }
+    if(!v||!v.at){ el.textContent='마지막 손 백업(① 단추): 기록 없음'; el.style.color='#b45309'; return; }
+    var days=(Date.now()-new Date(v.at).getTime())/86400000;
+    el.textContent='마지막 손 백업(① 단추): '+bkvShort(v.at)+' · '+(v.by||'?')+' · '+bkvN(v.rows)+'줄 · 표 '+(v.tables||'?')+'개'+(v.failed?' · ⚠ 확인 안 맞은 표 '+v.failed+'개':'')+(days>7?' · 일주일 넘음':'');
+    el.style.color=(v.failed||days>7)?'#b45309':'#475569';
+  }catch(e){ el.textContent='마지막 백업: 못 읽음 ('+String(e&&e.message||e).slice(0,60)+')'; }
+}
+
+/* ── ② 복구: 파일 읽기(ZIP · 조각 파일 · 옛 JSON) ── */
+function bkvTblFromName(b){ var s=b.slice(0,b.length-8), i=s.lastIndexOf('_part'); if(i>0&&/^[0-9]+$/.test(s.slice(i+5)))return s.slice(0,i); return s; }
+function bkvPartNo(n){ var i=n.lastIndexOf('_part'); if(i<0)return 0; var s=parseInt(n.slice(i+5),10); return isNaN(s)?0:s; }
+function bkvSortTables(ts){ var B=BKV_BASE; return ts.slice().sort(function(a,b){ var ia=B.indexOf(a), ib=B.indexOf(b); if(ia<0)ia=B.length-1.5; if(ib<0)ib=B.length-1.5; return (ia-ib)||(a<b?-1:(a>b?1:0)); }); }
+async function bkvBlobText(b){ if(b&&b.deflated)b=await bkvInflateRaw(b.deflated); return await b.text(); }
+async function bkvAddZip(RS,file){
+  var size=file.size, tl=Math.min(size,65557), tail=new DataView(await file.slice(size-tl).arrayBuffer()), eo=-1;
+  for(var p=tl-22;p>=0;p--){ if(tail.getUint32(p,true)===0x06054b50){ eo=p; break; } }
+  if(eo<0)throw new Error('ZIP 파일이 아니거나 깨졌어요(끝 표시 없음)');
+  var n=tail.getUint16(eo+10,true), cdSize=tail.getUint32(eo+12,true), cdOff=tail.getUint32(eo+16,true);
+  if(cdOff===0xFFFFFFFF||n===0xFFFF)throw new Error('아주 큰 ZIP(ZIP64)은 못 읽어요 — 압축을 풀고 안의 파일들을 한꺼번에 고르세요');
+  var cd=new DataView(await file.slice(cdOff,cdOff+cdSize).arrayBuffer()), du=new TextDecoder('utf-8'), dk=null, q=0;
+  try{ dk=new TextDecoder('euc-kr'); }catch(e){ dk=du; }
+  for(var k=0;k<n;k++){
+    if(cd.getUint32(q,true)!==0x02014b50)throw new Error('ZIP 목록이 깨졌어요');
+    var flags=cd.getUint16(q+8,true), method=cd.getUint16(q+10,true), csz=cd.getUint32(q+20,true), nl=cd.getUint16(q+28,true), xl=cd.getUint16(q+30,true), cl=cd.getUint16(q+32,true), lo=cd.getUint32(q+42,true);
+    var name=((flags&0x0800)?du:dk).decode(new Uint8Array(cd.buffer,cd.byteOffset+q+46,nl)); q+=46+nl+xl+cl;
+    if(!name||name.charAt(name.length-1)==='/')continue;
+    if(flags&1){ RS.problems.push(name+': 암호 걸린 ZIP이라 못 읽음'); continue; }
+    var lh=new DataView(await file.slice(lo,lo+30).arrayBuffer());
+    if(lh.getUint32(0,true)!==0x04034b50){ RS.problems.push(name+': ZIP 안 파일 머리가 깨짐'); continue; }
+    var start=lo+30+lh.getUint16(26,true)+lh.getUint16(28,true), raw=file.slice(start,start+csz);
+    if(method!==0&&method!==8){ RS.problems.push(name+': 모르는 압축 방식 '+method); continue; }
+    await bkvAddLoose(RS,name,method===8?{deflated:raw}:raw,file.name);
+  }
+}
+async function bkvAddLoose(RS,name,blob,from){
+  var base=String(name).split('/').pop(), lb=base.toLowerCase();
+  if(base==='_목록.json'){ var m=JSON.parse(await bkvBlobText(blob)); if(RS.manifest&&RS.manifest.started!==m.started)RS.problems.push('_목록.json이 둘 이상이고 서로 달라요 — 한 번에 백업 하나만 고르세요'); RS.manifest=m; return; }
+  if(base==='_백업결과.json'){ var rj=JSON.parse(await bkvBlobText(blob)); if(rj&&Array.isArray(rj['결과'])){ RS.res1130=rj; return; } RS.problems.push(base+': 모르는 JSON 형식이라 건너뜀'); return; }
+  if(lb.slice(-8)==='.html.gz'){ RS.page=base; return; }
+  if(lb.slice(-8)==='.json.gz'){ if(RS.seen[base]){ RS.dup.push(base); return; } RS.seen[base]=1; var t=bkvTblFromName(base); (RS.parts[t]=RS.parts[t]||[]).push({name:base,table:t,kind:'gz',blob:blob,from:from}); return; }
+  if(lb.slice(-5)==='.json'){ bkvAddOldJson(RS,base,JSON.parse(await bkvBlobText(blob))); return; }
+  RS.problems.push(base+': 백업 파일이 아니라서 건너뜀');
+}
+function bkvAddOldJson(RS,base,o){
+  var map=null, tabs=null;
+  if(o&&o.meta&&o.meta.table&&o.data){ var t0=o.meta.table; if(RS.seen[base]){ RS.dup.push(base); return; } RS.seen[base]=1; (RS.parts[t0]=RS.parts[t0]||[]).push({name:base,table:t0,kind:'obj',obj:o,from:base}); return; }
+  if(o&&o.meta&&o.data&&o.meta.app==='tiregarage'){ tabs=o.data; RS.kind='옛 전체 백업 JSON(① 옛 판)'; RS.oldMeta={at:o.meta.ts,by:o.meta.by,total:o.meta.total}; }
+  else if(o&&o.tables&&o.backup_date){ tabs=o.tables; RS.kind='옛 일일 백업 JSON'; RS.oldMeta={at:o.generated_at||o.backup_date,by:'',store:o.stock_store||''};
+    if(o.stock_store==='ping')map={stock_products:'ping_products',stock_lots:'ping_lots',stock_logs:'ping_logs',stock_settings:'ping_settings'};
+    else if(o.stock_store==='used')map={stock_products:'used_products',stock_lots:'used_lots',stock_logs:'used_logs',stock_settings:'used_settings'};
+    if(Array.isArray(o.audit_logs_today)&&o.audit_logs_today.length&&!tabs.audit_logs){ tabs=Object.assign({},tabs); tabs.audit_logs=o.audit_logs_today; } }
+  if(!tabs){ RS.problems.push(base+': 모르는 JSON 형식이라 건너뜀'); return; }
+  Object.keys(tabs).forEach(function(k){ if(!Array.isArray(tabs[k]))return; var t=(map&&map[k])||k, ob={meta:{table:t,rows:tabs[k].length},data:{}}; ob.data[t]=tabs[k]; if(RS.parts[t]&&RS.parts[t].length){ RS.problems.push(base+' 안의 '+t+': 같은 표가 다른 파일에도 있어서 건너뜀'); return; } (RS.parts[t]=RS.parts[t]||[]).push({name:base+' › '+k,table:t,kind:'obj',obj:ob,from:base}); });
+}
+async function bkvPartLoad(p){
+  if(p.kind==='obj'){ var o=p.obj; return {rows:(o.data&&o.data[p.table])||[],meta:o.meta||{},sha:''}; }
+  var b=p.blob; if(b&&b.deflated)b=await bkvInflateRaw(b.deflated);
+  var ab=await b.arrayBuffer(), sha=await bkvSha(ab), o2=JSON.parse(await bkvGunzipText(ab));
+  if(Array.isArray(o2))return {rows:o2,meta:{table:p.table,rows:o2.length},sha:sha};   /* 11/30 방식: 파일 하나 = 줄 목록 하나 */
+  var t2=(o2.meta&&o2.meta.table)||p.table, rows=o2.data&&o2.data[t2];
+  if(!Array.isArray(rows)){ var ks=o2.data?Object.keys(o2.data):[]; if(ks.length===1&&Array.isArray(o2.data[ks[0]])){ t2=ks[0]; rows=o2.data[t2]; } else throw new Error('안에 줄 목록이 없어요'); }
+  if(t2!==p.table)throw new Error('안의 표 이름('+t2+')이 파일 이름과 달라요');
+  return {rows:rows,meta:o2.meta||{},sha:sha};
+}
+function bkvRestoreOpen(files){
+  if(!dbIsAdmin()){ alert('대표 전용입니다'); return; }
+  if(BKV.busy){ dbToast('백업·복구가 이미 돌고 있어요 — 끝난 뒤에'); return; }
+  var ov=document.getElementById('bkv-rs'); if(ov)ov.remove();
+  ov=document.createElement('div'); ov.id='bkv-rs'; ov.style.cssText='position:fixed;inset:0;z-index:72;background:rgba(15,23,42,.55);overflow:auto';
+  ov.innerHTML='<div style="background:#fff;max-width:860px;margin:3vh auto;border-radius:14px;padding:16px 18px;font-size:13px;box-shadow:0 10px 40px rgba(0,0,0,.3)">'
+    +'<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b style="font-size:15px">♻️ 백업 파일로 복구 — 대표 전용</b><button id="bkv-x" style="border:none;background:none;font-size:22px;cursor:pointer;color:#94a3b8">×</button></div>'
+    +'<div id="bkv-src" style="margin:8px 0;line-height:1.65;color:#334155">파일 여는 중…</div>'
+    +'<div id="bkv-prog" style="font-size:12px;color:#1d4ed8;margin:4px 0;min-height:16px"></div>'
+    +'<div id="bkv-tbl"></div><div id="bkv-act" style="margin-top:12px"></div>'
+    +'<div id="bkv-msg" style="display:none;margin-top:8px;padding:8px 10px;border-radius:8px;background:#fff7ed;border:1px solid #fdba74;color:#9a3412;font-weight:700;white-space:pre-wrap"></div>'
+    +'<div id="bkv-out" style="display:none;margin-top:12px;white-space:pre-wrap;line-height:1.6;border-top:1px dashed #e2e8f0;padding-top:10px"></div><div id="bkv-b"></div></div>';
+  document.body.appendChild(ov);
+  document.getElementById('bkv-x').onclick=function(){ if(BKV.busy){ dbToast('복구 작업 중이에요 — 끝난 뒤 닫아 주세요'); return; } ov.remove(); BKV.rs=null; BKV.pendB=null; };
+  return bkvRestoreLoad(files).catch(function(e){ console.error('BKV 복구 파일',e); var s=document.getElementById('bkv-src'); if(s){ s.style.color='#b91c1c'; s.textContent='파일을 읽지 못했어요: '+String(e&&e.message||e); } });
+}
+async function bkvRestoreLoad(files){
+  var RS={files:files.map(function(f){ return f.name; }),manifest:null,parts:{},seen:{},dup:[],problems:[],TB:{},kind:'',oldMeta:null,page:'',allDone:false};
+  BKV.rs=RS; BKV.undo=null; BKV.pendB=null; var prog=bkvStatus('bkv-prog');
+  for(var i=0;i<files.length;i++){ var f=files[i]; prog('파일 여는 중… '+f.name); try{ if(f.name.toLowerCase().slice(-4)==='.zip')await bkvAddZip(RS,f); else await bkvAddLoose(RS,f.name,f,f.name); }catch(e){ RS.problems.push(f.name+': '+String(e&&e.message||e).slice(0,160)); } }
+  var M=RS.manifest, R1=(!M&&RS.res1130)?RS.res1130:null, ex1={};
+  if(R1){ var w1=String(R1['언제']||''); RS.kind='손 백업 폴더(11/30 방식'+((R1['뺀표']||[]).length?' · 원래 안 받은 표: '+R1['뺀표'].join(', '):'')+')';
+    RS.oldMeta={at:(/^[0-9]{8}_[0-9]{4}/.test(w1)?(w1.slice(0,4)+'-'+w1.slice(4,6)+'-'+w1.slice(6,8)+'T'+w1.slice(9,11)+':'+w1.slice(11,13)+':00+09:00'):w1),by:''};
+    (R1['결과']||[]).forEach(function(e){ if(e&&e['표'])ex1[e['표']]=e; }); }
+  if(M&&!RS.kind)RS.kind=M.format==='v5-zip-parts'?'메신저 ① 백업(새 판)':(M.format==='v4-folder-parts'?'손 백업 폴더(12/6 방식)':('백업 목록 '+(M.format||'')));
+  if(!M&&!RS.kind&&Object.keys(RS.parts).length)RS.kind='목록(_목록.json) 없는 조각 파일들 — 새벽 자동 백업 등';
+  var listed={}; if(M&&M.check)Object.keys(M.check).forEach(function(t){ (M.check[t].files||[]).forEach(function(fl){ listed[fl.name]=fl; }); });
+  var tabs=Object.keys(RS.parts); if(M&&M.check)Object.keys(M.check).forEach(function(t){ if(tabs.indexOf(t)<0&&!M.check[t].absent)tabs.push(t); });
+  tabs=bkvSortTables(tabs); bkvRenderRS();
+  for(var j=0;j<tabs.length;j++){
+    var t=tabs[j], P=(RS.parts[t]||[]).slice().sort(function(a,b){ return bkvPartNo(a.name)-bkvPartNo(b.name); }), mc=M&&M.check&&M.check[t];
+    var e1=ex1[t], T={t:t,parts:P,rows:0,declared:mc?mc.rows:((e1&&e1['성공']!==false&&e1['받은줄수']!=null)?e1['받은줄수']:null),order:(mc&&mc.order&&mc.order.length)?mc.order.slice():null,keys:new Set(),dupKeys:0,blanked:(mc&&mc.blanked_cols)||[],problems:[],warn:[],numericId:false,cols:null,bad:false,done:false,sel:null};
+    RS.TB[t]=T;
+    if(mc&&mc.files)mc.files.forEach(function(fl){ if(!P.some(function(p){ return p.name===fl.name; }))T.problems.push('조각 빠짐: '+fl.name); });
+    if(mc&&mc.ok===false)T.warn.push('백업 받을 때 확인이 안 맞았던 표');
+    if(e1&&e1['성공']===false)T.warn.push('받을 때 실패로 적힌 표'+(e1['사유']?': '+e1['사유']:''));
+    for(var k=0;k<P.length;k++){
+      prog('파일 확인 중… '+bkvLabel(t)+(P.length>1?' ('+(k+1)+'/'+P.length+')':''));
+      try{ var L=await bkvPartLoad(P[k]), fl2=listed[P[k].name];
+        if(!M&&!RS.oldMeta&&L.meta&&L.meta.ts){ var w2=String(L.meta.ts); RS.oldMeta={at:(/^[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{4}/.test(w2)?(w2.slice(0,10)+'T'+w2.slice(11,13)+':'+w2.slice(13,15)+':00+09:00'):w2),by:''}; }   /* 새벽 자동 백업 조각의 받은 때 */
+        if(fl2){ if(fl2.sha256&&L.sha&&fl2.sha256!==L.sha)T.problems.push(P[k].name+' 내용이 백업 때와 달라요(sha256)'); if(fl2.rows!=null&&fl2.rows!==L.rows.length)T.problems.push(P[k].name+' 줄 수 '+L.rows.length+' (목록엔 '+fl2.rows+')'); }
+        else if(M&&P[k].kind==='gz')T.problems.push(P[k].name+'는 _목록.json에 없는 파일 — 다른 백업과 섞였을 수 있어요');
+        if(L.meta&&L.meta.rows!=null&&L.meta.rows!==L.rows.length)T.problems.push(P[k].name+' 안의 줄 수 표시와 실제가 달라요');
+        if(!T.order)T.order=(L.meta&&L.meta.order&&L.meta.order.length)?L.meta.order.slice():bkvOrderOf(t,L.rows.length?Object.keys(L.rows[0]):[]);
+        if(L.rows.length&&!T.cols)T.cols=Object.keys(L.rows[0]);
+        if(L.rows.length&&typeof L.rows[0].id==='number')T.numericId=true;
+        for(var x=0;x<L.rows.length;x++){ var kk=bkvKeyOf(L.rows[x],T.order); if(T.keys.has(kk))T.dupKeys++; else T.keys.add(kk); }
+        T.rows+=L.rows.length;
+      }catch(e){ T.problems.push(P[k].name+' 못 읽음: '+String(e&&e.message||e).slice(0,120)); }
+    }
+    if(!T.order)T.order=[];
+    if(!P.length&&!T.problems.length)T.problems.push('이 표 파일을 안 골랐어요');
+    if(T.declared!=null&&T.declared!==T.rows&&!T.problems.length)T.problems.push('줄 수 '+T.rows+' (목록엔 '+T.declared+')');
+    if(T.dupKeys)T.warn.push('같은 열쇠 '+T.dupKeys+'줄 겹침(한 번만 씀)');
+    if(t==='users')T.warn.push('비밀번호가 백업에 없으면 비밀번호 없이 들어감 → 처음 비밀번호로 로그인');
+    T.bad=T.problems.length>0;
+  }
+  prog(''); bkvRenderRS();
+  await bkvCompareAll();
+}
+async function bkvCompareAll(){
+  var RS=BKV.rs; if(!RS)return; var prog=bkvStatus('bkv-prog'), ts=Object.keys(RS.TB).sort(function(a,b){ return RS.TB[a].rows-RS.TB[b].rows; });
+  RS.allDone=false; bkvRenderRS();
+  for(var i=0;i<ts.length;i++){
+    var t=ts[i], T=RS.TB[t]; if(BKV.rs!==RS)return;
+    T.done=false; T.cmpErr=''; prog('지금 DB와 비교 중… '+bkvLabel(t)+' ('+(i+1)+'/'+ts.length+')');
+    try{
+      if(!T.rows){ T.db=await bkvCount(t); T.missing=0; T.newer=T.db; T.done=true; }
+      else{ var dk=await bkvDbKeys(t,T.order,function(n){ prog('지금 DB와 비교 중… '+bkvLabel(t)+' · DB '+bkvN(n)+'줄 읽음'); }); var miss=0, nw=0, trm=0; T.keys.forEach(function(k){ if(!dk.has(k)){ miss++; if(t==='settings'&&k.indexOf('jh_sync_bak:')===0)trm++; } }); T.transMiss=trm; dk.forEach(function(k){ if(!T.keys.has(k))nw++; }); T.db=dk.size; T.missing=miss; T.newer=nw; T.done=true; }
+    }catch(e){ if(bkvNoTable(e.inner||e)){ T.noTable=true; T.bad=true; if(T.problems.indexOf('지금 DB에 이 표가 없어요 — 표를 먼저 만들어야 복구할 수 있어요')<0)T.problems.push('지금 DB에 이 표가 없어요 — 표를 먼저 만들어야 복구할 수 있어요'); } else T.cmpErr=String(e&&e.message||e).slice(0,100); }
+    if(T.sel===null&&T.done)T.sel=!T.bad&&(T.missing-(T.transMiss||0))>0&&t!=='users';
+    bkvRenderRS();
+  }
+  RS.allDone=true; prog(''); bkvRenderRS();
+}
+function bkvSrcLine(){ var RS=BKV.rs; if(!RS)return ''; var M=RS.manifest, om=RS.oldMeta; return (RS.kind||'?')+(M?(' · '+bkvShort(M.started)+' · '+(M.source||'?')+' · '+(M.by||'?')):(om?(' · '+bkvShort(om.at)):'')); }
+function bkvSel(){ var RS=BKV.rs; if(!RS)return []; return bkvSortTables(Object.keys(RS.TB).filter(function(t){ var T=RS.TB[t]; return T.sel&&!T.bad&&T.done; })); }
+function bkvActDisable(on){ ['bkv-a','bkv-b2'].forEach(function(id){ var b=document.getElementById(id); if(b)b.disabled=!!on; }); [].forEach.call(document.querySelectorAll('#bkv-tbl input'),function(x){ if(on)x.disabled=true; }); if(!on)bkvRenderRS(); }
+function bkvRenderRS(){
+  var RS=BKV.rs, src=document.getElementById('bkv-src'), tb=document.getElementById('bkv-tbl'), act=document.getElementById('bkv-act'); if(!RS||!src||!tb||!act)return;
+  var M=RS.manifest, om=RS.oldMeta, cur=bkvDbKind(), L=[];
+  L.push('<b>고른 파일</b> '+RS.files.length+'개 · '+bkvEsc(RS.kind||'?'));
+  if(M)L.push('<b>받은 때</b> '+bkvEsc(bkvShort(M.started))+' ~ '+bkvEsc(bkvShort(M.finished))+' · <b>받은 사람</b> '+bkvEsc(M.by||'?')+' · <b>받은 곳</b> '+bkvEsc(M.source||'?')+' · 메신저 판 '+bkvEsc(M.messenger_build||'?')+' · 합계 '+bkvN(M.total)+'줄'+(M.failed&&M.failed.length?' · <span style="color:#b45309">받을 때 확인 안 맞은 표 '+M.failed.length+'개</span>':''));
+  else if(om)L.push('<b>받은 때</b> '+bkvEsc(bkvShort(om.at))+(om.by?' · '+bkvEsc(om.by):'')+(om.store?' · 재고표='+bkvEsc(om.store):''));
+  L.push('<b>지금 화면</b> '+cur+' · '+bkvEsc(bkvMe()));
+  if(M&&M.source&&M.source!==cur)L.push('<span style="color:#b91c1c;font-weight:800">⚠ 이 백업은 '+bkvEsc(M.source)+'에서 받은 것 — 지금 화면은 '+cur+'</span>');
+  RS.problems.concat(RS.dup.length?['같은 파일을 두 번 골랐어요(한 번만 씀): '+RS.dup.join(', ')]:[]).forEach(function(p){ L.push('<span style="color:#b91c1c">⚠ '+bkvEsc(p)+'</span>'); });
+  src.innerHTML=L.join('<br>');
+  var ts=bkvSortTables(Object.keys(RS.TB)), td='padding:4px 6px;text-align:right;white-space:nowrap', sumB=0, sumM=0;
+  var h='<div style="overflow:auto;max-height:50vh;border:1px solid #e2e8f0;border-radius:8px"><table style="border-collapse:collapse;width:100%;font-size:12px"><thead><tr style="background:#f1f5f9"><th style="padding:5px;position:sticky;top:0;background:#f1f5f9"><input type="checkbox" id="bkv-all" title="전부 고르기/빼기"></th><th style="text-align:left;padding:5px;position:sticky;top:0;background:#f1f5f9">표</th><th style="'+td+';position:sticky;top:0;background:#f1f5f9">백업 줄</th><th style="'+td+';position:sticky;top:0;background:#f1f5f9">지금 DB 줄</th><th style="'+td+';position:sticky;top:0;background:#f1f5f9">빠진 줄<br><span style="font-weight:400;color:#64748b">백업에만</span></th><th style="'+td+';position:sticky;top:0;background:#f1f5f9">새로 생긴 줄<br><span style="font-weight:400;color:#64748b">DB에만</span></th><th style="text-align:left;padding:5px;position:sticky;top:0;background:#f1f5f9">메모</th></tr></thead><tbody>';
+  ts.forEach(function(t){ var T=RS.TB[t]; sumB+=T.rows; if(T.done)sumM+=T.missing||0;
+    var memo=T.problems.concat(T.warn,T.cmpErr?['비교 못 함: '+T.cmpErr]:[],bkvNoB(t)?['기록 표 — 「빠진 줄만 채우기」만']:[],(T.done&&T.transMiss)?['빠진 줄 중 '+bkvN(T.transMiss)+'줄은 종합방 🗄 동기화 백업(최근 60개만 남기고 저절로 지워지는 것) — 그것만 빠졌으면 기본 체크 안 함']:[]).join(' · ');
+    h+='<tr style="border-top:1px solid #e2e8f0'+(T.bad?';background:#fef2f2':'')+'"><td style="text-align:center;padding:4px"><input type="checkbox" class="bkv-ck" data-t="'+bkvEsc(t)+'"'+(T.sel&&!T.bad?' checked':'')+((T.bad||!T.done||BKV.busy)?' disabled':'')+'></td>'
+      +'<td style="padding:4px 6px">'+bkvEsc(bkvLabel(t))+'</td><td style="'+td+'">'+bkvN(T.rows)+'</td><td style="'+td+'">'+(T.done?bkvN(T.db):(T.cmpErr?'-':'…'))+'</td>'
+      +'<td style="'+td+(T.done&&T.missing?';color:#b45309;font-weight:800':'')+'">'+(T.done?bkvN(T.missing):'')+'</td><td style="'+td+'">'+(T.done?bkvN(T.newer):'')+'</td>'
+      +'<td style="padding:4px 6px;color:'+(T.bad?'#b91c1c':'#64748b')+'">'+bkvEsc(memo)+'</td></tr>';
+  });
+  h+='</tbody></table></div><div style="font-size:12px;color:#475569;margin-top:5px">백업 합계 '+bkvN(sumB)+'줄 · 지금 DB에 빠진 줄 합계 '+bkvN(sumM)+'줄'+(RS.allDone?'':' · 비교 중…')+'</div>';
+  tb.innerHTML=h;
+  tb.onchange=function(ev){ var el=ev.target; if(!el||BKV.busy)return; if(el.id==='bkv-all'){ Object.keys(RS.TB).forEach(function(t){ var T=RS.TB[t]; if(!T.bad&&T.done)T.sel=el.checked; }); bkvRenderRS(); return; } if(el.classList&&el.classList.contains('bkv-ck')){ var T2=RS.TB[el.getAttribute('data-t')]; if(T2)T2.sel=el.checked; } };
+  var btn='padding:10px 14px;border-radius:9px;font-weight:800;font-size:13px;cursor:pointer';
+  act.innerHTML='<div style="display:flex;gap:8px;flex-wrap:wrap"><button id="bkv-a" style="'+btn+';border:0;background:#1d4ed8;color:#fff"'+(RS.allDone&&!BKV.busy?'':' disabled')+'>고른 표: 빠진 줄만 채우기</button><button id="bkv-b2" style="'+btn+';border:1px solid #fca5a5;background:#fef2f2;color:#b91c1c"'+(RS.allDone&&!BKV.busy?'':' disabled')+'>고른 표: 그 시점 값으로 되돌리기…</button></div>'
+    +'<div style="font-size:11.5px;color:#64748b;line-height:1.65;margin-top:7px">· <b>빠진 줄만 채우기</b> — 백업에는 있는데 지금 DB에 없는 줄(지워진 줄)만 다시 넣어요. 지금 있는 줄은 한 글자도 안 바꿔요. 끝나면 [방금 넣은 줄 되돌리기]가 생겨요.<br>'
+    +'· <b>그 시점 값으로 되돌리기</b> — 누가 수량·상태를 잘못 바꿨을 때. 고른 표의 줄을 백업 때 값으로 덮어써요. 먼저 지금 상태를 백업 파일로 받고, 바뀔 줄 수를 보여 준 뒤 확인 글자를 쳐야 진행해요. 작업기록·채팅·푸시·각종 기록 표는 이 방식이 없어요.<br>'
+    +'· 파일만 넣고 단추를 안 누르면 DB는 아무것도 안 바뀌어요(비교만).</div>';
+  var ba=document.getElementById('bkv-a'), bb=document.getElementById('bkv-b2'); if(ba)ba.onclick=bkvApplyA; if(bb)bb.onclick=bkvPrepB;
+}
+
+/* ── 복구 공통: 줄 다듬기 · 방 번호 맞추기 · 쓰기 · 지우기 · 번호표 ── */
+function bkvClean(t,r,T,rm){
+  var c=Object.assign({},r);
+  (T.blanked||[]).forEach(function(k){ delete c[k]; });
+  if(t==='users')Object.keys(c).forEach(function(k){ if(BKV_PWCOL.test(k)&&BKV_BLANKV[c[k]])delete c[k]; });
+  if(t==='rooms'&&rm&&rm.skip[c.id])return null;
+  if(rm&&c.room_id!=null&&rm.map[c.room_id])c.room_id=rm.map[c.room_id];
+  return c;
+}
+async function bkvRoomMap(sel){
+  var RS=BKV.rs, T=RS&&RS.TB.rooms; if(!T||!T.parts.length)return null;
+  var need=sel.some(function(t){ var X=RS.TB[t]; return t==='rooms'||(X&&X.cols&&X.cols.indexOf('room_id')>=0); }); if(!need)return null;
+  var cur=await bkvQ(function(){ return bkvFrom('rooms').select('id,name'); },'방 목록'); if(cur.error)throw cur.error;
+  var byName={}, ids={}; (cur.data||[]).forEach(function(r){ ids[r.id]=1; if(!byName[r.name])byName[r.name]=r.id; });
+  var map={}, skip={}, n=0;
+  for(var k=0;k<T.parts.length;k++){ var L=await bkvPartLoad(T.parts[k]); L.rows.forEach(function(br){ if(ids[br.id])return; var m=byName[br.name]; if(m){ map[br.id]=m; skip[br.id]=1; n++; } }); }
+  return {map:map,skip:skip,n:n};
+}
+async function bkvWrite(t,op,rows,ord,dropped){
+  var data=rows, sel=(ord.length&&ord.length<=3)?ord.join(','):'*';
+  for(var a=0;a<14;a++){
+    var fb=(op==='insert')?bkvFrom(t).insert(data):(op==='insert_ignore'?bkvFrom(t).upsert(data,{onConflict:ord.join(','),ignoreDuplicates:true}):bkvFrom(t).upsert(data,{onConflict:ord.join(',')}));
+    fb=fb.select(sel);
+    var r=((typeof AUDIT_SKIP!=='undefined'&&AUDIT_SKIP[t])||typeof tgWrapExec!=='function')?await fb:await tgWrapExec(fb,t,op==='upsert'?'upsert':'insert',data);
+    if(r&&!r.error)return {ok:true,rows:r.data||[]};
+    var msg=String(r&&r.error&&r.error.message||'쓰기 실패'), code=String(r&&r.error&&r.error.code||'');
+    var m=msg.match(/'([^']+)' column/)||msg.match(/column "([^"]+)"/)||msg.match(/Could not find the '([^']+)'/);
+    if(m&&m[1]&&data.length&&(m[1] in data[0])){ var col=m[1]; dropped[col]=1; data=data.map(function(x){ var c=Object.assign({},x); delete c[col]; return c; }); continue; }
+    if(op==='insert'&&(code==='23505'||/duplicate key/i.test(msg))){ op='insert_ignore'; continue; }
+    return {ok:false,error:msg.slice(0,200),code:code};
+  }
+  return {ok:false,error:'DB에 없는 칸이 너무 많아요'};
+}
+async function bkvDeleteKeys(t,ord,keys,stat){
+  var n=0, skipAudit=(typeof AUDIT_SKIP!=='undefined'&&AUDIT_SKIP[t])||typeof tgWrapExec!=='function';
+  if(ord.length===1){
+    for(var i=0;i<keys.length;i+=BKV_DEL_CHUNK){ var ch=keys.slice(i,i+BKV_DEL_CHUNK), fb=bkvFrom(t).delete().in(ord[0],ch); var r=skipAudit?await fb:await tgWrapExec(fb,t,'delete',null); if(r&&r.error)return {n:n,err:String(r.error.message||r.error).slice(0,200)}; n+=ch.length; if(stat)stat(bkvN(n)+'/'+bkvN(keys.length)); }
+  }else{
+    for(var j=0;j<keys.length;j++){ var arr=JSON.parse(keys[j]), m={}; ord.forEach(function(c,ix){ m[c]=arr[ix]; }); var fb2=bkvFrom(t).delete().match(m); var r2=skipAudit?await fb2:await tgWrapExec(fb2,t,'delete',null); if(r2&&r2.error)return {n:n,err:String(r2.error.message||r2.error).slice(0,200)}; n++; if(stat&&j%20===0)stat(bkvN(n)+'/'+bkvN(keys.length)); }
+  }
+  return {n:n};
+}
+async function bkvSeqNote(tables){
+  var RS=BKV.rs, num=tables.filter(function(t){ return RS&&RS.TB[t]&&RS.TB[t].numericId; }); if(!num.length)return '';
+  try{ var r=await sb.rpc('tg_fix_sequences'); if(r&&!r.error)return '✓ 숫자 번호표(시퀀스)를 DB에서 맞췄어요'; }catch(e){}
+  var M=RS.manifest, tag=await bkvDbTag();
+  if(M&&M.db_tag&&M.db_tag===tag)return '번호표(시퀀스): 같은 DB에서 받은 백업이라 그대로 둬도 돼요';
+  return '⚠ 번호표(시퀀스) 확인 필요 — 숫자 번호 표('+num.join(', ')+')에 다른 DB에서 받은 줄이 들어갔으면 새 줄 저장이 「번호 겹침」으로 막힐 수 있어요. Supabase SQL 편집기에서 select * from public.tg_fix_sequences(); 를 한 번 실행하세요(함수가 없으면 「시험_백업복구_DB함수_20261206.sql」을 먼저).';
+}
+async function bkvVerifyMissing(t){ var RS=BKV.rs, T=RS.TB[t], dk=await bkvDbKeys(t,T.order), still=0; T.keys.forEach(function(k){ if(!dk.has(k))still++; }); return still; }
+
+/* ── 복구 가: 빠진 줄만 채우기 ── */
+async function bkvApplyA(){
+  var RS=BKV.rs; if(!RS||BKV.busy)return; bkvSay(''); var sel=bkvSel(); if(!sel.length){ bkvSay('고른 표가 없어요'); return; }
+  var miss=sel.reduce(function(a,t){ return a+(RS.TB[t].missing||0); },0);
+  if(!miss){ bkvSay('고른 표에 빠진 줄이 없어요 — 채울 것 없음'); return; }
+  var other=RS.manifest&&RS.manifest.source&&RS.manifest.source!==bkvDbKind();
+  if(!confirm('빠진 줄만 채웁니다 (지금 있는 줄은 안 바뀜)'+BKV_NL+BKV_NL+sel.map(function(t){ return '· '+bkvLabel(t)+' — '+bkvN(RS.TB[t].missing)+'줄'; }).join(BKV_NL)+BKV_NL+BKV_NL+'합계 '+bkvN(miss)+'줄 · 넣은 줄은 이 창에서 [방금 넣은 줄 되돌리기]로 다시 뺄 수 있어요.'+(other?BKV_NL+'⚠ 다른 DB('+RS.manifest.source+')에서 받은 백업이에요.':'')+BKV_NL+BKV_NL+'진행할까요?'))return;
+  bkvBusy(true); bkvActDisable(true); var out=bkvStatus('bkv-out'), t0=new Date(), res=[], fails=[], undo={at:bkvIso(t0),by:bkvMe(),src:bkvSrcLine(),tables:{}}, totalIns=0;
+  try{ await logAudit('♻️ 백업 복구 시작 — 빠진 줄 채우기',sel.join(','),'',bkvSrcLine()+' · 넣을 줄 '+miss); }catch(e){}
+  try{
+    var rm=await bkvRoomMap(sel);
+    for(var i=0;i<sel.length;i++){
+      var t=sel[i], T=RS.TB[t], ins=0, skipped=0, err=null, dropped={}, done=[];
+      out('표 '+(i+1)+'/'+sel.length+' · '+bkvLabel(t)+' · 지금 DB 열쇠 읽는 중 · '+bkvSec(t0));
+      var dk=await bkvDbKeys(t,T.order);
+      for(var k=0;k<T.parts.length&&!err;k++){
+        var L=await bkvPartLoad(T.parts[k]), rows=[];
+        for(var x=0;x<L.rows.length;x++){ var kk=bkvKeyOf(L.rows[x],T.order); if(dk.has(kk))continue; dk.add(kk); var c=bkvClean(t,L.rows[x],T,rm); if(!c){ skipped++; continue; } rows.push(c); }
+        for(var s=0;s<rows.length;s+=BKV_CHUNK){
+          var w=await bkvWrite(t,'insert',rows.slice(s,s+BKV_CHUNK),T.order,dropped);
+          if(!w.ok){ err=w.error; break; }
+          w.rows.forEach(function(rr){ done.push(bkvKeyOf(rr,T.order)); }); ins+=w.rows.length;
+          out('표 '+(i+1)+'/'+sel.length+' · '+bkvLabel(t)+' · '+bkvN(ins)+'줄 넣음 · '+bkvSec(t0));
+        }
+      }
+      undo.tables[t]={order:T.order,keys:done}; totalIns+=ins;
+      res.push({t:t,ins:ins,skipped:skipped,err:err,dropped:Object.keys(dropped)});
+      if(err){ fails.push(bkvLabel(t)+': '+err); break; }
+    }
+    for(var v=0;v<res.length;v++){ out('넣은 뒤 확인 중 · '+bkvLabel(res[v].t)); try{ res[v].still=Math.max(0,(await bkvVerifyMissing(res[v].t))-res[v].skipped); }catch(e){ res[v].still=null; } }
+  }catch(e){ fails.push(String(e&&e.message||e)); console.error('BKV 빠진 줄 채우기',e); }
+  BKV.undo=undo;
+  var seq=''; try{ seq=await bkvSeqNote(res.filter(function(r){ return r.ins>0; }).map(function(r){ return r.t; })); }catch(e){}
+  try{ await logAudit('♻️ 백업 복구 끝 — 빠진 줄 채우기',sel.join(','),'',res.map(function(r){ return r.t+' '+r.ins+'줄'+(r.dropped.length?(' 뺀 칸 '+r.dropped.join('/')):''); }).join(', ')+(fails.length?(' · 실패 '+fails.join(' / ')):'')); }catch(e){}
+  try{ await bkvSetPut('bk_last_restore',{at:bkvIso(new Date()),by:bkvMe(),mode:'빠진 줄 채우기',tables:sel,rows:totalIns,ok:!fails.length,src:bkvSrcLine()}); }catch(e){}
+  if(totalIns){ try{ bkvDownload(new Blob([JSON.stringify(undo,null,1)],{type:'application/json'}),'티지_복구로넣은줄_'+bkvStamp(t0)+'_'+totalIns+'줄.json'); }catch(e){} }
+  bkvBusy(false);
+  var o=document.getElementById('bkv-out');
+  if(o){ o.style.display='block'; o.style.color='#334155';
+    o.innerHTML='<b style="color:'+(fails.length?'#b91c1c':'#15803d')+'">'+(fails.length?'⚠ 빠진 줄 채우다 멈췄어요 — 여기까지 넣은 줄은 남아 있어요':'✓ 빠진 줄 채우기 끝')+'</b> · '+bkvSec(t0)+'<br>'
+      +res.map(function(r){ return '· '+bkvEsc(bkvLabel(r.t))+' — 넣음 '+bkvN(r.ins)+'줄'+(r.skipped?' · 이름 같은 방이 있어 그 방으로 맞춤 '+r.skipped:'')+(r.dropped.length?' · <span style="color:#b45309">지금 DB에 없는 칸이라 뺀 칸: '+bkvEsc(r.dropped.join(', '))+'</span>':'')+(r.still==null?'':(r.still?' · <span style="color:#b91c1c">아직 빠진 줄 '+bkvN(r.still)+'</span>':' · 확인 ✓'))+(r.err?' · <span style="color:#b91c1c">'+bkvEsc(r.err)+'</span>':''); }).join('<br>')
+      +(fails.length?'<br><span style="color:#b91c1c">'+bkvEsc(fails.join(' / '))+'</span>':'')
+      +(seq?'<br>'+(seq.charAt(0)==='⚠'?'<span style="color:#b91c1c;font-weight:800">'+bkvEsc(seq)+'</span>':bkvEsc(seq)):'')
+      +(totalIns?'<br>넣은 줄 목록 파일(티지_복구로넣은줄_…json)을 내려받았어요 — 기록용.<br><button id="bkv-undo" style="margin-top:8px;padding:8px 12px;border-radius:8px;border:1px solid #94a3b8;background:#fff;font-weight:800;cursor:pointer">방금 넣은 줄 되돌리기 ('+bkvN(totalIns)+'줄 → 휴지통)</button>':'');
+    var ub=document.getElementById('bkv-undo'); if(ub)ub.onclick=bkvUndoA; }
+  await bkvCompareAll();
+}
+async function bkvUndoA(){
+  var U=BKV.undo; if(!U||BKV.busy)return; bkvSay('');
+  var ts=Object.keys(U.tables).filter(function(t){ return U.tables[t].keys.length&&!(typeof AUDIT_SKIP!=='undefined'&&AUDIT_SKIP[t]); }), n=ts.reduce(function(a,t){ return a+U.tables[t].keys.length; },0);
+  var logOnly=Object.keys(U.tables).filter(function(t){ return U.tables[t].keys.length&&typeof AUDIT_SKIP!=='undefined'&&AUDIT_SKIP[t]; });
+  if(!n){ bkvSay('되돌릴 줄이 없어요'+(logOnly.length?' (작업기록·휴지통 표에 넣은 줄은 기록이라 그대로 둬요)':'')); return; }
+  if(!confirm('방금 복구로 넣은 줄 '+bkvN(n)+'개를 다시 뺍니다(휴지통으로 감).'+BKV_NL+ts.map(function(t){ return '· '+bkvLabel(t)+' '+bkvN(U.tables[t].keys.length)+'줄'; }).join(BKV_NL)+(logOnly.length?BKV_NL+'(작업기록·휴지통 표에 넣은 줄은 기록이라 그대로 둬요)':'')+BKV_NL+BKV_NL+'진행할까요?'))return;
+  bkvBusy(true); bkvActDisable(true); var out=bkvStatus('bkv-out'), done=0, fails=[];
+  try{ var order=bkvSortTables(ts).reverse();
+    for(var i=0;i<order.length;i++){ var t=order[i], u=U.tables[t]; var d=await bkvDeleteKeys(t,u.order,u.keys,function(m){ out('되돌리는 중 · '+bkvLabel(t)+' · '+m); }); done+=d.n; if(d.err){ fails.push(bkvLabel(t)+': '+d.err); u.keys=u.keys.slice(d.n); break; } u.keys=[]; } }
+  catch(e){ fails.push(String(e&&e.message||e)); }
+  try{ await logAudit('♻️ 백업 복구 되돌리기',ts.join(','),'',bkvN(done)+'줄 뺌(휴지통)'+(fails.length?(' · 실패 '+fails.join(' / ')):'')); }catch(e){}
+  bkvBusy(false); out((fails.length?'⚠ 되돌리다 멈춤 — ':'✓ 되돌리기 끝 — ')+bkvN(done)+'줄 뺌(휴지통에 있어요)'+(fails.length?BKV_NL+fails.join(BKV_NL):''),fails.length?'bad':'ok');
+  await bkvCompareAll();
+}
+
+/* ── 복구 나: 그 시점 값으로 되돌리기 ── */
+function bkvSameRow(b,d){ var ks=Object.keys(b); for(var i=0;i<ks.length;i++){ var k=ks[i]; if(!(k in d))continue; var x=b[k], y=d[k]; if(x===y||(x==null&&y==null))continue; if((x&&typeof x==='object')||(y&&typeof y==='object')){ if(JSON.stringify(x)!==JSON.stringify(y))return false; continue; } if(String(x)!==String(y))return false; } return true; }
+async function bkvPrepB(){
+  var RS=BKV.rs; if(!RS||BKV.busy)return; bkvSay(''); var sel=bkvSel(); if(!sel.length){ bkvSay('고른 표가 없어요'); return; }
+  var nb=sel.filter(bkvNoB); if(nb.length){ bkvSay('이 표들은 「그 시점 값으로 되돌리기」를 안 해요(기록 표 — 지우거나 덮으면 안 됨):'+BKV_NL+nb.map(bkvLabel).join(BKV_NL)+BKV_NL+BKV_NL+'체크를 빼고 다시 누르거나 「빠진 줄만 채우기」를 쓰세요.'); return; }
+  if(!confirm('그 시점 값으로 되돌리기 — 1단계 (아직 아무것도 안 바뀜)'+BKV_NL+BKV_NL+'고른 표 '+sel.length+'개의 지금 상태를 먼저 백업 파일로 받습니다(복구 전 백업).'+BKV_NL+'그다음 바뀔 줄 수를 보여 드리고, 확인 글자를 쳐야 실제로 바뀝니다.'+BKV_NL+BKV_NL+sel.map(bkvLabel).join(BKV_NL)+BKV_NL+BKV_NL+'진행할까요?'))return;
+  bkvBusy(true); bkvActDisable(true); var out=bkvStatus('bkv-out'), bx=document.getElementById('bkv-b'); if(bx)bx.innerHTML='';
+  try{
+    var pre=await bkvBackupCore({tables:sel,purpose:'복구 전 백업',prefix:'티지_복구전백업',keep:true,noPage:true},out);
+    if(!pre.ok){ out('⚠ 복구 전 백업의 확인이 안 맞아요 — 멈춥니다(아무것도 안 바뀜)'+BKV_NL+pre.failed.join(BKV_NL),'bad'); return; }
+    bkvDownload(pre.zip,pre.fname); await bkvAfterBackup(pre,false);
+    var rm=await bkvRoomMap(sel), plan={sel:sel,pre:{fname:pre.fname,rows:pre.total},tables:{},at:bkvIso(new Date())};
+    for(var i=0;i<sel.length;i++){
+      var t=sel[i], T=RS.TB[t], cur=pre.kept[t].keep, same=0, chg=[], add=[], bkeys=new Set();
+      out('바뀔 줄 세는 중 · '+bkvLabel(t));
+      for(var k=0;k<T.parts.length;k++){ var L=await bkvPartLoad(T.parts[k]); for(var x=0;x<L.rows.length;x++){ var kk=bkvKeyOf(L.rows[x],T.order); if(bkeys.has(kk))continue; bkeys.add(kk); var c=bkvClean(t,L.rows[x],T,rm); if(!c)continue; var d=cur.get(kk); if(!d)add.push(c); else if(bkvSameRow(c,d))same++; else chg.push(c); } }
+      var del=[]; cur.forEach(function(v,kk){ if(!bkeys.has(kk))del.push(kk); });
+      plan.tables[t]={order:T.order,same:same,chg:chg,add:add,del:del,noDel:!!BKV_NO_DELETE[t]};
+    }
+    BKV.pendB=plan; out('복구 전 백업을 받았어요: '+pre.fname+' (「다운로드」 폴더) — 아래 숫자를 보고 결정하세요.','ok'); bkvRenderB();
+  }catch(e){ out('멈춤(아무것도 안 바뀜): '+String(e&&e.message||e),'bad'); console.error('BKV 그 시점 준비',e); }
+  finally{ bkvBusy(false); bkvActDisable(false); }
+}
+function bkvRenderB(){
+  var P=BKV.pendB, bx=document.getElementById('bkv-b'); if(!P||!bx)return;
+  var td='padding:4px 6px;text-align:right', anyDel=P.sel.some(function(t){ return !P.tables[t].noDel&&P.tables[t].del.length; });
+  var h='<div style="margin-top:12px;border:2px solid #fca5a5;border-radius:10px;padding:12px;background:#fff7f7"><b style="color:#b91c1c">그 시점 값으로 되돌리기 — 2단계: 이렇게 바뀝니다</b>'
+    +'<table style="border-collapse:collapse;width:100%;font-size:12px;margin-top:8px"><tr style="background:#fee2e2"><th style="text-align:left;padding:4px 6px">표</th><th style="'+td+'">그대로</th><th style="'+td+'">백업 값으로 덮을 줄</th><th style="'+td+'">다시 넣을 줄</th><th style="'+td+'">백업 뒤 새로 생긴 줄</th></tr>';
+  P.sel.forEach(function(t){ var X=P.tables[t]; h+='<tr style="border-top:1px solid #fecaca"><td style="padding:4px 6px">'+bkvEsc(bkvLabel(t))+'</td><td style="'+td+'">'+bkvN(X.same)+'</td><td style="'+td+';font-weight:800">'+bkvN(X.chg.length)+'</td><td style="'+td+';font-weight:800">'+bkvN(X.add.length)+'</td><td style="'+td+'">'+bkvN(X.del.length)+(X.noDel&&X.del.length?' (안 지움)':'')+'</td></tr>'; });
+  h+='</table><label style="display:block;margin-top:8px;font-size:12.5px"><input type="checkbox" id="bkv-b-del"'+(anyDel?'':' disabled')+'> 백업 뒤에 새로 생긴 줄도 지우기(휴지통으로) — 보통은 끄고 하세요'+(anyDel?'':' (지울 줄 없음)')+'</label>'
+    +'<div style="font-size:12px;color:#475569;margin-top:6px;line-height:1.6">되돌릴 길: 방금 받은 <b>'+bkvEsc(P.pre.fname)+'</b> 을 이 창에 다시 넣고 같은 방식으로 하면 지금 상태로 돌아와요. 지운 줄은 휴지통에도 남아요.</div>'
+    +'<div style="margin-top:8px;font-size:12.5px">확인 글자 <b>'+BKV_WORD+'</b> 를 쳐 주세요: <input id="bkv-b-word" style="padding:6px 8px;border:1px solid #fca5a5;border-radius:7px;width:130px"> '
+    +'<button id="bkv-b-go" style="padding:8px 12px;border-radius:8px;border:0;background:#dc2626;color:#fff;font-weight:800;cursor:pointer">되돌리기 실행</button> <button id="bkv-b-no" style="padding:8px 12px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;font-weight:700;cursor:pointer">그만두기</button></div></div>';
+  bx.innerHTML=h;
+  document.getElementById('bkv-b-go').onclick=bkvApplyB; document.getElementById('bkv-b-no').onclick=function(){ BKV.pendB=null; bx.innerHTML=''; };
+}
+async function bkvApplyB(){
+  var P=BKV.pendB; if(!P||BKV.busy)return; bkvSay('');
+  var w=document.getElementById('bkv-b-word'); if(!w||w.value.trim()!==BKV_WORD){ bkvSay('확인 글자 칸에 「'+BKV_WORD+'」라고 쳐 주세요'); return; }
+  var delOn=!!(document.getElementById('bkv-b-del')||{}).checked;
+  bkvBusy(true); bkvActDisable(true); var out=bkvStatus('bkv-out'), t0=new Date(), fails=[], bx=document.getElementById('bkv-b'); if(bx)bx.innerHTML='';
+  try{ await logAudit('♻️ 백업 복구 시작 — 그 시점 값으로',P.sel.join(','),'복구 전 백업 '+P.pre.fname,bkvSrcLine()+(delOn?' · 새로 생긴 줄도 지움':' · 새로 생긴 줄은 둠')); }catch(e){}
+  try{
+    for(var i=0;i<P.sel.length&&!fails.length;i++){ var t=P.sel[i], X=P.tables[t], rows=X.chg.concat(X.add), n=0; X.dropped={};
+      for(var s=0;s<rows.length;s+=BKV_CHUNK){ var wr=await bkvWrite(t,'upsert',rows.slice(s,s+BKV_CHUNK),X.order,X.dropped); if(!wr.ok){ fails.push(bkvLabel(t)+': '+wr.error); break; } n+=Math.min(BKV_CHUNK,rows.length-s); out('표 '+(i+1)+'/'+P.sel.length+' · '+bkvLabel(t)+' · '+bkvN(n)+'/'+bkvN(rows.length)+'줄 씀 · '+bkvSec(t0)); }
+      X.wrote=n; }
+    if(!fails.length&&delOn){ var rev=P.sel.slice().reverse(); for(var j=0;j<rev.length;j++){ var t2=rev[j], X2=P.tables[t2]; X2.deleted=0; if(X2.noDel||!X2.del.length)continue; var d=await bkvDeleteKeys(t2,X2.order,X2.del,function(m){ out('새로 생긴 줄 빼는 중 · '+bkvLabel(t2)+' · '+m); }); X2.deleted=d.n; if(d.err){ fails.push(bkvLabel(t2)+' 지우기: '+d.err); break; } } }
+    var RS=BKV.rs, rm=await bkvRoomMap(P.sel);
+    for(var v=0;v<P.sel.length;v++){ var t3=P.sel[v], X3=P.tables[t3], T3=RS.TB[t3]; out('바꾼 뒤 확인 중 · '+bkvLabel(t3));
+      try{ var cur=new Map(); await bkvReadAll(t3,X3.order,'*',function(rows){ rows.forEach(function(r){ cur.set(bkvKeyOf(r,X3.order),r); }); }); var bad=0, bk=new Set();
+        for(var k=0;k<T3.parts.length;k++){ var L=await bkvPartLoad(T3.parts[k]); for(var x=0;x<L.rows.length;x++){ var kk=bkvKeyOf(L.rows[x],X3.order); if(bk.has(kk))continue; bk.add(kk); var c=bkvClean(t3,L.rows[x],T3,rm); if(!c)continue; var dd=cur.get(kk); if(!dd||!bkvSameRow(c,dd))bad++; } }
+        var extra=0; cur.forEach(function(vv,kk){ if(!bk.has(kk))extra++; }); X3.verBad=bad; X3.verExtra=extra; }catch(e){ X3.verBad=null; } }
+  }catch(e){ fails.push(String(e&&e.message||e)); console.error('BKV 그 시점 되돌리기',e); }
+  var seq=''; try{ seq=await bkvSeqNote(P.sel); }catch(e){}
+  try{ await logAudit('♻️ 백업 복구 끝 — 그 시점 값으로',P.sel.join(','),'복구 전 백업 '+P.pre.fname,P.sel.map(function(t){ var X=P.tables[t]; return t+' 덮음 '+(X.wrote||0)+(X.deleted?(' 지움 '+X.deleted):''); }).join(', ')+(fails.length?(' · 실패 '+fails.join(' / ')):'')); }catch(e){}
+  try{ await bkvSetPut('bk_last_restore',{at:bkvIso(new Date()),by:bkvMe(),mode:'그 시점 값으로',tables:P.sel,pre:P.pre.fname,ok:!fails.length,src:bkvSrcLine()}); }catch(e){}
+  bkvBusy(false); BKV.pendB=null;
+  var o=document.getElementById('bkv-out');
+  if(o){ o.style.display='block'; o.style.color='#334155';
+    o.innerHTML='<b style="color:'+(fails.length?'#b91c1c':'#15803d')+'">'+(fails.length?'⚠ 되돌리다 멈췄어요 — 여기까지 바뀐 것은 남아 있어요':'✓ 그 시점 값으로 되돌리기 끝')+'</b> · '+bkvSec(t0)+'<br>'
+      +P.sel.map(function(t){ var X=P.tables[t]; return '· '+bkvEsc(bkvLabel(t))+' — 백업 값으로 씀 '+bkvN(X.wrote||0)+'줄'+(X.deleted?' · 새로 생긴 줄 뺌 '+bkvN(X.deleted):'')+(X.dropped&&Object.keys(X.dropped).length?' · <span style="color:#b45309">지금 DB에 없는 칸이라 뺀 칸: '+bkvEsc(Object.keys(X.dropped).join(', '))+'</span>':'')+(X.verBad==null?'':(X.verBad?' · <span style="color:#b91c1c">백업과 다른 줄 '+bkvN(X.verBad)+'</span>':' · 백업 값과 같음 ✓'))+(X.verExtra?' · 백업 뒤 줄 '+bkvN(X.verExtra)+'(그대로 둠)':''); }).join('<br>')
+      +(fails.length?'<br><span style="color:#b91c1c">'+bkvEsc(fails.join(' / '))+'</span>':'')
+      +(seq?'<br>'+(seq.charAt(0)==='⚠'?'<span style="color:#b91c1c;font-weight:800">'+bkvEsc(seq)+'</span>':bkvEsc(seq)):'')
+      +'<br>되돌릴 길: 「다운로드」 폴더의 '+bkvEsc(P.pre.fname)+' 을 넣고 같은 방식으로.'; }
+  await bkvCompareAll();
+}
+
+/* ── 설치: 기존 💾 백업/복구 창에 붙이기 ── */
+function bkvInstall(){
+  if(window._bkvOn)return;
+  var m=document.getElementById('db-bk-modal');
+  if(!m||typeof dbBackupOpen!=='function'||typeof dbIsAdmin!=='function'){ if(++BKV_TRY<40)setTimeout(bkvInstall,250); else console.error('BKV1206 설치 못 함 — 백업 창(db-bk-modal)을 못 찾음'); return; }
+  window._bkvOn=true;
+  var b1=[].filter.call(m.querySelectorAll('button'),function(b){ return String(b.getAttribute('onclick')||'').indexOf('dbExportAll')>=0; })[0];
+  if(b1){ b1.textContent='① 전체 백업 받기 (ZIP · 모든 표)'; b1.removeAttribute('onclick'); b1.onclick=function(){ bkvBackupClick(); };
+    var st=document.createElement('div'); st.id='bkv-st'; st.style.cssText='display:none;font-size:12px;line-height:1.55;margin:-6px 0 12px;white-space:pre-wrap;word-break:break-all'; b1.parentNode.insertBefore(st,b1.nextSibling);
+    var last=document.createElement('div'); last.id='bkv-last'; last.style.cssText='font-size:12px;color:#475569;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:7px 9px;margin-bottom:10px;line-height:1.5'; last.textContent='마지막 손 백업: 확인 중…'; b1.parentNode.insertBefore(last,b1); }
+  var fi=document.getElementById('db-bk-file');
+  if(fi){ fi.setAttribute('accept','.zip,.gz,.json,application/zip,application/json,application/gzip'); fi.multiple=true; fi.removeAttribute('onchange'); fi.onchange=function(){ var fs=[].slice.call(this.files||[]); this.value=''; if(fs.length)bkvRestoreOpen(fs); };
+    var hint=document.createElement('div'); hint.style.cssText='font-size:11px;color:#64748b;margin:-10px 0 14px;line-height:1.5'; hint.textContent='백업 ZIP 하나, 또는 백업 폴더 안 파일 전부(_목록.json 포함)를 한꺼번에 고르세요. 고르면 먼저 지금 DB와 비교만 하고, 단추를 누르기 전에는 아무것도 안 바뀝니다.'; fi.parentNode.insertBefore(hint,fi.nextSibling); }
+  var o=dbBackupOpen; dbBackupOpen=function(){ var r=o.apply(this,arguments); try{ bkvShowLast(); }catch(e){} return r; }; window.dbBackupOpen=dbBackupOpen;
+  dbExportAll=function(){ bkvBackupClick(); }; window.dbExportAll=dbExportAll;
+  dbRestoreFile=function(f){ if(f)bkvRestoreOpen([f]); }; window.dbRestoreFile=dbRestoreFile;
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){ setTimeout(bkvInstall,0); }); else setTimeout(bkvInstall,0);
+/* ▲BKV1206 */
 function jsrHas(v){ v=String(v||'').trim(); return v==='재고있음'||(/^\d+$/.test(v)&&+v>0); }
 /* ── 할인율 찾기: 한국 = ② 할인율마스터 한국본사전산 줄(M코드 > 사이즈 > 인치·P수·원산지 > 기본/계절/주문시기 · 수량 조건은 설명에만) · 넥센 = 기본DC가 기준 ── */
 function jsrRateOf(it){ if(!it.main2)return null;
