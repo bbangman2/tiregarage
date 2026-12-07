@@ -30041,7 +30041,7 @@ function lzMore(k){ LZ[k]=lzSig(k); if(k==='om')omDrawBody(); else pmDrawBody();
 })();
 /* ▲AUK1202 */
 /* ▼VER1202 (12/2 호준님 "전부 다 테스트에") 지금 화면이 어느 판인지 방 목록 맨 아래에 보이고, 켜 둔 화면보다 새 판이 사이트에 올라오면 알려 줌(10분마다 + 화면으로 돌아올 때 · 파일 머리 정보만 물음) */
-var TG_BUILD='2026-12-07 KKP1207';
+var TG_BUILD='2026-12-07 KDW1207';
 (function(){ if(window._verOn)return; window._verOn=1; var V={base:null,newer:false,busy:false,err:''}; window.TG_VER=V;
   var sigOf=async function(){ if(!/^https?:$/.test(location.protocol))return null; var r=await fetch(location.pathname+'?_v='+Date.now(),{method:'HEAD',cache:'no-store'}); if(!r||!r.ok)throw new Error('사이트 응답 '+(r?r.status:'없음'));
     var e=r.headers.get('etag')||'', l=r.headers.get('content-length')||'', m=r.headers.get('last-modified')||''; return (e||m||l)?(e+'|'+m+'|'+l):null; };
@@ -34421,6 +34421,1323 @@ if(!pifInstall()){ var _pifTry=0; (function _pifLoop(){ if(pifInstall())return; 
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){ setTimeout(inst,0); }); else setTimeout(inst,0);
 })();
 /* ▲KKP1207 */
+/* ▼PLB1207 (12/7 호준님 "다른 사람 자리에서 4장을 뽑았는데 완료라고 떴고 송장은 안 나왔어 · 이건 진짜 심각한 문제" · "경동택배방에서 출력 시간까지 나왔어 근데 안 나온 거야" → "전부 다 하나씩 클리어해서 정본에 바로 적용해 줘")
+   · 왜(실제 12/7 기록): 테블릿 컴퓨터 라벨기가 4번·11장 모두 「성공」이라 답했지만 한 장도 안 나와 전부 다른 라벨기에서 다시 뽑음.
+     빅솔론 「성공」은 프린터 쪽으로 넘겼다는 뜻일 뿐, 실제로 종이가 나왔는지는 메신저가 알 수 없음 → 그런데 화면은 「라벨 n장 나왔습니다」·「✓ 출력됨 시각」·「🖨 출력됨」
+   · ① 말 바로잡기: 「나왔습니다」 → 「○○ 컴퓨터 라벨기로 보냈어요 — 나왔는지 확인해 주세요」 · 경동택배방 「✓ 출력됨」 → 「🖨 보냄 … → 라벨기」(사람이 [출력됨으로 표시]한 것은 그대로 ✓ 출력됨)
+       · 경동택배방 위 줄·택배방 딱지도 「보냄」 · 경동 바코드 스캔 Y인 송장은 「✓ 라벨 스캔됨」(라벨이 실제로 있었음)
+   · ② 끝난 출력 칸에 [✖ 안 나왔어요 — 다른 라벨기로] [✓ 나왔어요] · 경동택배방 「🖨 보냄」 딱지를 누르면 같은 단추 · 인쇄 기록 줄마다 [✖ 안 나옴]
+       → 인쇄 기록에 「실제로 안 나옴」(기존 LRP1120b 표시) + 그 라벨기는 빼고(avoid) 다른 라벨기로 다시 뽑기
+       → 그 요청이 한 장도 안 나왔으면 그 라벨기에 「확인 필요」 (한두 장 걸림은 「확인 필요」 아님)
+   · ③ 24시간 안에 「보냄」이었던 송장을 다시 뽑으면 하나만 물음: [✖ 안 나왔어요 — ○○ 빼고 다른 라벨기로] / [🖨 나왔는데 또 필요해요] — 멀쩡한 라벨기를 잘못 빼지 않으려고
+       (인쇄 기록 [다시 넣기]에서 안 나온 송장을 골랐으면 묻지 않고 바로 빼고 보냄)
+   · ④ 「확인 필요」 라벨기: 그 컴퓨터 화면 맨 위 큰 빨간 띠 [🔌 라벨기 상태 보기] [✓ 고쳤어요 (정상으로)] [🖥 이 컴퓨터 라벨기 끄기] [▾ 작게]
+       · 다른 정상 라벨기가 켜져 있으면 자동 인쇄를 안 받음(그 라벨기를 직접 고른 요청은 받음) · 다른 라벨기가 없으면 그대로 받음(아무 데서도 안 나오는 일 막기)
+       · 고르기 창·인쇄 기록 맨 위에 노란 「확인 필요」 · 누구든 인쇄 기록에서 [✓ 정상으로 되돌리기]
+   · 기록: 활동 기록 「🖨 안 나왔어요」 「🖨 라벨기 확인 필요」 「🖨 라벨기 정상으로」 「🖨 나왔어요 확인」 「🖨 다시 뽑기 — 나왔는데 또 필요」 · settings kd_label_sus:<컴퓨터>(지우지 않고 cleared로 남김)
+   · 출력 성공 때 택배전환 카드 자동 확인은 그대로 — 안 나옴 표시한 송장은 경동택배방 오늘 미출력(PNW1207) 맨 위로 올라옴
+   · 출력 함수들은 뒤쪽 script에 있어서 화면을 다 읽은 뒤(DOMContentLoaded 다음, PNW1207 다음)에 감쌈 */
+(function(){ if(window._plb1207)return; window._plb1207=true;
+  var NL=String.fromCharCode(10);
+  var PLB=window.PLB={sus:{},susAt:0,fin:{},cur:null,force:null,busy:false,mini:'',ok:[],logWant:false,logJobs:null,skipped:0};
+  var aud=function(a,t,b,c){ try{ logAudit(a,t,b,c); }catch(e){} };
+  var E=function(x){ try{ return esc(String(x==null?'':x)); }catch(e){ return ''; } };
+  var myPc=function(){ try{ return kdLabelPcId(); }catch(e){ return ''; } };
+  var meNm=function(){ try{ return (typeof me!=='undefined'&&me&&me.name)||'?'; }catch(e){ return '?'; } };
+  var hm=function(iso){ var d=new Date(iso||''); if(isNaN(d.getTime()))return ''; var t=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'); return d.toDateString()===new Date().toDateString()?t:(d.getMonth()+1)+'/'+d.getDate()+' '+t; };
+  var tail=function(w){ return '…'+String(w||'').slice(-4); };
+  var digits=function(a){ var r=[]; (a||[]).forEach(function(x){ var w=String(x==null?'':x).replace(/[^0-9]/g,''); if(w.length>=10&&r.indexOf(w)<0)r.push(w); }); return r; };
+  var jt=function(v){ try{ return kdPrT(v); }catch(e){ return (v&&(v.doneAt||v.claimAt||v.at))||''; } };
+  /* 라벨기가 성공(또는 모름)이라 답한 송장 */
+  var okList=function(v){ if(!v||!Array.isArray(v.wbs))return []; var det={}; (v.detail||[]).forEach(function(d){ if(d)det[String(d.prodCode)]=d; }); return v.wbs.map(String).filter(function(w){ var d=det[w]; var st=d?d.st:(v.status==='done'?'ok':'bad'); return st==='ok'||st==='unknown'; }); };
+
+  /* ── 「확인 필요」 라벨기 (settings kd_label_sus:<컴퓨터>) ── */
+  PLB.susLoad=async function(force){ if(!force&&Date.now()-PLB.susAt<20000)return PLB.sus;
+    try{ var r=await sb.from('settings').select('key,value').like('key','kd_label_sus:%'); if(r&&r.error)throw new Error(r.error.message); var m={}; (r.data||[]).forEach(function(x){ var v=x&&x.value; if(v&&v.pc&&!v.cleared)m[v.pc]=v; }); PLB.sus=m; PLB.susAt=Date.now(); }catch(e){ console.error('PLB 확인 필요 읽기',e); }
+    return PLB.sus; };
+  PLB.susSet=async function(pc,name,info){ if(!pc)return false; info=info||{}; var now=new Date().toISOString(); var v={pc:pc,name:name||'',at:now,by:meNm(),byPc:myPc(),why:info.why||'안 나옴',how:info.how||'',wbs:(info.wbs||[]).slice(0,40),job:info.job||''};
+    var r=await sb.from('settings').upsert({key:'kd_label_sus:'+pc,value:v,updated_at:now},{onConflict:'key'}); if(r&&r.error)throw new Error(r.error.message);
+    PLB.sus[pc]=v; PLB.susAt=Date.now(); aud('🖨 라벨기 확인 필요',name||pc,'',(info.how||'')+' · 송장 '+(info.wbs||[]).length+'장 · '+(info.wbs||[]).join(',').slice(0,240)); try{ paint(); }catch(e){} return true; };
+  PLB.susClear=async function(pc,how){ await PLB.susLoad(true); var cur=PLB.sus[pc]; if(!cur){ paint(); return false; } var now=new Date().toISOString(); var v=Object.assign({},cur,{cleared:true,clearedBy:meNm(),clearedAt:now,clearedHow:how||''});
+    var r=await sb.from('settings').upsert({key:'kd_label_sus:'+pc,value:v,updated_at:now},{onConflict:'key'}); if(r&&r.error)throw new Error(r.error.message);
+    delete PLB.sus[pc]; aud('🖨 라벨기 정상으로',cur.name||pc,hm(cur.at)+' '+(cur.by||'')+' 「'+(cur.why||'')+'」',how||''); paint(); return true; };
+  var others=async function(pc){ try{ var L=kdLabelPcRecent(await kdLabelPcs()); return L.filter(function(p){ return p&&p.pc!==pc&&kdLabelPcState(p).ok; }); }catch(e){ return []; } };
+
+  /* ── 이 송장들을 24시간 안에 「성공」이라 답한 라벨기 (가장 많이 뽑은 컴퓨터 하나) ── */
+  PLB.prevOk=async function(W){ W=digits(W); if(!W.length)return null; var jobs=await kdLabelJobs(24); var Ws={}; W.forEach(function(w){ Ws[w]=1; });
+    jobs=(jobs||[]).slice().sort(function(a,b){ var x=jt(a), y=jt(b); return x<y?-1:(x>y?1:0); });
+    var last={};
+    jobs.forEach(function(v){ if(!v||!Array.isArray(v.wbs)||v.status==='cancel')return; var oks=null;
+      v.wbs.map(String).forEach(function(w){ if(!Ws[w])return;
+        if(v.manual||v.status==='unmark'||v.status==='wait'||v.status==='printing'||!v.pc){ last[w]=null; return; }
+        if(!oks)oks=okList(v); last[w]=(oks.indexOf(w)>=0)?{job:v,not:Array.isArray(v.notOut)&&v.notOut.map(String).indexOf(w)>=0}:null; }); });
+    var by={}; Object.keys(last).forEach(function(w){ var x=last[w]; if(!x)return; var v=x.job; var g=by[v.pc]||(by[v.pc]={pc:v.pc,name:(v.pcBy||'?')+' 컴퓨터',by:v.by||'',at:jt(v),wbs:[],jobs:{},obj:{},allNot:true});
+      g.wbs.push(w); (g.jobs[v.id]=g.jobs[v.id]||[]).push(w); g.obj[v.id]=v; if(!x.not)g.allNot=false; if(jt(v)>g.at){ g.at=jt(v); g.by=v.by||''; } });
+    var best=null; Object.keys(by).forEach(function(k){ if(!best||by[k].wbs.length>best.wbs.length)best=by[k]; }); return best; };
+
+  /* ── 안 나옴 표시 + (한 장도 안 나온 요청이면) 확인 필요 + 다음 요청은 그 라벨기 빼기 ── */
+  var flag=async function(p,how){ var full=false, errs=[];
+    for(var id in p.jobs){ var ws=p.jobs[id], J=p.obj[id]; try{ await kdLabelNotOut(id,ws); }catch(e){ errs.push('안 나옴 표시 실패: '+String((e&&e.message)||e)); }
+      try{ var o=okList(J), no=(Array.isArray(J.notOut)?J.notOut.map(String):[]).concat(ws); if(o.length&&o.every(function(w){ return no.indexOf(w)>=0; }))full=true; }catch(e){} }
+    var oth=await others(p.pc), sus=false;
+    if(full&&p.pc){ try{ sus=await PLB.susSet(p.pc,p.name,{why:'안 나옴',how:how,wbs:p.wbs,job:Object.keys(p.jobs).join(',')}); }catch(e){ errs.push('「확인 필요」 표시 실패: '+String((e&&e.message)||e)); } }
+    var avoid=!!p.pc&&(full||oth.length>0);
+    aud('🖨 안 나왔어요',p.wbs.join(',').slice(0,300),p.name+' '+hm(p.at)+' '+(p.by||''),how+' · '+p.wbs.length+'장 · '+(full?'그 요청이 한 장도 안 나옴 → 라벨기 확인 필요':'일부만 안 나옴')+' · '+(avoid?p.name+' 빼고 다시':'다른 라벨기 없음 → 같은 라벨기로 다시')+(errs.length?' · '+errs.join(' / '):''));
+    if(errs.length)kdLabelNote('⚠ '+errs.join(NL),'warn');
+    if(avoid&&!oth.length)kdLabelNote('⚠ '+p.name+' 말고 켜진 라벨기가 없어요 — 다른 라벨기 컴퓨터(🖥)를 켜면 바로 나와요'+NL+'급하면 경동 사이트에서 뽑고 경동택배방에서 체크 → [✓ 체크한 것 출력됨으로 표시]','warn');
+    return {full:full,sus:sus,next:avoid?{avoid:p.pc,avoidName:p.name,prev:Object.keys(p.jobs).join(','),auto:true}:{auto:true}}; };
+  PLB.notOutWbs=async function(wbs,how){ if(PLB.busy){ kdLabelNote('조금 전 「안 나왔어요」를 처리하는 중이에요 — 잠깐 뒤에 다시 봐 주세요','warn'); return false; } PLB.busy=true;
+    try{ var p=null; try{ p=await PLB.prevOk(wbs); }catch(e){ kdLabelNote('인쇄 기록을 못 읽었어요: '+String((e&&e.message)||e),'bad'); return false; }
+      if(!p){ kdLabelNote('이 송장을 라벨기로 보낸 기록(24시간 안)을 못 찾았어요 — 이미 다시 뽑는 중이거나 직접 표시한 것일 수 있어요'+NL+'경동택배방에서 체크 → [🖨 체크한 것 출력]','warn'); return false; }
+      if(!confirm('송장 '+p.wbs.length+'장이 실제로 안 나왔나요?'+NL+'('+hm(p.at)+' '+(p.by||'')+' 님 요청 → '+p.name+' 라벨기)'+NL+NL+'→ 인쇄 기록에 「실제로 안 나옴」으로 남기고'+NL+'→ '+p.name+'는 빼고 다른 라벨기로 다시 뽑아요'))return false;
+      var r=await flag(p,how); PLB.force=r.next; await kdLabelPrint(p.wbs); return true;
+    }finally{ PLB.busy=false; PLB.force=null; } };
+  PLB.outOk=async function(id){ try{ var v=await kdLabelJobGet(id); if(!v)return; var now=new Date().toISOString(); var nv=Object.assign({},v,{outOk:{by:meNm(),at:now}}); var r=await sb.from('settings').update({value:nv,updated_at:now}).eq('key',KD_LABEL.jobPre+id).select('key'); if(r&&r.error)throw new Error(r.error.message); aud('🖨 나왔어요 확인',(v.wbs||[]).join(',').slice(0,300),(v.pcBy||'?')+' 컴퓨터',(v.wbs||[]).length+'장'); }catch(e){ kdLabelNote('「나왔어요」를 못 적었어요: '+String((e&&e.message)||e),'warn'); } };
+
+  /* ── 다시 뽑기 물음 ── */
+  var askDlg=function(p,n){ return new Promise(function(resolve){ var d=document.createElement('div'); d.id='plb-ask'; d.style.cssText='position:fixed;inset:0;background:rgba(15,23,42,.5);z-index:100002;display:flex;align-items:center;justify-content:center;padding:12px';
+    var list=p.wbs.slice(0,12).map(tail).join(', ')+(p.wbs.length>12?' 외 '+(p.wbs.length-12)+'장':'');
+    d.innerHTML='<div style="background:#fff;border-radius:14px;max-width:500px;width:100%;padding:16px;border:3px solid #f59e0b">'
+      +'<div style="font-size:17px;font-weight:900;color:#92400e">🖨 이미 라벨기로 보낸 송장이에요</div>'
+      +'<div style="font-size:13.5px;line-height:1.6;margin-top:8px;color:#0f172a">송장 '+n+'장 중 <b>'+p.wbs.length+'장</b>은 <b>'+E(hm(p.at))+'</b>에 '+E(p.by||'')+' 님이 <b>'+E(p.name)+'</b> 라벨기로 보냈어요 (라벨기 답: 성공)<div style="font-family:monospace;font-size:12.5px;color:#475569;margin-top:4px">'+E(list)+'</div></div>'
+      +'<div style="font-size:14px;font-weight:900;margin:12px 0 6px">다시 뽑는 까닭은?</div>'
+      +'<button data-a="not" style="display:block;width:100%;padding:12px;border:0;border-radius:10px;background:#dc2626;color:#fff;font-size:15px;font-weight:900;cursor:pointer;text-align:left">✖ 안 나왔어요 — '+E(p.name)+'는 빼고 다른 라벨기로<div style="font-size:12px;font-weight:600;opacity:.92;margin-top:3px">인쇄 기록에 「실제로 안 나옴」으로 남고, 한 장도 안 나온 라벨기에는 「확인 필요」를 띄워요</div></button>'
+      +'<button data-a="again" style="display:block;width:100%;margin-top:8px;padding:11px;border:2px solid #cbd5e1;border-radius:10px;background:#fff;font-size:14px;font-weight:800;cursor:pointer;text-align:left">🖨 나왔는데 또 필요해요 (망가짐·잃어버림)<div style="font-size:12px;font-weight:600;color:#475569;margin-top:3px">평소처럼 뽑기 — 라벨기 고르는 창으로</div></button>'
+      +'<div style="text-align:right;margin-top:10px"><button data-a="x" class="dact">취소</button></div></div>';
+    var fin=function(a){ document.removeEventListener('keydown',onKey,true); d.remove(); resolve(a); };
+    var onKey=function(e){ if(e.key==='Escape'){ e.preventDefault(); fin(null); } };
+    d.addEventListener('click',function(e){ if(e.target===d){ fin(null); return; } var b=e.target.closest('[data-a]'); if(!b)return; var a=b.getAttribute('data-a'); fin(a==='x'?null:a); });
+    document.addEventListener('keydown',onKey,true); document.body.appendChild(d); try{ d.querySelector('[data-a=not]').focus(); }catch(e){} }); };
+
+  /* ── 「확인 필요」 띠 — 그 라벨기 컴퓨터 화면 맨 위 ── */
+  var paint=function(){ var d=document.getElementById('plb-sus'); var my=myPc(), s=PLB.sus[my], on=false; try{ on=kdLabelIsPc(); }catch(e){}
+    if(!s||!on||typeof me==='undefined'||!me){ if(d)d.remove(); return; }
+    var sig=s.at+'|'+(s.by||''); var small=(PLB.mini===sig);
+    if(d&&d.getAttribute('data-sig')===sig+(small?'|s':''))return;
+    if(!d){ d=document.createElement('div'); d.id='plb-sus'; document.body.appendChild(d); }
+    d.setAttribute('data-sig',sig+(small?'|s':''));
+    var bs='height:34px;padding:0 13px;border-radius:8px;font-weight:900;font-size:13.5px;cursor:pointer;';
+    if(small){ d.style.cssText='position:fixed;left:0;right:0;top:0;z-index:100004;background:#b91c1c;color:#fff;padding:4px 12px;font-size:13px;font-weight:900;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.3)';
+      d.innerHTML='🖨 ⚠ 이 컴퓨터 라벨기 확인 필요 — 송장이 안 나왔어요 (눌러서 크게)'; d.onclick=function(){ PLB.mini=''; paint(); }; return; }
+    d.style.cssText='position:fixed;left:0;right:0;top:0;z-index:100004;background:#b91c1c;color:#fff;padding:10px 14px 11px;box-shadow:0 4px 18px rgba(0,0,0,.35);font-size:13.5px;line-height:1.5';
+    d.innerHTML='<div style="font-size:18px;font-weight:900">🖨 ⚠ 이 컴퓨터 라벨기에서 송장이 안 나왔어요 — 라벨기를 봐 주세요</div>'
+      +'<div>'+E(hm(s.at)+' '+(s.by||'?')+' 님이 「'+(s.why||'안 나옴')+'」 · 송장 '+((s.wbs||[]).length)+'장 ('+(s.wbs||[]).slice(0,5).map(tail).join(', ')+((s.wbs||[]).length>5?' 외':'')+')')+'</div>'
+      +'<div>전원·용지·케이블·프린터 불빛을 확인해 주세요 · 고칠 때까지 자동 인쇄는 다른 라벨기로 가요 (다른 라벨기가 꺼져 있으면 여기서 그대로 받아요)</div>'
+      +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button data-a="diag" style="'+bs+'background:#fff;color:#b91c1c;border:0">🔌 라벨기 상태 보기</button><button data-a="ok" style="'+bs+'background:#16a34a;color:#fff;border:2px solid #fff">✓ 고쳤어요 (정상으로)</button><button data-a="off" style="'+bs+'background:transparent;color:#fff;border:2px solid #fff">🖥 이 컴퓨터 라벨기 끄기</button><button data-a="mini" style="'+bs+'background:transparent;color:#fecaca;border:1px solid #fecaca">▾ 작게</button></div>';
+    d.onclick=function(e){ var b=e.target.closest('[data-a]'); if(!b)return; var a=b.getAttribute('data-a');
+      if(a==='mini'){ PLB.mini=sig; paint(); return; }
+      if(a==='diag'){ try{ kdLabelPrnDiag(); }catch(er){} return; }
+      if(a==='ok'){ if(!confirm('라벨기를 고쳐서 이제 잘 나오나요?'+NL+'(정상으로 되돌리면 이 컴퓨터가 자동 인쇄를 다시 받아요)'))return; PLB.susClear(my,'고쳤어요(그 컴퓨터)').catch(function(er){ kdLabelNote('정상으로 되돌리기 실패: '+String((er&&er.message)||er),'bad'); }); return; }
+      if(a==='off'){ if(!confirm('이 컴퓨터의 라벨기 받기를 끌까요?'+NL+'(다른 자리 인쇄 요청을 더는 안 받아요 · 다시 켜려면 🖥 단추)'))return; try{ localStorage.setItem('tg_label_pc','0'); localStorage.setItem('tg_label_pc_manualoff','1'); }catch(er){} aud('🖥 라벨기 컴퓨터','끔(확인 필요 띠) · '+my); try{ kdLabelPcPaint(); kdLabelPoll(); }catch(er){} paint(); kdLabelNote('라벨기 컴퓨터를 껐어요 — 「확인 필요」는 [✓ 고쳤어요] 누를 때까지 남아요','ok'); } }; };
+  PLB.paint=paint;
+
+  /* ── 경동택배방 「🖨 보냄」 딱지 누르면 ── */
+  window.plbBadge=function(w){ var P=null; try{ P=kdPrInfo(w).printed; }catch(e){} if(!P)return; var o=document.getElementById('plb-bm'); if(o)o.remove();
+    o=document.createElement('div'); o.id='plb-bm'; o.style.cssText='position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:100002;display:flex;align-items:center;justify-content:center;padding:12px';
+    o.innerHTML='<div style="background:#fff;border-radius:12px;max-width:440px;width:100%;padding:14px"><div style="font-size:15px;font-weight:900">🖨 송장 '+E(tail(w))+'</div><div style="font-size:13px;color:#334155;margin:6px 0 10px;line-height:1.55">'+E(hm(P.at)+' '+(P.by||'')+' 님 요청 → '+(P.pcBy?P.pcBy+' 컴퓨터 ':'')+'라벨기로 보냄 (라벨기 답: 성공)')+'<br>실제로 나왔는지는 메신저가 몰라요</div>'
+      +'<button data-a="not" style="display:block;width:100%;padding:11px;border:0;border-radius:10px;background:#dc2626;color:#fff;font-size:14.5px;font-weight:900;cursor:pointer">✖ 안 나왔어요 — 다른 라벨기로 다시</button>'
+      +'<button data-a="un" style="display:block;width:100%;margin-top:7px;padding:9px;border:1px solid #cbd5e1;border-radius:10px;background:#fff;font-size:13px;font-weight:800;cursor:pointer">표시만 지우기 (미출력으로)</button>'
+      +'<div style="text-align:right;margin-top:8px"><button data-a="x" class="dact">닫기</button></div></div>';
+    o.addEventListener('click',function(e){ if(e.target===o){ o.remove(); return; } var b=e.target.closest('[data-a]'); if(!b)return; var a=b.getAttribute('data-a'); o.remove(); if(a==='not')PLB.notOutWbs([w],'경동택배방 「🖨 보냄」 딱지'); else if(a==='un'){ try{ kdPrUnmark(w); }catch(er){} } });
+    document.body.appendChild(o); };
+
+  /* ── 인쇄 기록 창 꾸미기 ── */
+  var logDeco=async function(){ var back=document.getElementById('kd-label-log'); if(!back)return; var box=back.firstElementChild; if(!box)return;
+    await PLB.susLoad(true); var S=Object.keys(PLB.sus).map(function(k){ return PLB.sus[k]; });
+    if(S.length&&!box.querySelector('#plb-log-sus')){ var d=document.createElement('div'); d.id='plb-log-sus'; d.style.cssText='margin:0 0 8px;padding:8px 10px;border:2px solid #f59e0b;background:#fffbeb;border-radius:8px;font-size:12.5px;line-height:1.5';
+      d.innerHTML=S.map(function(s){ return '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:2px 0"><b style="color:#b45309">⚠ '+E(s.name||s.pc)+' 라벨기 확인 필요</b><span>'+E(hm(s.at)+' '+(s.by||'')+' 「'+(s.why||'')+'」 · 송장 '+((s.wbs||[]).length)+'장')+'</span><span style="color:#64748b">· 다른 정상 라벨기가 있으면 자동 인쇄를 안 받아요</span><button class="dact" data-pc="'+E(s.pc)+'">✓ 정상으로 되돌리기</button></div>'; }).join('');
+      d.addEventListener('click',function(e){ var b=e.target.closest('[data-pc]'); if(!b)return; var pc=b.getAttribute('data-pc'); if(!confirm('이 라벨기를 정상으로 되돌릴까요?'+NL+'(라벨기를 고쳐서 이제 잘 나올 때 — 되돌리면 자동 인쇄를 다시 받아요)'))return; PLB.susClear(pc,'인쇄 기록에서').then(function(){ var x=b.parentNode; if(x)x.remove(); }).catch(function(er){ kdLabelNote('되돌리기 실패: '+String((er&&er.message)||er),'bad'); }); });
+      var first=box.firstElementChild; if(first&&first.nextSibling)box.insertBefore(d,first.nextSibling); else box.appendChild(d); }
+    var J=PLB.logJobs; var trs=[].slice.call(box.querySelectorAll('table.kd-label-tb tr')).slice(1);
+    if(!J||J.length!==trs.length)return;
+    trs.forEach(function(tr,i){ var v=J[i]; if(!v)return; var td=tr.children; if(td.length<6)return; var st=td[3], act=td[5];
+      if(v.status==='done'&&!v.manual)st.innerHTML=st.innerHTML.replace('✓ 나옴','🖨 보냄');
+      if(v.outOk)st.insertAdjacentHTML('beforeend','<div style="font-size:11px;color:#166534;font-weight:800">✓ 나옴 확인('+E(v.outOk.by||'')+')</div>');
+      if(v.plb||(v.avoid&&!v.retryOf))st.insertAdjacentHTML('beforeend','<div style="font-size:11px;color:#b91c1c;font-weight:700">↪ 안 나와서 다시 ('+E(v.avoidName||'')+' 빼고)</div>');
+      if((v.status==='done'||v.status==='unknown')&&v.pc&&!v.manual&&okList(v).length&&Date.now()-Date.parse(jt(v)||0)<24*3600000){ var b=document.createElement('button'); b.className='dact'; b.style.cssText='color:#b91c1c;border-color:#fca5a5;margin-left:4px'; b.textContent='✖ 안 나옴'; b.title='라벨기는 성공이라 했지만 실제로 안 나왔을 때 — 이 라벨기는 빼고 다른 라벨기로 다시 뽑기';
+        b.onclick=function(){ PLB.notOutWbs(okList(v),'인쇄 기록 [✖ 안 나옴]').then(function(done){ if(done){ var x=document.getElementById('kd-label-log'); if(x)x.remove(); } }); }; act.appendChild(b); } }); };
+
+  var sMap=null, sSrc=null, sLen=-1; var scanRow=function(w){ try{ if(typeof kdCache==='undefined'||!kdCache||!kdCache.forEach)return null; if(sSrc!==kdCache||sLen!==kdCache.length){ sMap={}; kdCache.forEach(function(r){ if(r&&r.waybill_no)sMap[String(r.waybill_no)]=r; }); sSrc=kdCache; sLen=kdCache.length; } return sMap[String(w)]||null; }catch(e){ return null; } };
+
+  var inst=function(){ if(window._plbOn)return; window._plbOn=true; var ok=PLB.ok;
+    try{ var _ks=kdLabelSummary; kdLabelSummary=function(v){ var t=_ks.apply(this,arguments); try{ if(v&&v.id)PLB.fin[v.id]=v; var nm=(v&&v.pcBy)?v.pcBy+' 컴퓨터 ':'';
+        var h0='🖨 라벨 '+v.ok+'장 나왔습니다'; if(v.status==='done'&&t.indexOf(h0)===0)t='🖨 라벨 '+v.ok+'장을 '+nm+'라벨기로 보냈어요 — 나왔는지 확인해 주세요'+t.slice(h0.length);
+        var h1='🖨 라벨 '+(v.ok||0)+'장 확인 · '; if(v.status==='unknown'&&t.indexOf(h1)===0)t='🖨 라벨 '+(v.ok||0)+'장 '+nm+'라벨기로 보냄 · '+t.slice(h1.length); }catch(e){} return t; }; ok.push('말'); }catch(e){ console.error('PLB1207 말',e); }
+    try{ var _ll=kdLabelLive; kdLabelLive=function(id,html,kind){ var el=_ll.apply(this,arguments); try{ var v=PLB.fin[id], hs=String(html||''); if(el&&v&&v.pc&&(v.status==='done'||v.status==='unknown')&&(hs.indexOf('라벨기로 보냈어요')>=0||hs.indexOf('라벨기로 보냄')>=0)&&!el.querySelector('.plb-row')){ var row=document.createElement('div'); row.className='plb-row'; row.style.cssText='display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;white-space:normal';
+          row.innerHTML='<button data-a="not" style="padding:7px 11px;border:0;border-radius:8px;background:#dc2626;color:#fff;font-weight:900;font-size:13px;cursor:pointer">✖ 안 나왔어요 — 다른 라벨기로</button><button data-a="ok" style="padding:7px 11px;border:1px solid #86efac;border-radius:8px;background:#fff;color:#166534;font-weight:800;font-size:13px;cursor:pointer">✓ 나왔어요</button>';
+          row.addEventListener('click',function(e){ var b=e.target.closest('[data-a]'); if(!b)return; e.stopPropagation(); if(b.getAttribute('data-a')==='ok'){ el.remove(); PLB.outOk(v.id); return; } PLB.notOutWbs(okList(v),'출력 칸 [✖ 안 나왔어요]').then(function(done){ if(done)el.remove(); }); });
+          el.appendChild(row); } }catch(e){ console.error('PLB 출력 칸 단추',e); } return el; }; ok.push('출력칸'); }catch(e){ console.error('PLB1207 출력칸',e); }
+    try{ var _pcs=kdLabelPcs; kdLabelPcs=async function(){ var L=await _pcs.apply(this,arguments); try{ await PLB.susLoad(false); (L||[]).forEach(function(v){ if(v&&v.pc){ if(PLB.sus[v.pc])v.sus=PLB.sus[v.pc]; else if(v.sus)delete v.sus; } }); }catch(e){} try{ paint(); }catch(e){} return L; }; ok.push('목록'); }catch(e){ console.error('PLB1207 목록',e); }
+    try{ var _ps=kdLabelPcState; kdLabelPcState=function(v){ var r=_ps.apply(this,arguments); try{ var s=v&&(v.sus||(v.pc&&PLB.sus[v.pc])); if(s&&!s.cleared&&r&&r.ok)return {ok:false,on:true,sus:true,nm:r.nm,txt:'⚠ '+r.nm+' 라벨기 확인 필요 — '+hm(s.at)+' '+(s.by||'')+' 「'+(s.why||'안 나옴')+'」 (고쳤으면 [✓ 고쳤어요])'}; }catch(e){} return r; }; ok.push('상태'); }catch(e){ console.error('PLB1207 상태',e); }
+    try{ var _cl=kdLabelClaim; kdLabelClaim=async function(v){ var my=myPc();
+        try{ if(v&&v.avoid&&v.avoid===my)return null;
+          if(v&&!(v.target&&v.target===my)){ await PLB.susLoad(false); if(PLB.sus[my]){ var oth=await others(my); if(oth.length){ PLB.skipped++; return null; } } } }catch(e){ console.error('PLB 받기 확인',e); }
+        return _cl.apply(this,arguments); }; ok.push('받기'); }catch(e){ console.error('PLB1207 받기',e); }
+    try{ var _ja=kdLabelJobAdd; kdLabelJobAdd=async function(wbs,tg){ var tok=PLB.cur, nx=tok&&tok.next; if(!nx||!nx.avoid||(tg&&tg.pc&&tg.pc===nx.avoid))return _ja.apply(this,arguments);
+        var pt=(window.PNW&&PNW.cur)||null;
+        try{ var id=kdLabelNewId(), now=new Date().toISOString(); var v={id:id,wbs:wbs,by:me.name,at:now,status:'wait',avoid:nx.avoid,avoidName:nx.avoidName||'',reprintOf:nx.prev||'',plb:'안 나옴'}; if(tg&&tg.pc){ v.target=tg.pc; v.targetName=tg.name||''; }
+          var r=await sb.from('settings').insert({key:KD_LABEL.jobPre+id,value:v,updated_at:now}); if(r&&r.error)throw new Error(r.error.message);
+          try{ if(window.PNW&&PNW.jobs)PNW.jobs[v.id]=digits(v.wbs); }catch(e){}
+          return v; }catch(e){ if(pt)pt.saveErr=String((e&&e.message)||e); throw e; } }; ok.push('빼고보내기'); }catch(e){ console.error('PLB1207 빼고보내기',e); }
+    try{ var _kc=kdLabelChoose; kdLabelChoose=function(n,here){ var self=this, args=arguments, tok=PLB.cur;
+        if(!tok)return _kc.apply(self,args);
+        if(tok.next&&tok.next.auto)return Promise.resolve({pc:'',name:''});
+        return Promise.resolve(tok.askP).then(async function(p){
+          if(!p)return _kc.apply(self,args);
+          if(p.allNot){ var r=await flag(p,'인쇄 기록 [다시 넣기]에서 안 나온 송장 고름'); tok.next=r.next; return {pc:'',name:''}; }
+          var a=await askDlg(p,n);
+          if(!a){ try{ if(window.PNW&&PNW.cur)PNW.cur.cancel=true; }catch(e){} return null; }
+          if(a==='again'){ aud('🖨 다시 뽑기 — 나왔는데 또 필요',p.wbs.join(',').slice(0,300),p.name+' '+hm(p.at)+' '+(p.by||''),p.wbs.length+'장'); return _kc.apply(self,args); }
+          var r2=await flag(p,'다시 뽑기 물음에서 「안 나왔어요」'); tok.next=r2.next; return {pc:'',name:''}; }); }; ok.push('물음'); }catch(e){ console.error('PLB1207 물음',e); }
+    try{ var _kp=kdLabelPrint; kdLabelPrint=async function(wbs){ var fx=PLB.force; PLB.force=null; var tok={next:fx||null,askP:null}; PLB.cur=tok;
+        if(!fx){ try{ var W=digits(wbs); if(W.length&&typeof me!=='undefined'&&me)tok.askP=PLB.prevOk(W).catch(function(e){ console.error('PLB 다시 뽑기 확인',e); return null; }); }catch(e){ console.error('PLB 다시 뽑기 확인',e); } }
+        try{ return await _kp.apply(this,arguments); }finally{ if(PLB.cur===tok)PLB.cur=null; } }; ok.push('다시뽑기'); }catch(e){ console.error('PLB1207 다시뽑기',e); }
+    try{ var _pb=kdPrBadge; kdPrBadge=function(w){ var h=_pb.apply(this,arguments); try{ var e=kdPrInfo(w), P=e&&e.printed;
+          var a0='cursor:pointer;background:#dcfce7;color:#166534">✓ 출력됨 ';
+          if(P&&!P.manual&&h.indexOf(a0)>=0){ h=h.replace(a0,'cursor:pointer;background:#e0f2fe;color:#075985">🖨 보냄 ').replace('onclick="kdPrUnmark(this.dataset.wb)"','onclick="plbBadge(this.dataset.wb)"').replace('누르면 출력됨 표시를 되돌림','라벨기로 보냄 — 실제로 나왔는지는 라벨기 옆에서 확인 · 누르면 [안 나왔어요]·[표시 지우기]');
+            var i=h.indexOf('>🖨 보냄 '), j=i>=0?h.indexOf('</span>',i):-1; if(j>0&&P.pcBy)h=h.slice(0,j)+' → '+E(P.pcBy)+h.slice(j); }
+          var r=scanRow(w); if(r&&typeof kgaScanY==='function'&&kgaScanY(r))h+='<span style="display:inline-block;margin-left:6px;padding:1px 7px;border-radius:999px;font-size:11px;font-weight:800;background:#dcfce7;color:#166534" title="송장 바코드가 찍힘 — 라벨이 실제로 있었음">✓ 라벨 스캔됨</span>';
+        }catch(e){} return h; }; ok.push('딱지'); }catch(e){ console.error('PLB1207 딱지',e); }
+    try{ var _pbar=kdPrBar; kdPrBar=function(){ var h=_pbar.apply(this,arguments); try{ if(typeof h==='string')h=h.replace('<span style="color:#166534">출력됨 ','<span style="color:#075985" title="라벨기로 보낸 것 — 실제로 나왔는지는 라벨기에서 확인">보냄 '); }catch(e){} return h; }; ok.push('위줄'); }catch(e){ console.error('PLB1207 위줄',e); }
+    try{ if(typeof omEvBadges==='function'){ var _ob=omEvBadges; omEvBadges=function(){ var h=_ob.apply(this,arguments); try{ if(typeof h==='string'&&h.indexOf('🖨 출력됨')>=0)h=h.split('🖨 출력됨').join('🖨 보냄'); }catch(e){} return h; }; ok.push('택배방딱지'); } }catch(e){ console.error('PLB1207 택배방딱지',e); }
+    try{ var _jb=kdLabelJobs; kdLabelJobs=async function(){ var want=PLB.logWant; PLB.logWant=false; var L=await _jb.apply(this,arguments); if(want)PLB.logJobs=L; return L; }; ok.push('기록읽기'); }catch(e){ console.error('PLB1207 기록읽기',e); }
+    try{ var _lo=kdLabelLogOpen; kdLabelLogOpen=async function(){ PLB.logWant=true; PLB.logJobs=null; var r; try{ r=await _lo.apply(this,arguments); }finally{ PLB.logWant=false; } try{ await logDeco(); }catch(e){ console.error('PLB 인쇄 기록 꾸미기',e); } return r; }; ok.push('기록창'); }catch(e){ console.error('PLB1207 기록창',e); }
+    setTimeout(function(){ try{ if(typeof me!=='undefined'&&me&&kdLabelIsPc())PLB.susLoad(true).then(paint); }catch(e){} },9000);
+    setInterval(function(){ try{ if(typeof me!=='undefined'&&me&&kdLabelIsPc())PLB.susLoad(false).then(paint); else paint(); }catch(e){} },30000);
+    try{ console.log('PLB1207 켜짐: '+ok.join(',')); }catch(e){} };
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){ setTimeout(inst,0); }); else setTimeout(inst,0);
+})();
+/* ▲PLB1207 */
+/* ▼RTQ1207 (12/7 호준님 "반품교환방 안에서도 검색이 가능해야 해 · 검색은 내가 늘 말하는 방법으로" + "반품교환방에서 임시등록을 안 하는 것도 가능하게 해야지 · 아니면 반품교환방에서 검색해서 연결을 하게 하든가 · 임시등록이 등록 안 된 것들을 찾으려는 거야")
+   · ① 찾기 칸 — 반품교환방 맨 위에 붙어 있음(방을 다시 그려도 칸은 그대로라 입력 중 글자·한글 조합이 안 끊김)
+       · 모든 검색 칸과 같은 규칙(tgSearchHit — 사이즈 표기 자유·편평비 80 생략·전화 끝 4자리·별칭)
+       · 보고 있는 기간(오늘·7일·30일·90일·전체)·판매처 안에서 찾음 → 없으면 「30일 안에는 없어요 · 다른 기간에 n건 [전체 기간에서 보기]」 · 단계 칩·「완료도 보기」에 가려졌으면 [다 보기]
+       · 표 줄·위쪽 거래처 반품 띠·📌 임시등록 상자·「등록 안 함」 목록 모두 같은 검색어로 거름(「등록 안 함」은 찾는 중이면 맞는 것을 바로 펼침)
+       · 고른 줄은 검색어와 달라도 보임 · 다른 방·전체 검색에서 반품 줄로 바로 갈 때(rtGoRoom)는 남은 검색어를 비움
+       · 찾는 칸: 판매처·순번·주문일·접수일·받는 분·전화·주소·제품명·사이즈·수량·사유·출고지·입고일·비고·회수 송장·어디서 왔는지·접수한 사람·단계·거래처 반품
+   · ② 임시등록 줄마다 [✖ 등록 안 함] — 까닭(반품 아님·이미 다른 반품 줄에 적음·교환·재출고 건·기타+메모) → 목록에서 빠짐
+       · 누가·언제·왜 남김(settings rtt_skip:<첫 회수 송장> — 지우지 않음) · 상자 아래 「등록 안 함 n건 [보기]」에서 [되돌리기] → 다시 임시등록에 나옴
+   · ③ 임시등록 줄마다 [🔗 반품 줄 찾아 연결] — 반품교환방 전체(기간 상관없음)를 같은 규칙으로 찾아(받는 분 이름을 미리 넣어 둠) 고르면
+       그 줄에 회수 송장을 적고 입고일까지 = 원래 [이 줄에 적기](rttPick)와 같은 길 · 기록 '경동 회수 송장(사람이 맞춤)'
+   · 활동 기록: 「📌 임시등록 — 등록 안 함」 「📌 임시등록 — 등록 안 함 되돌림」 (연결은 원래 기록 그대로 · 찾기 자체는 기록 안 함 — 다른 찾기 칸과 같음)
+   · 반품교환방 함수들은 뒤쪽 script에 있어서 화면을 다 읽은 뒤(DOMContentLoaded 다음)에 감쌈 */
+(function(){ if(window._rtq1207)return; window._rtq1207=true;
+  var NL=String.fromCharCode(10);
+  var RTQ=window.RTQ={q:'',comp:false,t:null,skip:{},skipList:[],skipAt:0,skipErr:'',skipLoading:false,showSkip:false,busy:false,ok:[]};
+  var aud=function(a,t,b,c){ try{ logAudit(a,t,b,c); }catch(e){} };
+  var E=function(x){ try{ return esc(String(x==null?'':x)); }catch(e){ return ''; } };
+  var meNm=function(){ try{ return (typeof me!=='undefined'&&me&&me.name)||'?'; }catch(e){ return '?'; } };
+  var low=function(x){ return String(x==null?'':x).toLowerCase(); };
+  var hm=function(iso){ var d=new Date(iso||''); if(isNaN(d.getTime()))return ''; return (d.getMonth()+1)+'/'+d.getDate()+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'); };
+  var md=function(d){ try{ return krtMD(d); }catch(e){ return String(d||'').slice(5,10); } };
+  var stepName=function(o){ try{ return (RT_STEP[rtStep(o)]||[])[0]||''; }catch(e){ return ''; } };
+  var hay=RTQ.hay=function(o){ if(!o)return ''; return low([o.plat,o.no,o.yr,o.od,o.rd,o.recv,o.tel,o.addr,o.name,o.size,o.qty,o.fee,o.why,o.src,o.ind,o.done,o.memo,o.wb,o.from_room,o.from_txt,o.user_name,stepName(o),(o.vend&&o.vend.to)||'',(o.vend&&o.vend.wb)||''].filter(function(x){ return x!=null&&x!==''; }).join(' ')); };
+  var hit=RTQ.hit=function(o){ var q=RTQ.q; if(!q)return true; try{ return tgSearchHit(hay(o),low(q)); }catch(e){ return true; } };
+  var gHay=function(g){ var a=[]; (g.rows||[]).forEach(function(r){ a.push(r.prod_name,r.recv_name,r.waybill_no,r.date_str,r.qty); }); return low(a.concat(g.nums||[],g.by||[]).filter(function(x){ return x!=null&&x!==''; }).join(' ')); };
+  var skipOf=function(g){ var S=RTQ.skip||{}; for(var i=0;i<(g.nums||[]).length;i++){ var v=S[String(g.nums[i])]; if(v)return v; } return null; };
+  var sHay=function(v){ return low([v.prod,v.recv,v.sent,v.qty,v.why,v.memo,v.by].concat(v.nums||[],v.wbs||[]).filter(function(x){ return x!=null&&x!==''; }).join(' ')); };
+  var skipHits=RTQ.skipHits=function(){ var L=RTQ.skipList||[]; if(!RTQ.q)return L; var ql=low(RTQ.q); return L.filter(function(v){ try{ return tgSearchHit(sHay(v),ql); }catch(e){ return false; } }); };
+
+  /* ── 「등록 안 함」 기록 (settings rtt_skip:<첫 회수 송장>) ── */
+  RTQ.skipLoad=async function(){ try{ var r=await sb.from('settings').select('key,value').like('key','rtt_skip:%'); if(r&&r.error)throw new Error(r.error.message); var m={}, L=[];
+      (r.data||[]).forEach(function(x){ var v=x&&x.value; if(!v||v.undone||!Array.isArray(v.nums))return; L.push(v); v.nums.forEach(function(n){ m[String(n)]=v; }); });
+      RTQ.skip=m; RTQ.skipList=L; RTQ.skipErr=''; }catch(e){ RTQ.skipErr='「등록 안 함」 목록을 못 읽었어요(그 줄들이 임시등록에 다시 보일 수 있어요): '+String((e&&e.message)||e).slice(0,100); }
+    RTQ.skipAt=Date.now(); return RTQ.skip; };
+  RTQ.skipSave=async function(g,why,memo){ if(RTQ.busy)return false; RTQ.busy=true; var ok=false;
+    try{ var now=new Date().toISOString(), R0=(g.rows||[])[0]||{}, key='rtt_skip:'+g.nums[0];
+      var v={nums:g.nums.slice(),wbs:(g.rows||[]).map(function(r){ return String(r.waybill_no||''); }),by:meNm(),at:now,why:why,memo:memo||'',prod:String(R0.prod_name||''),recv:String(R0.recv_name||''),sent:String(R0.date_str||''),qty:g.qty,markAt:g.at||'',markBy:(g.by||[]).slice()};
+      var r=await sb.from('settings').upsert({key:key,value:v,updated_at:now},{onConflict:'key'}); if(r&&r.error)throw new Error(r.error.message);
+      aud('📌 임시등록 — 등록 안 함',g.nums.join(', '),v.prod+' '+v.qty+'개 · 보낸 날 '+v.sent,why+(memo?' · '+memo:''));
+      v.nums.forEach(function(n){ RTQ.skip[String(n)]=v; }); RTQ.skipList=(RTQ.skipList||[]).filter(function(x){ return x.nums[0]!==v.nums[0]; }).concat([v]); ok=true;
+      if(typeof stkToast==='function')stkToast('📌 「등록 안 함」으로 뺐어요 — 아래 「등록 안 함」 목록에서 되돌릴 수 있어요');
+    }catch(e){ alert('「등록 안 함」을 저장하지 못했어요 — 바뀐 것 없음: '+String((e&&e.message)||e)); }
+    finally{ RTQ.busy=false; try{ rttPut(true); }catch(e){} } return ok; };
+  RTQ.skipUndo=async function(first){ if(RTQ.busy)return false; var key='rtt_skip:'+first; RTQ.busy=true; var ok=false;
+    try{ var r=await sb.from('settings').select('value').eq('key',key).maybeSingle(); if(r&&r.error)throw new Error(r.error.message); var v=r&&r.data&&r.data.value;
+      if(!v||v.undone){ await RTQ.skipLoad(); return false; }
+      if(!confirm('「등록 안 함」을 되돌릴까요?'+NL+(v.prod||'')+' '+(v.qty||'')+'개 · 회수 송장 '+(v.nums||[]).join(', ')+NL+'→ 다시 임시등록 목록에 나와요'))return false;
+      var now=new Date().toISOString(); var nv=Object.assign({},v,{undone:true,undoneBy:meNm(),undoneAt:now}); var w=await sb.from('settings').upsert({key:key,value:nv,updated_at:now},{onConflict:'key'}); if(w&&w.error)throw new Error(w.error.message);
+      aud('📌 임시등록 — 등록 안 함 되돌림',(v.nums||[]).join(', '),(v.by||'')+' '+hm(v.at)+' 「'+(v.why||'')+'」','');
+      (v.nums||[]).forEach(function(n){ delete RTQ.skip[String(n)]; }); RTQ.skipList=(RTQ.skipList||[]).filter(function(x){ return x.nums[0]!==v.nums[0]; }); ok=true;
+    }catch(e){ alert('되돌리지 못했어요: '+String((e&&e.message)||e)); }
+    finally{ RTQ.busy=false; try{ rttPut(true); }catch(e){} } return ok; };
+  RTQ.skipAsk=function(rn){ var g=null; try{ g=rttFind(rn); }catch(e){} if(!g)return; if(typeof me==='undefined'||!me){ alert('먼저 로그인해 주세요'); return; } var o=document.getElementById('rtq-skipdlg'); if(o)o.remove();
+    var R0=(g.rows||[])[0]||{}, WHY=['반품 아님 (다른 일로 돌아옴)','이미 다른 반품 줄에 적음','교환·재출고 건','기타 (메모에 적기)'];
+    o=document.createElement('div'); o.id='rtq-skipdlg'; o.style.cssText='position:fixed;inset:0;background:rgba(15,23,42,.5);z-index:100001;display:flex;align-items:center;justify-content:center;padding:12px';
+    o.innerHTML='<div style="background:#fff;border-radius:12px;max-width:470px;width:100%;padding:15px;font-size:13.5px;line-height:1.5"><b style="font-size:15.5px">✖ 임시등록 — 등록 안 함</b>'
+      +'<div style="margin:7px 0 10px;padding:7px 9px;background:#faf5ff;border:1px solid #e9d5ff;border-radius:8px;color:#334155">'+E(R0.prod_name||'(품목명 없음)')+' <b>'+g.qty+'개</b> · 보낸 날 '+E(md(R0.date_str))+' · 받는 분 '+E(R0.recv_name||'')+'<br>회수 송장 '+E(g.nums.join(', '))+'</div>'
+      +'<div style="font-weight:900;margin-bottom:4px">왜 반품교환방에 올리지 않나요?</div>'
+      +WHY.map(function(w,i){ return '<label style="display:block;padding:5px 2px;cursor:pointer"><input type="radio" name="rtqw" value="'+i+'"'+(i===0?' checked':'')+'> '+E(w)+'</label>'; }).join('')
+      +'<input id="rtq-memo" autocomplete="off" placeholder="메모 (선택 · 기타는 꼭)" style="width:100%;box-sizing:border-box;height:36px;margin-top:6px;border:1.5px solid #cbd5e1;border-radius:8px;padding:0 9px;font-size:16px;font-family:inherit">'
+      +'<div style="font-size:12px;color:#64748b;margin-top:7px">목록에서 빠지고 아래 「등록 안 함」 목록에 남아요 — 언제든 [되돌리기]</div>'
+      +'<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px"><button data-a="x" class="dact">취소</button><button data-a="go" style="padding:7px 14px;border:0;border-radius:8px;background:#475569;color:#fff;font-weight:900;cursor:pointer">✖ 등록 안 함</button></div></div>';
+    var close=function(){ document.removeEventListener('keydown',onKey,true); o.remove(); };
+    var onKey=function(e){ if(e.key==='Escape'){ e.preventDefault(); close(); } };
+    o.addEventListener('click',function(e){ if(e.target===o){ close(); return; } var b=e.target.closest('[data-a]'); if(!b)return; if(b.getAttribute('data-a')==='x'){ close(); return; }
+      var c=o.querySelector('input[name=rtqw]:checked'), why=WHY[c?parseInt(c.value,10):0], memo=String((o.querySelector('#rtq-memo')||{}).value||'').trim();
+      if(why.indexOf('기타')===0&&!memo){ alert('「기타」는 메모에 까닭을 적어 주세요'); return; }
+      close(); RTQ.skipSave(g,why.replace(' (메모에 적기)',''),memo); });
+    document.addEventListener('keydown',onKey,true); document.body.appendChild(o); };
+
+  /* ── 반품 줄 찾아 연결 ── */
+  RTQ.linkOpen=function(rn){ var g=null; try{ g=rttFind(rn); }catch(e){} if(!g)return; var R0=(g.rows||[])[0]||{}; var o=document.getElementById('rtq-link'); if(o)o.remove();
+    o=document.createElement('div'); o.id='rtq-link'; o.style.cssText='position:fixed;inset:0;background:rgba(15,23,42,.5);z-index:100001;display:flex;align-items:center;justify-content:center;padding:12px';
+    o.innerHTML='<div style="background:#fff;border-radius:12px;max-width:780px;width:100%;max-height:88vh;display:flex;flex-direction:column;padding:14px"><div style="display:flex;align-items:center;gap:8px"><b style="font-size:15.5px">🔗 반품 줄 찾아 연결</b><span style="flex:1"></span><button data-a="x" class="dact">닫기</button></div>'
+      +'<div style="font-size:12.5px;color:#334155;margin:6px 0;line-height:1.5">임시등록: <b>'+E(R0.prod_name||'')+' '+g.qty+'개</b> · 보낸 날 '+E(md(R0.date_str))+' · 받는 분 '+E(R0.recv_name||'')+' · 회수 송장 '+E(g.nums.join(', '))+'<br>반품교환방 <b>전체 기간</b>에서 찾아요 — 고른 줄에 회수 송장을 적고 입고일도 채워요 ([이 줄에 적기]와 같음)</div>'
+      +'<input id="rtq-lq" type="search" autocomplete="off" placeholder="이름·전화 끝 4자리·주문번호·사이즈·제품…" style="height:38px;border:2px solid #2563eb;border-radius:9px;padding:0 10px;font-size:16px;font-family:inherit">'
+      +'<div id="rtq-ll" style="overflow:auto;margin-top:8px;flex:1;min-height:120px"></div></div>';
+    document.body.appendChild(o); var inp=o.querySelector('#rtq-lq'), ll=o.querySelector('#rtq-ll'), comp=false, t=null;
+    var paintL=function(){ var q=String(inp.value||'').trim(), ql=low(q); var L=(RT.rows||[]).filter(function(x){ return x&&x.status!=='hidden'; }); if(q)L=L.filter(function(x){ try{ return tgSearchHit(hay(x),ql); }catch(e){ return false; } });
+      L=L.slice().sort(function(a,b){ var x=(a.rd||a.od||''), y=(b.rd||b.od||''); return x<y?1:(x>y?-1:0); }); var n=L.length; L=L.slice(0,40);
+      ll.innerHTML='<div style="font-size:12px;color:#475569;margin-bottom:4px">'+(q?n+'줄'+(n>40?' — 앞 40줄만 보여요 · 낱말을 더 넣어 좁혀 주세요':''):'찾을 낱말을 넣어 주세요')+'</div>'
+        +L.map(function(x){ var have=0; try{ have=krtNums(x.wb).length; }catch(e){} var qty=parseInt(x.qty,10)||1, full=have>=qty;
+          return '<div style="display:flex;gap:5px 10px;align-items:center;flex-wrap:wrap;padding:7px 8px;border-top:1px solid #e2e8f0;font-size:12.5px"><span style="color:#64748b">접수 '+E(md(x.rd))+'</span><b>'+E(x.plat||'—')+'</b><span>'+E(x.recv||'')+'</span><b>'+E(x.name||'')+'</b><span>'+E(x.size||'')+' ×'+qty+'</span><span style="color:'+(full?'#b45309':'#475569')+'">회수 송장 '+have+'/'+qty+(full?' (다 참)':'')+'</span><span style="color:#64748b">'+E(stepName(x))+'</span><button data-id="'+E(String(x.id))+'" style="margin-left:auto;padding:5px 11px;border-radius:8px;border:0;background:#2563eb;color:#fff;font-weight:900;cursor:pointer">이 줄에 연결</button></div>'; }).join('')
+        +(q&&!n?'<div style="padding:14px;color:#92400e;font-weight:800">반품교환방 전체에 없어요 — 다른 낱말로 찾아 보거나, 정말 없으면 [✔ 바로 등록]</div>':''); };
+    inp.value=String(R0.recv_name||'').trim(); paintL(); setTimeout(function(){ try{ inp.focus(); inp.select(); }catch(e){} },30);
+    inp.addEventListener('compositionstart',function(){ comp=true; }); inp.addEventListener('compositionend',function(){ comp=false; paintL(); });
+    inp.addEventListener('input',function(e){ if(comp||(e&&e.isComposing))return; clearTimeout(t); t=setTimeout(paintL,200); });
+    var close=function(){ document.removeEventListener('keydown',onKey,true); o.remove(); };
+    var onKey=function(e){ if(e.key==='Escape'){ e.preventDefault(); close(); } };
+    document.addEventListener('keydown',onKey,true);
+    o.addEventListener('click',function(e){ if(e.target===o){ close(); return; } var x=e.target.closest('[data-a],[data-id]'); if(!x)return; if(x.getAttribute('data-a')==='x'){ close(); return; } var id=x.getAttribute('data-id'); if(id){ close(); try{ rttPick(id,rn); }catch(er){ alert('연결하지 못했어요: '+String((er&&er.message)||er)); } } }); };
+
+  /* ── 찾기 칸 (#rt-root 바로 위 — 방을 다시 그려도 그대로) ── */
+  var soon=function(v,ms){ clearTimeout(RTQ.t); RTQ.t=setTimeout(function(){ var q=String(v||'').trim(); if(q===RTQ.q)return; RTQ.q=q; RT.sel=null; try{ rtRender(); }catch(e){ console.error('RTQ 다시 그리기',e); } },ms); };
+  var bar=function(){ var root=document.getElementById('rt-root'); if(!root||!root.parentNode)return null; var b=document.getElementById('rtq-bar'); if(b&&b.nextSibling===root)return b; if(b)b.remove();
+    b=document.createElement('div'); b.id='rtq-bar'; b.style.cssText='position:sticky;top:0;z-index:6;background:#fff;border-bottom:1px solid #e2e8f0;padding:7px 12px;display:flex;gap:6px 8px;align-items:center;flex-wrap:wrap';
+    b.innerHTML='<input id="rtq-in" type="text" enterkeyhint="search" autocomplete="off" placeholder="🔍 반품교환방 찾기 — 이름·전화 끝 4자리·주문번호·사이즈·제품·회수 송장" style="flex:1;min-width:220px;max-width:540px;height:36px;border:2px solid #94a3b8;border-radius:9px;padding:0 10px;font-size:16px;font-family:inherit"><button data-a="clr" class="rt-btn" title="찾기 지우기">✕</button><span id="rtq-msg" style="font-size:12.5px;color:#334155;line-height:1.5"></span>';
+    root.parentNode.insertBefore(b,root);
+    var inp=b.querySelector('#rtq-in'); inp.value=RTQ.q;
+    inp.addEventListener('compositionstart',function(){ RTQ.comp=true; });
+    inp.addEventListener('compositionend',function(){ RTQ.comp=false; soon(inp.value,0); });
+    inp.addEventListener('input',function(e){ if(RTQ.comp||(e&&e.isComposing))return; soon(inp.value,250); });
+    inp.addEventListener('keydown',function(e){ if(e.key==='Enter'){ e.preventDefault(); soon(inp.value,0); } else if(e.key==='Escape'){ inp.value=''; soon('',0); } });
+    b.addEventListener('click',function(e){ var x=e.target.closest('[data-a]'); if(!x)return; var a=x.getAttribute('data-a'); if(a==='clr'){ inp.value=''; soon('',0); try{ inp.focus(); }catch(er){} } else if(a==='wide'){ RT.per='all'; RT.plat=''; rtRender(); } else if(a==='show'){ RT.step=''; RT.showDone=true; rtRender(); } });
+    return b; };
+  var msg=function(){ var m=document.getElementById('rtq-msg'); if(!m)return; if(!RTQ.q){ m.innerHTML=''; return; }
+    var vis=0, base=0, oth=0, tt=0, sk=0; try{ vis=rtRowsVis().length; base=rtBase().length; oth=(RT.rows||[]).filter(function(o){ return o&&o.status!=='hidden'&&!(rtInPer(o)&&(!RT.plat||o.plat===RT.plat))&&hit(o); }).length; tt=(RTT.list||[]).length; sk=skipHits().length; }catch(e){}
+    var per=({today:'오늘','7':'7일','30':'30일','90':'90일',all:'전체 기간'})[RT.per]||String(RT.per);
+    var bs='padding:2px 9px;border-radius:7px;border:1.5px solid #f59e0b;background:#f59e0b;color:#fff;font-weight:900;font-size:12px;cursor:pointer;font-family:inherit';
+    var h=vis?'<b>'+vis+'줄</b> 찾음'+(RT.per!=='all'?' ('+E(per)+(RT.plat?' · '+E(RT.plat):'')+' 안)':''):'<b style="color:#92400e">'+E(per)+(RT.plat?' · '+E(RT.plat):'')+' 안에는 없어요</b>';
+    if(base>vis)h+=' · <span style="color:#b45309">단계 칩·「완료도 보기」에 가려진 '+(base-vis)+'줄</span> <button data-a="show" style="'+bs+'">다 보기</button>';
+    if(oth)h+=' · 다른 기간'+(RT.plat?'·판매처':'')+'에 <b style="color:#b45309">'+oth+'건</b> <button data-a="wide" style="'+bs+'">전체 기간'+(RT.plat?'·전체 판매처':'')+'에서 보기</button>';
+    if(tt)h+=' · <span style="color:#6d28d9;font-weight:800">📌 임시등록에서 '+tt+'건</span>';
+    if(sk)h+=' · <span style="color:#6d28d9;font-weight:800">📌 「등록 안 함」에서 '+sk+'건</span>';
+    if(!vis&&!base&&!oth&&!tt&&!sk)h+=' — 반품교환방 전체에도 없어요';
+    m.innerHTML=h; };
+
+  /* ── 임시등록 상자 꾸미기(단추 두 개 + 등록 안 함 목록) ── */
+  var B1='padding:4px 9px;border-radius:8px;border:1.5px solid #94a3b8;background:#fff;color:#334155;font-weight:800;font-size:12px;cursor:pointer;font-family:inherit';
+  var deco=function(){ var box=document.getElementById('rtt-box');
+    if(box){ [].forEach.call(box.querySelectorAll('button[data-rn]'),function(b){ var oc=b.getAttribute('onclick')||''; if(oc.indexOf('rttReg')<0||b.getAttribute('data-rtq'))return; b.setAttribute('data-rtq','1'); var rn=b.getAttribute('data-rn');
+        var l=document.createElement('button'); l.style.cssText=B1+';border-color:#2563eb;color:#1d4ed8'; l.textContent='🔗 반품 줄 찾아 연결'; l.title='반품교환방 전체에서 찾아서 그 줄에 회수 송장을 적어요'; l.setAttribute('data-rtql',rn); l.onclick=function(e){ e.stopPropagation(); RTQ.linkOpen(rn); };
+        var s=document.createElement('button'); s.style.cssText=B1; s.textContent='✖ 등록 안 함'; s.title='반품교환방에 올리지 않을 것 — 까닭을 남기고 목록에서 뺌(되돌리기 가능)'; s.setAttribute('data-rtqs',rn); s.onclick=function(e){ e.stopPropagation(); RTQ.skipAsk(rn); };
+        b.parentNode.insertBefore(s,b.nextSibling); b.parentNode.insertBefore(l,b.nextSibling); }); }
+    var old=document.getElementById('rtt-skip'); if(old)old.remove(); var all=RTQ.skipList||[], L=skipHits(); if(!L.length&&!RTQ.skipErr)return;
+    var root=document.getElementById('rt-root'); if(!root)return; var open=RTQ.q?true:RTQ.showSkip;   /* 찾는 중이면 맞는 것을 바로 펼쳐 보임 */
+    var h='<div id="rtt-skip" style="margin:4px 0 8px;padding:6px 12px;border:1px dashed #a78bfa;border-radius:10px;background:#fff;font-size:12.5px;color:#334155">'
+      +(RTQ.q?'<span style="color:#6d28d9;font-weight:800">📌 임시등록에서 「등록 안 함」 — 찾기에 맞는 것 '+L.length+'건 (전체 '+all.length+'건)</span>':'<span data-a="tog" style="cursor:pointer;color:#6d28d9;font-weight:800">📌 임시등록에서 「등록 안 함」 '+L.length+'건 '+(open?'접기 ▲':'보기 ▼')+'</span>')+(RTQ.skipErr?' <b style="color:#b91c1c">⚠ '+E(RTQ.skipErr)+'</b>':'');
+    if(open)L.slice().sort(function(a,b){ return String(b.at).localeCompare(String(a.at)); }).forEach(function(v){ h+='<div style="display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;padding:5px 0;border-top:1px solid #ede9fe"><span style="color:#64748b">'+E(hm(v.at))+' '+E(v.by||'')+'</span><b>「'+E(v.why||'')+'」</b>'+(v.memo?'<span>'+E(v.memo)+'</span>':'')+'<span>'+E(v.prod||'')+' '+E(String(v.qty||''))+'개 · 보낸 날 '+E(md(v.sent))+' · 받는 분 '+E(v.recv||'')+'</span><span style="color:#475569">회수 송장 '+E((v.nums||[]).join(', '))+'</span><button data-a="undo" data-k="'+E((v.nums||[])[0]||'')+'" style="'+B1+'">되돌리기</button></div>'; });
+    h+='</div>'; var anchor=document.getElementById('rtt-box')||document.getElementById('krt-box')||root.querySelector('.rt-top'); if(anchor)anchor.insertAdjacentHTML('afterend',h); else root.insertAdjacentHTML('afterbegin',h);
+    var el=document.getElementById('rtt-skip'); if(el)el.addEventListener('click',function(e){ var x=e.target.closest('[data-a]'); if(!x)return; var a=x.getAttribute('data-a'); if(a==='tog'){ RTQ.showSkip=!RTQ.showSkip; deco(); } else if(a==='undo'){ RTQ.skipUndo(x.getAttribute('data-k')); } }); };
+  RTQ.deco=deco;
+
+  var inst=function(){ if(window._rtqOn)return; window._rtqOn=true; var ok=RTQ.ok;
+    try{ var _rb=rtBase; rtBase=function(){ var L=_rb.apply(this,arguments); if(!RTQ.q)return L; try{ return L.filter(function(o){ return (RT.sel&&o&&o.id===RT.sel)||hit(o); }); }catch(e){ return L; } }; ok.push('거르기'); }catch(e){ console.error('RTQ1207 거르기',e); }   /* 고른 줄(손입력으로 새로 만든 줄 등)은 검색어와 달라도 보임 */
+    try{ if(typeof rtGoRoom==='function'){ var _go=rtGoRoom; rtGoRoom=function(selId){ if(selId&&RTQ.q){ RTQ.q=''; clearTimeout(RTQ.t); var i=document.getElementById('rtq-in'); if(i)i.value=''; } return _go.apply(this,arguments); }; ok.push('바로가기'); } }catch(e){ console.error('RTQ1207 바로가기',e); }   /* 다른 방·전체 검색에서 반품 줄로 바로 갈 때 남은 검색어가 그 줄을 가리지 않게 */
+    try{ var _vb=rtVendBar; rtVendBar=function(){ if(!RTQ.q)return _vb.apply(this,arguments); var save=RT.rows; try{ RT.rows=save.filter(function(o){ return !(o&&rtVendOpen(o))||hit(o); }); return _vb.apply(this,arguments); }finally{ RT.rows=save; } }; ok.push('거래처띠'); }catch(e){ console.error('RTQ1207 거래처띠',e); }
+    try{ var _tg=rttGroups; rttGroups=function(){ var L=_tg.apply(this,arguments)||[]; try{ L=L.filter(function(g){ return !skipOf(g); }); if(RTQ.q){ var ql=low(RTQ.q); L=L.filter(function(g){ return tgSearchHit(gHay(g),ql); }); } }catch(e){ console.error('RTQ 임시등록 거르기',e); } return L; }; ok.push('임시등록거르기'); }catch(e){ console.error('RTQ1207 임시등록거르기',e); }
+    try{ var _tp=rttPut; rttPut=function(){ if(!RTQ.skipLoading&&Date.now()-RTQ.skipAt>60000){ RTQ.skipLoading=true; RTQ.skipLoad().then(function(){ RTQ.skipLoading=false; try{ rttPut(true); }catch(e){} },function(){ RTQ.skipLoading=false; }); }
+        var r=_tp.apply(this,arguments); try{ deco(); }catch(e){ console.error('RTQ 임시등록 단추',e); } try{ msg(); }catch(e){} return r; }; ok.push('임시등록단추'); }catch(e){ console.error('RTQ1207 임시등록단추',e); }
+    try{ var _rr=rtRender; rtRender=function(){ var r=_rr.apply(this,arguments); try{ bar(); msg(); }catch(e){ console.error('RTQ 찾기 칸',e); } return r; }; ok.push('찾기칸'); }catch(e){ console.error('RTQ1207 찾기칸',e); }
+    try{ console.log('RTQ1207 켜짐: '+ok.join(',')); }catch(e){} };
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){ setTimeout(inst,0); }); else setTimeout(inst,0);
+})();
+/* ▲RTQ1207 */
+/* ▼PCH1207 (12/7 호준님 "내가 말한 거 경동택배방에서 칩 이런 것도 반영하고 이런 거 정본에 적용하고 있는 거 맞지?")
+   주문방·택배방의 🖨 칩과 완료 판정이 경동택배방과 같은 기준을 따르게 함 (PLB1207 「보냄·안 나왔어요」의 나머지)
+   · 경동택배방에서 [✖ 안 나옴]을 누른 송장 → 「🖨 안 나옴」 빨간 칩 + 출력 안 된 것으로 셈(완료 아님 · 미출력 목록 · 「안 뽑은 것만 뽑기」에 들어감)
+       → 다시 뽑아 라벨기가 받으면 「🖨 보냄」으로 돌아옴
+   · 사람이 손으로 「출력됨」 표시한 송장 → 「🖨 출력됨 (표시)」 (라벨기로 보낸 「🖨 보냄」과 구분 · 경동택배방 「(표시)」와 같은 뜻)
+   · 경동택배방에서 출력됨 표시를 되돌린 송장 → 「🖨 미출력」 (전에는 주문방·택배방에 계속 출력됨으로 남을 수 있었음)
+   · 「🖨 보냄」 칩은 경동택배방처럼 파란색 · 마우스를 올리면 어느 라벨기 컴퓨터로 보냈는지
+   · 택배방 상태 칸(🔗📦🖨)에도 「안 나옴」 빨간 글자
+   · 판정 규칙: 송장마다 가장 늦은 인쇄 기록이 정함(경동택배방 kdPrLoad와 같은 차례) · 실패한 시도는 앞의 출력을 지우지 않음(전과 같음)
+   · 인쇄 기록 30일 치를 1,000개씩 끝까지 읽음 — 전에는 오래된 것부터 500개에서 멈춰 30일 기록이 500개를 넘으면 최근 출력이 빠질 수 있었음
+       (12/7 정본 실측: 30일 247개라 아직 빠진 것 없음)
+   · 12/7 정본 실측: 이 규칙으로 바꿔도 지금 판정이 달라지는 송장·주문 줄 0건(주문 줄 1,227줄 비교) — 달라지는 것은 앞으로 「안 나옴」·「되돌림」을 누른 송장뿐
+   · [✖ 안 나옴]·[출력됨 표시 되돌림] 뒤에는 인쇄 기록을 바로 다시 읽게 함(전에는 1분 기다림)
+   되돌리기: python -I patch_1202zg_blk.py PCH1207 pch1207_block.js undo test|prod */
+(function(){ if(window._pch1207)return; window._pch1207=true;
+  var PR=String.fromCodePoint(0x1F5A8);
+  var PCH=window.PCH={st:{},at:0,err:'',reads:0,ok:[],toastAt:0};
+  var E=function(x){ try{ return esc(String(x==null?'':x)); }catch(e){ return ''; } };
+  var T=function(v){ try{ return kdPrT(v); }catch(e){ return v.doneAt||v.cancelAt||v.claimAt||v.at||''; } };
+  var since0=function(){ try{ return JH_LABEL_SINCE; }catch(e){ return ''; } };
+  var readAll=async function(hours){ var since=new Date(Date.now()-hours*3600000).toISOString(), all=[], off=0;
+    while(true){ PCH.reads++; var r=await sb.from('settings').select('key,value,updated_at').like('key',KD_LABEL.jobPre+'%').gte('updated_at',since).order('key',{ascending:true}).range(off,off+999); if(r&&r.error)throw new Error(r.error.message);
+      all=all.concat((r.data||[]).map(function(x){ return x&&x.value; }).filter(function(v){ return v&&v.id; })); if(!r.data||r.data.length<1000)break; off+=1000; if(off>=50000)break; }
+    return all; };
+  /* 송장마다 가장 늦은 기록이 정함 — 경동택배방 kdPrLoad와 같은 차례 */
+  var calc=PCH.calc=function(jobs){ var ev=(jobs||[]).filter(function(v){ return v&&Array.isArray(v.wbs); }).slice().sort(function(a,b){ var x=T(a), y=T(b); return x<y?-1:(x>y?1:0); }); var m={}, st={};
+    ev.forEach(function(v){ var okSet=null;
+      v.wbs.map(String).forEach(function(w){ if(v.status==='cancel'||v.status==='wait'||v.status==='printing')return;
+        if(v.status==='unmark'){ delete m[w]; st[w]={s:'unmark',at:T(v),by:v.by||''}; return; }
+        if(Array.isArray(v.notOut)&&v.notOut.map(String).indexOf(w)>=0){ delete m[w]; st[w]={s:'not',at:v.notOutAt||T(v),by:v.notOutBy||'',pc:v.pcBy||''}; return; }
+        if(!okSet){ okSet={}; (v.detail||[]).forEach(function(d){ if(d&&d.st==='ok')okSet[String(d.prodCode)]=1; }); }
+        if(v.manual){ m[w]=1; st[w]={s:'manual',at:T(v),by:v.by||''}; return; }
+        if(v.status==='done'||okSet[w]){ m[w]=1; st[w]={s:'sent',at:T(v),by:v.by||'',pc:v.pcBy||''}; } }); });
+    return {m:m,st:st}; };
+  var inflight=null;
+  var load=function(force){ if(!force&&Date.now()-JH_PRINTED_AT<60000)return Promise.resolve(JH_PRINTED); if(inflight)return inflight;
+    var p=inflight=(async function(){ try{ var R=calc(await readAll(24*30)); JH_PRINTED=R.m; PCH.st=R.st; PCH.at=Date.now(); PCH.err=''; JH_PRINTED_AT=Date.now(); }
+      catch(e){ PCH.err=String((e&&e.message)||e); console.error('인쇄 기록 읽기',e); if(Date.now()-PCH.toastAt>600000){ PCH.toastAt=Date.now(); try{ if(typeof stkToast==='function')stkToast('⚠ 라벨 인쇄 기록을 못 읽었어요 — 🖨 칩이 늦게 바뀔 수 있어요: '+PCH.err.slice(0,60)); }catch(er){} } }
+      return JH_PRINTED; })();
+    p.then(function(){ if(inflight===p)inflight=null; },function(){ if(inflight===p)inflight=null; }); return p; };
+  PCH.load=load;
+  var stOf=PCH.stOf=function(o){ var W=[]; try{ W=pmWb(o).map(String); }catch(e){ W=[]; } var r={n:W.length,not:0,manual:0,sent:0,notBy:[],pcs:[]};
+    W.forEach(function(w){ var s=PCH.st[w], p=!!(JH_PRINTED&&JH_PRINTED[w]); if(!s)return;
+      if(s.s==='not'&&!p){ r.not++; if(s.by&&r.notBy.indexOf(s.by)<0)r.notBy.push(s.by); }
+      else if(p&&s.s==='manual')r.manual++;
+      else if(p&&s.s==='sent'){ r.sent++; if(s.pc&&r.pcs.indexOf(s.pc)<0)r.pcs.push(s.pc); } });
+    return r; };
+  var chip=function(bg,fg,t,tip,short){ return ' <span class="stbadge evdb" style="background:'+bg+';color:'+fg+';font-weight:900'+(short?';font-size:10.5px;padding:0 4px':'')+'"'+(tip?' title="'+E(tip)+'"':'')+'>'+t+'</span>'; };
+  var swap=function(h,txt,rep){ var k=h.indexOf('>'+txt+'</span>'); if(k<0)return null; var a=h.lastIndexOf(' <span class="stbadge evdb"',k); if(a<0)return null; return h.slice(0,a)+rep+h.slice(k+txt.length+8); };
+  var NOTTIP=function(S){ return '라벨기는 성공이라 했지만 실제로 안 나왔다고 표시됨'+(S.notBy.length?' ('+S.notBy.join(', ')+')':'')+' — 경동택배방에서 다시 뽑아 주세요'; };
+  var chipFix=PCH.chipFix=function(h,o,short){ if(typeof h!=='string'||!h||!o||String(o.date_str||'')<since0())return h; var S=stOf(o); if(!S.n)return h; var x=null;
+    if(S.not){ x=swap(h,short?PR+'✗':PR+' 미출력',chip('#fee2e2','#b91c1c',short?PR+'✗':(PR+' 안 나옴'+(S.n>1?' '+S.not+'장':'')),NOTTIP(S),short)); return x==null?h:x; }
+    if(S.manual&&S.manual===S.n){ var mt='사람이 「출력됨」으로 표시한 송장 — 라벨기 기록 아님(경동택배방 「(표시)」)'; x=swap(h,short?PR+'✓':PR+' 보냄',chip('#dcfce7','#166534',short?PR+'✓':PR+' 출력됨 (표시)',mt,short)); if(x==null&&!short)x=swap(h,PR+' 출력됨',chip('#dcfce7','#166534',PR+' 출력됨 (표시)',mt,false)); return x==null?h:x; }
+    if(S.sent){ var tip='라벨기로 보냄'+(S.pcs.length?' → '+S.pcs.join(', ')+' 컴퓨터':'')+(S.manual?' (일부는 사람이 출력됨 표시)':'')+' — 실제로 나왔는지는 라벨기 옆에서 확인 · 안 나왔으면 경동택배방에서 [✖ 안 나옴]';
+      x=swap(h,short?PR+'✓':PR+' 보냄',chip('#e0f2fe','#075985',short?PR+'✓':PR+' 보냄',tip,short)); if(x==null&&!short)x=swap(h,PR+' 출력됨',chip('#e0f2fe','#075985',PR+' 보냄',tip,false)); return x==null?h:x; }
+    return h; };
+  var st3Fix=PCH.st3Fix=function(h,o){ if(typeof h!=='string'||!h||!o||String(o.date_str||'')<since0())return h; var S=stOf(o); if(!S.not)return h;
+    var a=h.indexOf('title="라벨 출력(메신저 라벨기 기록)'); if(a<0)return h; var k=h.indexOf('</i>',a); if(k<0)return h;
+    return h.slice(0,k+4)+'<b class="pch-not" style="color:#b91c1c;font-size:10.5px;font-weight:900;margin-left:2px;opacity:1;filter:none" title="'+E(NOTTIP(S))+'">안 나옴</b>'+h.slice(k+4); };
+
+  var inst=function(){ if(window._pchOn)return; window._pchOn=true; var ok=PCH.ok;
+    try{ jhPrintedLoad=function(force){ return load(force); }; ok.push('인쇄기록'); }catch(e){ console.error('PCH1207 인쇄기록',e); }
+    try{ var _ob=omEvBadges; omEvBadges=function(o,short){ var h=_ob.apply(this,arguments); try{ h=chipFix(h,o,!!short); }catch(e){} return h; }; ok.push('주문칩'); }catch(e){ console.error('PCH1207 주문칩',e); }
+    try{ var _p3=pmStat3Html; pmStat3Html=function(o){ var h=_p3.apply(this,arguments); try{ h=st3Fix(h,o); }catch(e){} return h; }; ok.push('택배칸'); }catch(e){ console.error('PCH1207 택배칸',e); }
+    try{ var _no=kdLabelNotOut; kdLabelNotOut=async function(){ var r=await _no.apply(this,arguments); JH_PRINTED_AT=0; return r; }; ok.push('안나옴새로'); }catch(e){ console.error('PCH1207 안나옴새로',e); }
+    try{ var _um=kdPrUnmark; kdPrUnmark=async function(){ var r=await _um.apply(this,arguments); JH_PRINTED_AT=0; return r; }; ok.push('되돌림새로'); }catch(e){ console.error('PCH1207 되돌림새로',e); }
+    try{ console.log('PCH1207 켜짐: '+ok.join(',')); }catch(e){} };
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){ setTimeout(inst,0); }); else setTimeout(inst,0);
+})();
+/* ▲PCH1207 */
+/* ▼HST1207 (12/7 호준님 "종합방건 수정은 도대체 무슨 의미야 이게?" — 주문 이력 창 사진)
+   🕘 주문 이력 창(omHist) 정리 — 보라 「종합방건 수정」 = 메신저가 DB에 저장할 때마다 자동으로 남기는 기록(표 이름 jonghap_orders = 종합방건 + 수정)
+   ① 같은 저장은 한 줄로: 같은 사람(또는 그 기록을 담은 저장)·15초 안이면 보라 줄을 빼고 초록 줄 밑에 「💾 ○○ 화면에서 저장」
+      (12/7 정본 14일 실측: 보라 4,286줄 중 3,989줄이 바로 옆 초록 줄과 같은 사람·5초 안)
+   ② 따로 남는 저장은 「💾 주문 줄 저장 — 바뀐 칸: 칸 이전 → 이후」 한글로(저장 전 값과 비교 · 2,000자에서 잘린 기록도 읽히는 칸까지)
+   ③ 🤖 자동 = 5분마다 도는 시트 맞춤이 그 사람 화면에서 돈 것(기록의 auto 표시) — 그 사람이 직접 누른 게 아님
+   ④ 초록 줄도 풀어 씀: 시트 변경 = 바뀐 칸 이전 → 이후 · 송장 번호·방법 · 입고방 자동등록 방법·출고지·수량 · 재고 연결 상품·연식·칸 …
+   ⑤ 주문 줄 기록은 DB에서 지금 것을 다시 읽음(목록을 읽은 뒤 생긴 기록도 보이게) · 못 읽으면 경고 줄 · 오래된 DB 기록이 300줄 넘으면 알림
+   ⑥ 맨 아래 [💾 저장 기록 따로 다 보기]로 합친 보라 줄을 전부 펼쳐 볼 수 있음(감사용 — 아무것도 버리지 않음) */
+(function(){
+  if(window.__HST1207)return; window.__HST1207=true;
+  var BS=String.fromCharCode(92), Q='"', TAB=String.fromCharCode(9);
+  var HST=window.HST1207={seq:0,last:null,raw:false,ok:[]};
+  var KO={recv:'받는 분',tel:'전화',addr:'주소',brand:'브랜드',name:'상품명',code:'제품코드',size:'사이즈',ply:'P수',qty:'수량',src:'출고지',dtype:'배송 종류',use_note:'메모',date_str:'처리일',order_no:'주문번호',platform:'채널',status:'상태',out_target:'처리처',out_user:'처리자',out_at:'처리 시각',cancelled:'접힘',matched_id:'재고 짝',matched_kind:'짝 종류',inbound_item_id:'입고방 줄',case_kind:'분류',assignee:'담당',reg_user:'등록',origin_id:'원래 줄'};
+  var VK={status:{wait:'미처리',done:'완료',sent:'직배송방으로 보냄'},dtype:{taekbae:'택배',dx:'직접출고',direct:'직배송',install:'장착',reship:'재출고',none:'없음'},matched_kind:{stock:'재고',ledger:'장부'}};
+  var SKIP={id:1,logs:1,raw_cols:1,raw_line:1,updated_at:1};
+  var ko=function(k){ return KO[k]||((typeof _RSV_KO!=='undefined'&&_RSV_KO&&_RSV_KO[k])||k); };
+  var short=function(v,n){ v=String(v==null?'':v); return v.length>n?v.slice(0,n)+'…':v; };
+  var ms=function(s){ var t=Date.parse(s||''); return isFinite(t)?t:0; };
+  /* 2,000자에서 잘린 JSON도 끝까지 온전한 맨 위 칸은 읽음 */
+  var scanTop=HST.scanTop=function(s){ var o={}; s=String(s||''); var i=s.indexOf('{'); if(i<0)return o; i++; var n=s.length;
+    while(i<n){ while(i<n&&(s.charAt(i)===' '||s.charAt(i)===','))i++; if(s.charAt(i)!==Q)break;
+      var j=i+1; while(j<n&&s.charAt(j)!==Q){ if(s.charAt(j)===BS)j++; j++; } if(j>=n)break;
+      var key; try{ key=JSON.parse(s.slice(i,j+1)); }catch(e){ break; }
+      i=j+1; if(s.charAt(i)!==':')break; i++;
+      var st=i, dep=0, inS=false;
+      for(;i<n;i++){ var c=s.charAt(i);
+        if(inS){ if(c===BS){ i++; continue; } if(c===Q)inS=false; continue; }
+        if(c===Q){ inS=true; continue; }
+        if(c==='{'||c==='['){ dep++; continue; }
+        if(c==='}'||c===']'){ if(dep===0)break; dep--; continue; }
+        if(c===','&&dep===0)break; }
+      if(i>=n)break; var v; try{ v=JSON.parse(s.slice(st,i)); }catch(e){ break; } o[key]=v; if(s.charAt(i)==='}')break; }
+    return o; };
+  var parseObj=HST.parseObj=function(raw){ var s=String(raw||''); var k=s.indexOf('{'); if(k<0)return {o:{},full:!s,multi:0};
+    var multi=0, mm=s.slice(0,k).match(/^([0-9]+)건/); if(mm)multi=parseInt(mm[1],10);
+    var body=s.slice(k); try{ var j=JSON.parse(body); if(j&&typeof j==='object'&&!Array.isArray(j))return {o:j,full:true,multi:multi}; }catch(e){}
+    return {o:scanTop(body),full:false,multi:multi}; };
+  var fmtV=function(k,v){ if(v==null||v==='')return '(빈칸)'; if(VK[k]&&VK[k][v])return VK[k][v]; if(k==='cancelled')return v?'접음(취소)':'안 접음';
+    if(typeof v==='boolean')return v?'예':'아니오'; if(typeof v==='object')return short(JSON.stringify(v),30);
+    var s=String(v); if(/^20[0-9][0-9]-[0-9][0-9]-[0-9][0-9]T/.test(s)&&typeof kstMDHMof==='function')return kstMDHMof(s); return short(s,30); };
+  var same=function(a,b){ if(a==null)a=''; if(b==null)b=''; if(typeof a==='object'||typeof b==='object')return JSON.stringify(a)===JSON.stringify(b); return String(a)===String(b); };
+  /* DB 저장 한 줄 → 한글 (저장 전 값 before_val과 견줘 정말 바뀐 칸만 · 연결 번호 칸은 「연결/끊음」으로) */
+  var IDK={matched_id:1,inbound_item_id:1,origin_id:1};
+  var dbDesc=HST.dbDesc=function(r){ var A=parseObj(r.after_val), B=parseObj(r.before_val);
+    var ch=[], eq=0; Object.keys(A.o).forEach(function(k){ if(SKIP[k])return;
+      if(k in B.o){ if(same(B.o[k],A.o[k])){ eq++; return; } ch.push(IDK[k]?(ko(k)+(A.o[k]?(B.o[k]?' 바꿈':' 연결'):' 끊음')):(ko(k)+' '+fmtV(k,B.o[k])+' → '+fmtV(k,A.o[k]))); }
+      else ch.push(IDK[k]?(ko(k)+(A.o[k]?' 연결':' 끊음')):(ko(k)+' → '+fmtV(k,A.o[k]))); });
+    if(('raw_line' in A.o)&&!(('raw_line' in B.o)&&same(B.o.raw_line,A.o.raw_line)))ch.push('시트 원문 새로 받음');
+    var hasLogs=('logs' in A.o)||String(r.after_val||'').indexOf(Q+'logs'+Q+':')>=0;
+    var txt=''; if(ch.length)txt='바뀐 칸: '+ch.slice(0,6).join(' · ')+(ch.length>6?' 외 '+(ch.length-6)+'칸':'')+(A.full?'':' (기록이 길어 앞쪽 칸만 읽힘)');
+    else if(!A.full)txt='저장 내용이 길어 기록에서 잘림 — 바뀐 칸을 알 수 없음'+(hasLogs?' (주문 줄 기록 포함)':'');
+    else if(eq)txt='같은 값으로 다시 저장(바뀐 칸 없음)';
+    else if(hasLogs)txt='주문 줄 기록만 추가';
+    if(A.multi>1)txt=A.multi+'줄 한꺼번에 저장(첫 줄 기준) · '+txt;
+    var logAts=(A.full&&Array.isArray(A.o.logs))?A.o.logs.map(function(g){ return g&&g.at; }).filter(Boolean):null;
+    return {txt:txt,ch:ch,full:A.full,hasLogs:hasLogs,logAts:logAts}; };
+  /* 보라 줄 ↔ 초록 줄 짝짓기
+     · 저장 내용이 온전하면(기록 배열이 다 읽힘): 그 저장에 든 기록 중 가장 새 것 = 이 저장이 넣은 기록. 바로 앞 저장에 이미 있던 것이면 새로 넣은 게 없음 → 안 합침
+       (앞 저장을 모르면 15분 안일 때만)
+     · 잘린 저장: 같은 사람·15초 안 가장 가까운 초록 줄 */
+  var match=HST.match=function(lines,dbs){ var prevAts=null;
+    dbs.forEach(function(d){ if(!d.std||!d.hasLogs||(d.op!=='수정'&&d.op!=='저장'))return; var tx=ms(d.t), best=null;
+      if(d.logAts){ var newest=null, nt=-1; lines.forEach(function(l){ if(!l.at||d.logAts.indexOf(l.at)<0)return; var x=ms(l.at); if(x>nt){ nt=x; newest=l; } });
+        var already=!!(newest&&((prevAts&&prevAts.indexOf(newest.at)>=0)||newest.saves.length));
+        if(newest&&!already&&(prevAts||Math.abs(tx-nt)<=900000))best=newest;
+        prevAts=d.logAts; }
+      else { var bd=15001, b2=15001, free=null; lines.forEach(function(l){ if(!l.at||String(l.who)!==String(d.who))return; var x=Math.abs(tx-ms(l.at)); if(x<bd){ bd=x; best=l; } if(!l.saves.length&&x<b2){ b2=x; free=l; } }); if(free)best=free; }
+      if(best){ best.saves.push(d); d.merged=true; } });
+    return {lines:lines,dbs:dbs}; };
+  var opOf=function(action){ var a=String(action||'').split(' · '), last=a[a.length-1]||''; var tab=a.length>1?a.slice(0,-1).join(' · '):'';
+    if(last.indexOf('종합방건 ')!==0)return {std:false,op:'',tab:tab,label:String(action||'')};
+    var op=last.slice(5); return {std:true,op:op,tab:tab,label:({'수정':'💾 주문 줄 저장','저장':'💾 주문 줄 저장','삭제':'🗑 주문 줄 지움(휴지통)'})[op]||('💾 주문 줄 '+op)}; };
+  var whereOf=function(room,tab){ return [room||'',tab||''].filter(Boolean).join(' · '); };
+  /* 초록 줄(주문 줄 기록) → 한글 */
+  var lineTxt=HST.lineTxt=function(g){ var t=String(g.t||g.type||''), p=[];
+    if(g.sheet)p.push('시트 '+g.sheet);
+    if(Array.isArray(g.diff)&&g.diff.length){ p.push('바뀐 칸: '+g.diff.slice(0,6).map(function(d){ d=d||{}; return (d.k||'?')+' '+short(d.b?d.b:'(빈칸)',24)+' → '+short(d.a?d.a:'(빈칸)',24); }).join(' · ')+(g.diff.length>6?' 외 '+(g.diff.length-6)+'칸':'')); }
+    else if(g.before)p.push('이전 원문: '+short(String(g.before).split(TAB).join(' | '),120));
+    if(g.state)p.push('시트 상태 "'+g.state+'"');
+    if('nos' in g){ var a=Array.isArray(g.nos)?g.nos:(g.nos?[g.nos]:[]); p.push(a.length?('송장 '+a.slice(0,4).join(', ')+(a.length>4?' 외 '+(a.length-4)+'장':'')):'남은 송장 없음'); }
+    if(g.spec)p.push(String(g.spec)+(g.dot?' '+g.dot:'')); else if(g.dot)p.push('연식 '+g.dot);
+    if(g.loc)p.push('칸 '+g.loc);
+    if(g.src)p.push('출고지 '+g.src);
+    if(g.qty!=null&&g.qty!=='')p.push('×'+g.qty);
+    if(g.from!=null||g.to!=null)p.push(short(g.from==null?'':g.from,30)+' → '+short(g.to==null?'':g.to,30));
+    if(g.date)p.push('예약 '+g.date+(g.time?' '+g.time:''));
+    if(g.text)p.push(short(g.text,80));
+    if(g.how)p.push(String(g.how));
+    if(g.why)p.push('까닭: '+short(g.why,60));
+    if(g.tab)p.push(g.tab==='parcel'?'택배전환 탭':'직배송 대기');
+    if(g.target&&!g.t)p.push('→ '+g.target);
+    return t+(p.length?' — '+p.join(' · '):''); };
+  var row=function(tm,who,col,main,sub){ return '<div style="display:grid;grid-template-columns:78px 56px 1fr;gap:6px;padding:5px 0;border-bottom:1px solid #f1f5f9;font-size:12px"><span style="color:#64748b">'+(tm&&typeof kstMDHMof==='function'?kstMDHMof(tm):'')+'</span><span style="font-weight:800;color:'+col+';word-break:keep-all">'+esc(who||'?')+'</span><span>'+main+(sub?'<div style="font-size:10.5px;color:#7c3aed;margin-top:2px">'+sub+'</div>':'')+'</span></div>'; };
+  var draw=HST.draw=function(){ var D=HST.last; var body=document.getElementById('dlv-hist-body'); if(!D||!body)return;
+    var items=[];
+    D.lines.forEach(function(l){ var sub=''; if(l.saves.length){ var ws=[]; l.saves.forEach(function(d){ var w=whereOf(d.room,d.tab); var s=(String(d.who||'')!==String(l.who||'')?(d.who||'?')+' 님 화면 '+(w?'· '+w+' ':''):(w?w+' 화면에서 ':''))+'저장'+((d.ch&&d.ch.length)?' · '+d.ch.slice(0,4).join(' · ')+(d.ch.length>4?' 외 '+(d.ch.length-4)+'칸':''):''); if(ws.indexOf(s)<0)ws.push(s); }); sub='💾 '+esc(ws.join(' / ')); }
+      items.push({t:ms(l.t),h:row(l.t,l.who,'#0f766e',(l.auto?'<b style="background:#e0f2fe;color:#075985;border-radius:5px;padding:0 4px;font-size:10.5px;margin-right:3px" title="5분마다 도는 시트 맞춤이 이 사람 화면에서 돈 것 — 직접 누른 게 아님">🤖 자동</b>':'')+esc(l.txt),sub)}); });
+    var nMerged=0; D.dbs.forEach(function(d){ if(d.merged)nMerged++; if(d.merged&&!HST.raw)return; var w=whereOf(d.room,d.tab);
+      items.push({t:ms(d.t),h:row(d.t,d.who,'#7c3aed',esc(d.label+(d.txt?' — '+d.txt:''))+(d.merged?' <span style="color:#94a3b8;font-size:10.5px">(위 초록 줄과 같은 저장)</span>':''),w?esc(w+' 화면에서'):'')}); });
+    items.sort(function(a,b){ return a.t-b.t; });
+    var warn=''; if(D.err)warn+='<div style="background:#fef2f2;border:1px solid #fca5a5;color:#991b1b;border-radius:8px;padding:6px 9px;margin-bottom:6px;font-size:12px">⚠ '+esc(D.err)+'</div>';
+    if(D.more)warn+='<div style="background:#fffbeb;border:1px solid #fcd34d;color:#92400e;border-radius:8px;padding:6px 9px;margin-bottom:6px;font-size:12px">DB 저장 기록이 많아 최근 300줄만 읽었어요 — 그보다 오래된 보라 줄은 안 보여요</div>';
+    body.innerHTML=warn+(items.length?items.map(function(x){ return x.h; }).join(''):'<div style="color:#64748b">기록 없음</div>')+
+      '<div style="font-size:10.5px;color:#94a3b8;margin-top:6px;line-height:1.55">초록 = 주문 줄 기록(시트 자동등록·변경·송장·보냄·완료 …) · 보라 💾 = 메신저가 DB에 저장할 때마다 자동으로 남기는 기록(옛 이름 「종합방건 수정」). 초록 줄과 같은 저장(같은 사람·15초 안, 또는 그 저장에 담긴 기록)은 그 밑에 「💾 ○○ 화면에서 저장」으로 합쳤어요 · 🤖 자동 = 5분마다 도는 시트 맞춤이 그 사람 화면에서 돈 것(직접 누른 게 아님) · 시각은 서울 기준.</div>'+
+      (nMerged?'<div style="margin-top:6px"><button onclick="HST1207.toggle()" style="border:1px solid #c4b5fd;background:#f5f3ff;color:#5b21b6;border-radius:7px;padding:3px 9px;font-size:11.5px;cursor:pointer">'+(HST.raw?'↩ 합쳐 보기':'💾 저장 기록 따로 다 보기 ('+nMerged+'줄)')+'</button></div>':''); };
+  HST.toggle=function(){ HST.raw=!HST.raw; draw(); };
+  var hist=HST.hist=async function(id){
+    var o=((typeof OM!=='undefined'&&OM&&OM.rows)||[]).find(function(x){ return x&&x.id===id; })||{id:id};
+    var box=document.getElementById('dlv-hist'), body=document.getElementById('dlv-hist-body'); if(!box||!body)return;
+    var tt=document.getElementById('dlv-hist-title'); if(tt)tt.textContent='🕘 주문 이력 — '+(o.platform||'')+' '+(o.recv||'')+' · '+[o.brand,o.name,o.size].filter(Boolean).join(' ')+(o.order_no?' · 주문 '+o.order_no:'');
+    body.innerHTML='<div style="color:#64748b">읽는 중…</div>'; box.style.display=''; HST.raw=false;
+    var my=++HST.seq, err=[], logs=Array.isArray(o.logs)?o.logs:[];
+    try{ var f=await sb.from('jonghap_orders').select('id,logs').eq('id',id).limit(1); if(f&&f.error)err.push('주문 줄 기록을 DB에서 다시 못 읽어 목록에 있던 기록으로 보여요 ('+short(f.error.message||'',60)+')'); else if(f&&f.data&&f.data[0]&&Array.isArray(f.data[0].logs))logs=f.data[0].logs; }catch(e){ err.push('주문 줄 기록을 DB에서 다시 못 읽어 목록에 있던 기록으로 보여요'); }
+    var lines=logs.filter(Boolean).map(function(g){ return {t:g.at||'',at:g.at||'',who:g.by||'',auto:!!g.auto,txt:lineTxt(g),saves:[]}; });
+    var dbs=[], more=false;
+    try{ var a=await sb.from('audit_logs').select('who,room,action,before_val,after_val,at').ilike('target','jonghap_orders#'+id+'%').order('at',{ascending:false}).limit(300);
+      if(a&&a.error)err.push('DB 저장 기록(보라 줄)을 못 읽었어요 ('+short(a.error.message||'',60)+')');
+      var L=((a&&a.data)||[]).slice().reverse(); more=L.length>=300;
+      L.forEach(function(r){ var op=opOf(r.action), d={t:r.at,who:r.who||'',room:r.room||'',tab:op.tab,label:op.label,std:op.std,op:op.op,merged:false};
+        if(op.std){ var x=dbDesc(r); d.txt=x.txt; d.ch=x.ch; d.hasLogs=x.hasLogs; d.logAts=x.logAts; } else { d.txt=short(r.after_val||'',120); d.ch=[]; }
+        dbs.push(d); }); }catch(e){ err.push('DB 저장 기록(보라 줄)을 못 읽었어요 ('+short(e&&e.message||e,60)+')'); }
+    if(my!==HST.seq)return;
+    match(lines,dbs);
+    HST.last={id:id,lines:lines,dbs:dbs,err:err.join(' · '),more:more}; draw(); };
+  var inst=function(){ if(window._hstOn)return;
+    try{ if(typeof omHist!=='function')throw new Error('omHist 없음'); HST.orig=omHist;
+      omHist=function(id){ return hist(id).catch(function(e){ console.error('HST1207 이력 창',e); try{ return HST.orig(id); }catch(_e){} }); };
+      HST.ok.push('이력창'); window._hstOn=true; }catch(e){ console.error('HST1207',e); }
+    try{ console.log('HST1207 켜짐: '+HST.ok.join(',')); }catch(e){} };
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){ setTimeout(inst,0); }); else setTimeout(inst,0);
+})();
+/* ▲HST1207 */
+/* ▼KDA1207 (12/7 호준님 경동 물품상세 404 "이건 왜 이러지? 경동에서 처음 이러네" + "전부 다 하나씩 클리어해서 정본에 바로 적용해 줘")
+   경동택배방 [🔎 물품상세] 창 — 경동 로그인이 끊겨 못 읽었을 때(수집기 답 KDDAUTH · 경동이 404로 답함)
+   · 뜻을 쉬운 말로: 「경동 로그인이 잠깐 끊겼어요」 — 수집기가 5분마다 다시 로그인하면 열림(12/7 오후 실제: 한 번 404 뒤 다시 열림)
+   · 창을 열어 두면 1분마다 자동으로 다시 읽음(최대 8번 · 창을 닫거나 [↻ 다시 읽기]를 누르면 그 예약은 멈춤)
+   · 여기서 바로 다시 로그인하지 않음 — 경동은 로그인할 때마다 인증 문자가 와서, 문자가 여러 번 오지 않게 수집기 한 곳에서만 로그인(수집기 코드도 물품상세 길에서는 일부러 로그인 안 함)
+   · 전에 읽어 둔 것이 있으면 지우지 않고 그 아래에 「○분 전에 읽어 둔 것」으로 그대로 보여 줌 · 수집기 원래 답도 작은 글씨로 같이(숨기지 않음) */
+(function(){
+  if(window.__KDA1207)return; window.__KDA1207=true;
+  var KDA=window.KDA1207={tries:{},timer:null,tick:null,max:8,gap:60000,keep:15*60000,ok:[]};
+  var isAuth=function(h){ return String(h||'').indexOf('KDDAUTH')>=0; };
+  var stop=KDA.stop=function(){ if(KDA.timer){ clearTimeout(KDA.timer); KDA.timer=null; } if(KDA.tick){ clearInterval(KDA.tick); KDA.tick=null; } };
+  var curNo=function(){ return String((typeof KDD!=='undefined'&&KDD&&KDD.no)||''); };
+  var cacheHtml=function(no){ try{ var C=(typeof KDX!=='undefined'&&KDX&&KDX.cache)?KDX.cache[no]:null; if(!C||!C.d||!C.d.raw||typeof C.d.raw!=='object'||typeof kdxNewHtml!=='function')return '';
+      var mins=Math.max(0,Math.round((Date.now()-C.at)/60000)); var d2=Object.assign({},C.d); d2._tm=null;
+      if(KDX.img&&KDX.img[no]&&typeof kdxLoadImg==='function')setTimeout(function(){ kdxLoadImg(no); },0);
+      return '<div class="kdx-n" style="color:#4338ca;font-weight:800;margin:8px 0 4px">📄 '+(mins?mins+'분 전':'방금')+'에 읽어 둔 것 — 지금 것이 아닐 수 있어요</div>'+kdxNewHtml(d2); }catch(e){ return ''; } };
+  var authHtml=function(no,h,n){ var more=n<KDA.max, raw=String(h||'').replace(/<[^>]*>/g,'').replace('경동에서 읽지 못했어요: ','').replace('KDDAUTH ','');
+    return '<div class="kda-auth" style="background:#fff7ed;border:1.5px solid #fdba74;border-radius:10px;padding:9px 11px;color:#9a3412;font-size:13px;line-height:1.6;text-align:left">'
+      +'🔐 <b>경동 로그인이 잠깐 끊겼어요</b> — 경동이 「404」로 답했어요(경동 사이트 로그인이 끝나면 이렇게 와요).<br>'
+      +'수집기가 5분마다 다시 로그인하면 열려요. '
+      +(more?('이 창을 열어 두면 <b><span id="kda-left">'+Math.round(KDA.gap/1000)+'</span>초 뒤</b> 자동으로 다시 읽어요 <span style="color:#64748b">('+n+'/'+KDA.max+'번째)</span>')
+            :('<b>'+KDA.max+'번(약 '+Math.round(KDA.max*KDA.gap/60000)+'분) 다시 읽어도 안 열렸어요</b> — 수집기가 다시 로그인하지 못하고 있을 수 있어요. 경동택배방 [지금 최신화]를 눌러 그 결과를 봐 주세요.'))
+      +'<div style="font-size:11px;color:#64748b;margin-top:4px">여기서 바로 다시 로그인하지 않는 까닭: 경동은 로그인할 때마다 인증 문자가 와서, 문자가 여러 번 오지 않게 수집기 한 곳에서만 로그인해요 · 수집기 답: '+esc(raw.slice(0,200))+'</div></div>'
+      +cacheHtml(no); };
+  var schedule=function(no){ stop(); var left=Math.round(KDA.gap/1000);
+    KDA.tick=setInterval(function(){ left--; var el=document.getElementById('kda-left'); if(el)el.textContent=String(Math.max(0,left)); },1000);
+    KDA.timer=setTimeout(async function(){ stop(); if(curNo()!==no||!document.getElementById('kdd-ov'))return; if(typeof KDD!=='undefined'&&KDD&&KDD.busy)return;
+      try{ await kddOpen(no); }catch(e){ console.error('KDA1207 다시 읽기',e); }
+      var b=document.getElementById('kdd-bd'); if(b&&curNo()===no&&!b.querySelector('.kda-auth')&&!/kdd-wait/.test(b.innerHTML))delete KDA.tries[no]; },KDA.gap); };
+  var inst=function(){ if(window._kdaOn)return;
+    try{ if(typeof kddMsg!=='function'||typeof kddClose!=='function'||typeof kddOpen!=='function')throw new Error('물품상세 함수 없음');
+      var m0=kddMsg; kddMsg=function(h){ var no=curNo(); if(!no||!isAuth(h))return m0.apply(this,arguments);
+        try{ var t=KDA.tries[no], n=(t&&Date.now()-t.at<KDA.keep)?t.n+1:1; KDA.tries[no]={n:n,at:Date.now()};
+          var b=document.getElementById('kdd-bd'); if(!b)return m0.apply(this,arguments);
+          b.innerHTML=authHtml(no,h,n); if(n<KDA.max)schedule(no); else stop(); }catch(e){ console.error('KDA1207',e); return m0.apply(this,arguments); } };
+      var c0=kddClose; kddClose=function(){ stop(); return c0.apply(this,arguments); };
+      KDA.ok.push('로그인끊김글','자동다시읽기','닫으면멈춤'); window._kdaOn=true; }catch(e){ console.error('KDA1207',e); }
+    try{ console.log('KDA1207 켜짐: '+KDA.ok.join(',')); }catch(e){} };
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){ setTimeout(inst,0); }); else setTimeout(inst,0);
+})();
+/* ▲KDA1207 */
+/* ▼LBR1207 (12/7 호준님 "전부 다 하나씩 클리어해서 정본에 바로 적용" · 차례 5 「라벨기 컴퓨터 인쇄 중 새로고침 미룸 · 멈춘 요청 경고」)
+   · 왜(실제 기록): 12/1 18:24 라벨기 컴퓨터가 집은 요청이 「인쇄 중」에서 끝나지 않음(끝났다는 기록·까닭 기록 없음) · 12/7 하루에 새 판 6번
+     새 판 자동 새로고침은 라벨 뽑는 중엔 이미 기다렸음(jhVersionBusy) · 사람이 누르는 새로고침 단추(방 이름 옆 🔄 · 새 판 덮개 · 방 목록 아래 새 판 줄 · 오후 3시 띠)·F5·창 닫기는 안 기다렸음
+     인쇄 중에 끊기면 요청은 「인쇄 중」에 그대로 남고 라벨기가 다시 집지 않음 → 라벨기 컴퓨터 화면엔 아무 말이 없었음
+     요청한 사람의 3분 경고는 「요청을 안 받았어요 · 켜지면 나올 수 있어요」라고 했음(집어 간 요청은 저절로 다시 안 나옴)
+   · ① 라벨기가 실제로 뽑는 동안(요청을 집는 때부터 끝날 때까지) 새로고침 단추를 누르면 바로 새로고침하지 않고 띠: 「인쇄가 끝나면 바로 새로고침할게요」
+       → 끝나면 저절로 그 단추를 다시 누름(그 단추가 원래 묻던 것은 그대로) · [그래도 지금 새로고침] · [새로고침 안 함]
+   · ② 뽑는 동안 F5·창 닫기 → 브라우저가 「나가시겠어요?」를 물음 · 새 판 자동 새로고침은 요청을 집는 순간과 「출력 안 됨」 경고 창이 떠 있는 동안도 기다림
+   · ③ 라벨기 컴퓨터: 이 컴퓨터가 집어 「인쇄 중」인데 끝났다는 기록이 없는 오늘 요청(화면 새로고침·창 닫힘·꺼짐·오류로 끊긴 것)을 찾으면
+       그 화면에 큰 경고(PNW1207 경고 창 그대로: [🖨 지금 다시 출력] · [📋 경동택배방에서 미출력 확인])
+       · 이미 다른 요청으로 나온 송장은 뺌 · 같은 요청은 한 번만 · 같은 컴퓨터의 다른 창이 뽑는 중이면 안 건드림(10분까지)
+       · 활동 기록: 「🖨 인쇄 중 화면 새로고침 — 인쇄 끊김」(끊긴 시각) / 「🖨 인쇄 중에 멈춘 요청 찾음」 / 「🖨 라벨 인쇄 중이라 새로고침 미룸」·「… 그래도 새로고침」·「… 새로고침 안 함」
+   · ④ 요청한 사람의 3분 경고: 라벨기가 집어서 「인쇄 중」인 채 멈춘 것은 「인쇄를 시작했는데 끝났다는 답이 없어요 · 저절로 다시 안 뽑혀요」로
+   · DB(요청 상태)는 안 바꿈 — 기다리기·경고·기록만 · 라벨 함수들은 뒤쪽 script에 있어서 화면을 다 읽은 뒤(DOMContentLoaded 다음)에 감쌈 */
+(function(){ if(window.__LBR1207)return; window.__LBR1207=true;
+  var NL=String.fromCharCode(10);
+  var LBR=window.LBR1207={act:{},cl:{},ended:{},got:{},doing:{},t0:Date.now(),tab:'t'+Math.random().toString(36).slice(2,8),pend:null,tm:null,force:false,pass:false,chk:false,last:null,ok:[]};
+  var RUNK='tg_lbr_run', SEENK='tg_lbr_seen', CUTK='tg_lbr_cut';
+  var digits=function(a){ var r=[]; (a||[]).forEach(function(x){ var w=String(x==null?'':x).replace(/[^0-9]/g,''); if(w.length>=10&&r.indexOf(w)<0)r.push(w); }); return r; };
+  var wkey=function(a){ return digits(a).sort().join(','); };
+  var aud=function(a,t,b,c){ try{ logAudit(a,t,b,c); }catch(e){} };
+  var hm=function(t){ var d=new Date(t); if(isNaN(d.getTime()))return '?'; return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'); };
+  var kday=function(ms){ return new Date(ms+9*3600000).toISOString().slice(0,10); };
+  var who=function(){ return (typeof me!=='undefined'&&me&&me.name)||'?'; };
+  var lsGet=function(k){ try{ var v=localStorage.getItem(k); var o=v?JSON.parse(v):null; return (o&&typeof o==='object')?o:{}; }catch(e){ return {}; } };
+  var lsSet=function(k,o){ try{ if(!o||!Object.keys(o).length)localStorage.removeItem(k); else localStorage.setItem(k,JSON.stringify(o)); }catch(e){} };
+  var nAct=function(){ return Object.keys(LBR.act).length+Object.keys(LBR.cl).length; };
+  var actIds=function(){ var r=Object.keys(LBR.act); Object.keys(LBR.cl).forEach(function(k){ if(r.indexOf(k)<0)r.push(k); }); return r; };
+  var actWbs=function(){ var n=0; Object.keys(LBR.act).forEach(function(k){ n+=((LBR.act[k]||{}).wbs||[]).length; }); return n; };
+  LBR.n=nAct; LBR.reload=function(){ location.reload(); };
+  /* 같은 컴퓨터 여러 창: 어느 창이 그 요청을 뽑는 중인지 (창이 닫히거나 새로고침될 때 그 창 것은 지움) */
+  var runPut=function(id){ var m=lsGet(RUNK); m[id]={tab:LBR.tab,at:Date.now()}; lsSet(RUNK,m); };
+  var runDel=function(id){ var m=lsGet(RUNK); if(m[id]&&m[id].tab===LBR.tab){ delete m[id]; lsSet(RUNK,m); } };
+  var runMine=function(){ var m=lsGet(RUNK), ch=false; Object.keys(m).forEach(function(k){ var e=m[k]; if(!e||e.tab===LBR.tab||Date.now()-(+e.at||0)>86400000){ delete m[k]; ch=true; } }); if(ch)lsSet(RUNK,m); };
+  var sibLive=function(id){ var e=lsGet(RUNK)[id]; return !!(e&&e.tab!==LBR.tab&&Date.now()-(+e.at||0)<10*60000); };
+  var seenNow=function(){ var s=lsGet(SEENK), ch=false; Object.keys(s).forEach(function(k){ if(Date.now()-(+s[k]||0)>3*86400000){ delete s[k]; ch=true; } }); if(ch)lsSet(SEENK,s); return s; };
+  var seenAdd=function(ids){ var s=lsGet(SEENK); ids.forEach(function(id){ s[id]=Date.now(); }); lsSet(SEENK,s); };
+
+  /* ── ① 새로고침 단추 미루기 ── */
+  var RSEL='#rf-age,#vno-rl,#vno-bar button,#jh-newver button:not(#vno-gr),.rb-btn,#ver-t';
+  var relEl=function(t){ try{ var el=(t&&t.closest)?t.closest(RSEL):null; if(!el)return null; if(el.id==='ver-t'&&!(window.TG_VER&&TG_VER.newer))return null; return el; }catch(e){ return null; } };
+  var what=function(el){ try{ var id=el.id||''; if(id==='rf-age')return '방 이름 옆 🔄 새로고침'; if(id==='vno-rl'||(el.closest&&el.closest('#jh-newver')))return '새 판 덮개 [지금 새로고침]'; if(el.closest&&el.closest('#vno-bar'))return '새 판 띠 [지금 새로고침]'; if(id==='ver-t')return '방 목록 아래 「새 판」 줄'; if(el.classList&&el.classList.contains('rb-btn'))return '오후 3시 새로고침 띠'; }catch(e){} return '새로고침 단추'; };
+  var fire=function(el){ LBR.pass=true; try{ if(el&&el.isConnected)el.click(); else LBR.reload(); }catch(e){ console.error('LBR 새로고침',e); try{ LBR.reload(); }catch(_e){} } finally{ LBR.pass=false; } };
+  var stopTm=function(){ if(LBR.tm){ clearInterval(LBR.tm); LBR.tm=null; } };
+  var bar=function(){ var b=document.getElementById('lbr-bar');
+    if(!LBR.pend){ if(b)b.remove(); return; }
+    if(!b){ b=document.createElement('div'); b.id='lbr-bar'; b.style.cssText='position:fixed;left:50%;top:56px;transform:translateX(-50%);z-index:100004;background:#0f766e;color:#fff;border-radius:12px;padding:11px 14px;box-shadow:0 8px 28px rgba(0,0,0,.35);width:calc(100% - 24px);max-width:540px;font-size:14px;line-height:1.55';
+      b.innerHTML='<div style="font-weight:900;font-size:15.5px">🖨 라벨기가 <span id="lbr-n"></span> 뽑는 중이에요</div>'
+        +'<div>인쇄가 끝나면 <b>바로 새로고침</b>할게요 — 지금 새로고침하면 인쇄가 끊겨 「인쇄 중」에 멈춰요</div>'
+        +'<div style="font-size:12px;opacity:.85;margin-top:2px">누른 것: <span id="lbr-what"></span></div>'
+        +'<div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:9px"><button id="lbr-no" type="button" style="padding:7px 13px;border-radius:9px;border:1.5px solid rgba(255,255,255,.75);background:transparent;color:#fff;font-weight:800;cursor:pointer">새로고침 안 함</button>'
+        +'<button id="lbr-now" type="button" style="padding:7px 13px;border-radius:9px;border:0;background:#fff;color:#b91c1c;font-weight:900;cursor:pointer">그래도 지금 새로고침</button></div>';
+      document.body.appendChild(b);
+      b.querySelector('#lbr-no').onclick=function(){ var p=LBR.pend; LBR.pend=null; stopTm(); bar(); aud('🖨 라벨 인쇄 중 새로고침 — 안 함',actIds().join(',').slice(0,300),'',(p?p.what:'')+' · '+who()); };
+      b.querySelector('#lbr-now').onclick=function(){ var p=LBR.pend; LBR.pend=null; stopTm(); bar(); aud('🖨 라벨 인쇄 중 그래도 새로고침',actIds().join(',').slice(0,300),'',actWbs()+'장 인쇄 중 · '+(p?p.what:'')+' · '+who()); LBR.force=true; fire(p&&p.el); }; }
+    var n=actWbs(); b.querySelector('#lbr-n').textContent=n?('송장 '+n+'장을'):'송장을'; b.querySelector('#lbr-what').textContent=LBR.pend.what||''; };
+  var kick=function(){ var p=LBR.pend; if(!p){ stopTm(); bar(); return; }
+    if(nAct()){ p.idle=0; bar(); return; }
+    var busy=(typeof KD_LABEL!=='undefined'&&KD_LABEL&&KD_LABEL.busy);
+    if(busy){ if(!p.idle)p.idle=Date.now(); if(Date.now()-p.idle<60000)return; }   /* 대기열 읽는 중(보통 1~2초) — 1분 넘게 안 끝나면 그냥 */
+    LBR.pend=null; stopTm(); bar(); fire(p.el); };
+  var defer=function(el){ var w=what(el); if(LBR.pend){ LBR.pend.el=el; LBR.pend.what=w; bar(); return; }
+    LBR.pend={el:el,what:w,at:Date.now(),ids:actIds(),idle:0};
+    aud('🖨 라벨 인쇄 중이라 새로고침 미룸',LBR.pend.ids.join(',').slice(0,300),'',actWbs()+'장 인쇄 중 · '+w+' · '+who());
+    bar(); if(!LBR.tm)LBR.tm=setInterval(kick,500); };
+  LBR.defer=defer; LBR.kick=kick;
+
+  /* ── ③ 라벨기 컴퓨터: 끊긴 요청 찾기 ── */
+  var lineOf=function(v,c){ var fx=' — 라벨이 나왔는지 라벨기 옆에서 눈으로 확인해 주세요 · 나왔으면 [📋 경동택배방에서 미출력 확인] → 체크 → [✓ 체크한 것 출력됨으로 표시] · 안 나왔으면 [🖨 지금 다시 출력]';
+    var rq=(v.by?v.by+' 님 요청 · ':'')+digits(v.wbs).length+'장';
+    if(c)return '이 라벨기 컴퓨터 화면이 인쇄하던 중에 '+(c.force?'[그래도 지금 새로고침]으로 ':'')+'새로고침(또는 창 닫힘)됐어요 ('+hm(c.at)+' · '+rq+')'+fx;
+    return '이 라벨기 컴퓨터가 요청을 집어 인쇄를 시작했는데('+hm(Date.parse(v.claimAt||v.at))+' · '+rq+') 끝났다는 기록이 없어요 — 화면 새로고침·꺼짐·오류로 끊긴 것 같아요'+fx; };
+  var nagOrph=async function(C,cut){ var W=[]; C.forEach(function(v){ digits(v.wbs).forEach(function(w){ if(W.indexOf(w)<0)W.push(w); }); });
+    var un=W; LBR.chk=true;
+    try{ if(typeof pnwUnprinted==='function')un=await pnwUnprinted(W); }catch(e){ un=W; console.error('LBR 출력 여부 확인',e); }
+    finally{ LBR.chk=false; }
+    try{ var sumN=function(A){ return A.reduce(function(n,v){ return n+digits(v.wbs).length; },0); };
+      var cC=C.filter(function(v){ return cut[v.id]; }), oC=C.filter(function(v){ return !cut[v.id]; });
+      if(cC.length)aud('🖨 인쇄 중 화면 새로고침 — 인쇄 끊김',cC.map(function(v){ return v.id; }).join(',').slice(0,300),cC.map(function(v){ return v.by||''; }).join(',').slice(0,100),sumN(cC)+'장 · 끊긴 때 '+cC.map(function(v){ var c=cut[v.id]||{}; return hm(c.at)+(c.force?'(그래도 새로고침)':''); }).join(', ')+' · 아직 안 나온 것 '+un.filter(function(w){ return cC.some(function(v){ return digits(v.wbs).indexOf(w)>=0; }); }).length+'장 · 라벨기 '+who()+' 컴퓨터');
+      if(oC.length)aud('🖨 인쇄 중에 멈춘 요청 찾음',oC.map(function(v){ return v.id; }).join(',').slice(0,300),oC.map(function(v){ return v.by||''; }).join(',').slice(0,100),sumN(oC)+'장 · 집은 때 '+oC.map(function(v){ return hm(Date.parse(v.claimAt||v.at)); }).join(', ')+' · 끝난 기록 없음 · 아직 안 나온 것 '+un.filter(function(w){ return oC.some(function(v){ return digits(v.wbs).indexOf(w)>=0; }); }).length+'장 · 라벨기 '+who()+' 컴퓨터');
+      seenAdd(C.map(function(v){ return v.id; }));
+      var m=lsGet(CUTK); C.forEach(function(v){ delete m[v.id]; }); lsSet(CUTK,m);
+      LBR.last={jobs:C.map(function(v){ return v.id; }),un:un.slice(),cut:cC.length,at:Date.now()};
+      C.forEach(function(v){ var mine=digits(v.wbs).filter(function(w){ return un.indexOf(w)>=0; }); if(!mine.length)return; var ln=lineOf(v,cut[v.id]);
+        if(typeof window.pnwNag==='function')window.pnwNag(mine,ln); else if(typeof kdLabelNote==='function')kdLabelNote('⚠ '+ln+NL+mine.join(', '),'bad'); });
+    }catch(e){ console.error('LBR 멈춘 인쇄 경고',e); }
+    finally{ C.forEach(function(v){ delete LBR.doing[v.id]; }); } };
+  var scan=function(L,tq){ if(typeof me==='undefined'||!me||typeof kdLabelIsPc!=='function'||!kdLabelIsPc())return 0;
+    var my=kdLabelPcId(), now=Date.now(), T=getTodayISO(), S=seenNow(), cut=lsGet(CUTK), C=[];
+    (L||[]).forEach(function(v){ if(!v||!v.id||v.status!=='printing'||v.pc!==my)return; var id=v.id; if(LBR.act[id]||LBR.cl[id]||S[id]||LBR.doing[id])return;
+      var ca=Date.parse(v.claimAt||v.at||''); if(!ca||kday(ca)!==T)return;   /* 오늘 집은 것만 */
+      var isCut=!!cut[id], ended=!!LBR.ended[id]&&(tq||0)>LBR.ended[id]+1500, old=now-ca>10*60000, before=ca<LBR.t0&&!sibLive(id);
+      if(isCut||ended||old||before)C.push(v); });
+    if(C.length){ C.forEach(function(v){ LBR.doing[v.id]=1; }); nagOrph(C,cut); }
+    return C.length; };
+  LBR.scan=scan;
+
+  /* ── ④ 요청한 사람의 3분 경고 말 ── */
+  var PRT=function(g){ return '라벨기 컴퓨터'+(g.pcBy?'('+g.pcBy+')':'')+'가 요청을 집어 인쇄를 시작했는데 3분 넘게 끝났다는 답이 없어요 — 라벨기 컴퓨터 화면이 새로고침되거나 꺼졌을 수 있어요. 이 요청은 저절로 다시 뽑히지 않아요 · 라벨이 나왔는지 라벨기 옆에서 확인해 주세요'; };
+
+  var inst=function(){ if(window._lbrOn)return; window._lbrOn=true; var ok=LBR.ok;
+    try{ if(typeof kdLabelClaim==='function'){ var _cl=kdLabelClaim; kdLabelClaim=async function(v){ var id=v&&v.id; if(id)LBR.cl[id]=1;
+          try{ var r=await _cl.apply(this,arguments); if(r&&r.id){ LBR.act[r.id]={wbs:digits(r.wbs),at:Date.now(),by:r.by||''}; runPut(r.id); } return r; }
+          finally{ if(id)delete LBR.cl[id]; } }; ok.push('집기'); } }catch(e){ console.error('LBR1207 집기',e); }
+    try{ if(typeof kdLabelRun==='function'){ var _ru=kdLabelRun; kdLabelRun=async function(v){ var id=v&&v.id; if(id&&!LBR.act[id])LBR.act[id]={wbs:digits(v.wbs),at:Date.now(),by:v.by||''};
+          try{ return await _ru.apply(this,arguments); }
+          finally{ if(id){ delete LBR.act[id]; runDel(id); LBR.ended[id]=Date.now(); } } }; kdLabelRun._lbr=1; ok.push('인쇄'); } }catch(e){ console.error('LBR1207 인쇄',e); }
+    try{ if(typeof kdLabelJobs==='function'){ var _jb=kdLabelJobs; kdLabelJobs=async function(){ var tq=Date.now(); var L=await _jb.apply(this,arguments); try{ if(!LBR.chk)scan(L,tq); }catch(e){ console.error('LBR 멈춘 인쇄 찾기',e); } return L; }; ok.push('멈춤찾기'); } }catch(e){ console.error('LBR1207 멈춤찾기',e); }
+    try{ if(typeof kdLabelJobGet==='function'){ var _jg=kdLabelJobGet; kdLabelJobGet=async function(){ var v=await _jg.apply(this,arguments); try{ if(v&&v.id)LBR.got[v.id]={st:v.status,pcBy:v.pcBy||'',k:wkey(v.wbs),at:Date.now()}; }catch(e){} return v; }; ok.push('상태기억'); } }catch(e){ console.error('LBR1207 상태기억',e); }
+    try{ if(typeof window.pnwNag==='function'){ var _pn=window.pnwNag; window.pnwNag=function(wbs,kind,detail){ try{ if(kind==='wait'){ var k=wkey(wbs), hit=null; Object.keys(LBR.got).forEach(function(id){ var g=LBR.got[id]; if(g&&g.k===k&&(!hit||g.at>=hit.at))hit=g; }); if(hit&&hit.st==='printing')kind=PRT(hit); } }catch(e){} return _pn.call(this,wbs,kind,detail); }; ok.push('경고말'); } }catch(e){ console.error('LBR1207 경고말',e); }
+    try{ if(typeof jhVersionBusy==='function'){ var _vb=jhVersionBusy; jhVersionBusy=function(){ if(nAct())return true; try{ if(document.getElementById('pnw-nag'))return true; }catch(e){} return _vb.apply(this,arguments); }; ok.push('새판기다림'); } }catch(e){ console.error('LBR1207 새판기다림',e); }
+    try{ document.addEventListener('click',function(ev){ if(LBR.pass)return; var el=relEl(ev.target); if(!el||!nAct())return; try{ ev.preventDefault(); ev.stopPropagation(); ev.stopImmediatePropagation(); }catch(e){} defer(el); },true);
+      window.addEventListener('beforeunload',function(e){ try{ if(nAct()&&!LBR.force){ e.preventDefault(); e.returnValue='라벨 인쇄 중이에요'; return e.returnValue; } }catch(_e){} });
+      window.addEventListener('pagehide',function(){ try{ var ids=actIds(); if(ids.length){ var m=lsGet(CUTK); ids.forEach(function(id){ m[id]={at:Date.now(),force:!!LBR.force,tab:LBR.tab}; }); lsSet(CUTK,m); } runMine(); }catch(e){} });
+      ok.push('새로고침미룸'); }catch(e){ console.error('LBR1207 새로고침미룸',e); }
+    try{ console.log('LBR1207 켜짐: '+ok.join(',')); }catch(e){} };
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){ setTimeout(inst,0); }); else setTimeout(inst,0);
+})();
+/* ▲LBR1207 */
+/* ▼RSX1207 (12/7 호준님 "이미 보낸 거랑 같이 처리해서 완료로 처리하거나 … 중복이라서 누락되거나 중복이라서 겹쳐지거나 … 어느 쪽에서 시작됐는지·끝났는지·언제 처리됐는지 … 경우의 수를 빠뜨린 게 있어선 안 돼" · "최소한 한 명은 인지할 수 있어야") 재출고 경우의 수 점검(재출고직배송 폴더 재출고_경우의수_점검표.md)에서 찾은 빈틈 3가지
+   ① 시트에 같은 주문(같은 열쇠)이 두 줄 — 같은 날 올라왔거나 '(재출고)' 줄이 또 올라온 것: 지금까지는 아무 표시 없이 한 줄로 합쳐졌음(나중 줄 내용) → DB 줄이 이미 나갔으면(송장·직배송방 보냄·완료 — 10/31 핑 규칙과 같은 조건) 🔁 재출고:2 + 메모 '시트두줄:n월n일' · 스팜·11번가·오토하이브 · 12/1부터 처음 본 줄만(핑은 10/31 규칙 그대로) · 둘 다 새 줄이면 표시 안 함
+   ② 「🔁 재출고 확인」 띠(주문방·택배방 맨 위): 재출고 표시('다른날:'·'시트두줄:')가 붙었는데 이미 나간 줄 + '재출고 확인 필요' 기록 줄(최근 30일 · 스팜·11번가·오토하이브 · 장착 줄은 뺌 — 예약 옮기기로 다시 적는 일이 많음)
+      → [🔎 줄 보기] · [✓ 다시 보낼 것 없음] (기록 '재출고 확인함' — 표시가 또 바뀌면 다시 뜸) · 재출고가 맞으면 시트 그 줄 주문번호 뒤에 (재출고)를 적으면 따로 미처리 줄이 생김(11/2 규칙)
+   ③ 옛 판 화면(이 블록 전)이 시트를 맞추면 재출고 따로 줄을 몰라서 '시트에서 지워짐'으로 접고 원래 줄 내용을 덮음(가짜 DB 재현) → 새 판의 시트 맞춤 기록에 판 표시를 남기고,
+      최근 20분 안에 판 표시 없는 시트 맞춤 기록이 있으면 띠에 「옛 판 화면 ○○ 님 — 새로고침」 + 새 재출고 따로 줄은 만들지 않고 미룸(미룬 줄을 띠에 적음 · 다음 맞춤에 다시) · 기록 읽기 실패면 미루지 않고 띠에 알림 */
+(function(){ if(window._rsx1207)return; window._rsx1207=true; var NL=String.fromCharCode(10), Q=String.fromCharCode(39);
+ var RSX=window.RSX=window.RSX||{}; RSX.ok=[]; RSX.rows=[]; RSX.at=0; RSX.busy=null; RSX.err=''; RSX.warn=''; RSX.warnAt=0; RSX.oldSeen=null; RSX.held={}; RSX.sig=''; RSX.more=false; RSX.off=false;   /* RSX.off = 시험에서 옛 판 흉내낼 때만 */
+ var MARK_SINCE='2026-12-01', OLD_MS=20*60000, WARN_MS=30*60000, PLATS={'스팜':1,'11번가':1,'오토하이브':1};
+ var E=function(s){ s=String(s==null?'':s); if(typeof esc==='function')return esc(s); return s.split('&').join('&amp;').split('<').join('&lt;').split('>').join('&gt;').split('"').join('&quot;').split(Q).join('&#39;'); };
+ var md=function(d){ d=String(d||''); return (+d.slice(5,7))+'월'+(+d.slice(8,10))+'일'; };
+ var hm=function(iso){ try{ var t=new Date(new Date(iso).getTime()+9*3600000).toISOString(); return t.slice(11,16); }catch(e){ return ''; } };
+ var who=function(){ return (typeof me!=='undefined'&&me&&me.name)?me.name:'?'; };
+ var isAuto=function(no){ return /[(]재출고·[^)]*[)][ ]*$/.test(String(no||'')); };
+ var build=function(){ return (typeof TG_BUILD!=='undefined')?String(TG_BUILD):'?'; };
+ var CUR=null;   /* 지금 맞추는 시트 하나(동기화는 시트마다 차례로) */
+ var put=function(name,fn){ try{ if(typeof window[name]!=='function')return false; var o=window[name]; if(o._rsx)return true; var w=fn(o); w._rsx=true; window[name]=w; RSX.ok.push(name); return true; }catch(e){ console.error('RSX1207 '+name,e); return false; } };
+ /* ── ③ 옛 판 화면 찾기: 최근 20분 '주문방 시트 동기화' 기록 중 판 표시 없는 것 ── */
+ var oldSyncers=async function(){ var since=new Date(Date.now()-OLD_MS).toISOString();
+   var q=await sb.from('audit_logs').select('who,at,before_val').eq('action','주문방 시트 동기화').gte('at',since).order('at',{ascending:false}).limit(200); if(q&&q.error)throw q.error;
+   var m={}; ((q&&q.data)||[]).forEach(function(x){ if(String(x.before_val||'').indexOf('판:')===0)return; var w=String(x.who||'?'); if(!m[w]||String(x.at)>m[w])m[w]=String(x.at); });
+   var L=Object.keys(m).map(function(w){ return {who:w,at:m[w]}; }); RSX.oldSeen={list:L,at:Date.now()}; return L; };
+ RSX.oldSyncers=oldSyncers;
+ var oldNow=function(){ var o=RSX.oldSeen; if(!o||!o.list)return null; var L=o.list.filter(function(x){ var t=new Date(x.at).getTime(); return t&&Date.now()-t<=OLD_MS; }); return L.length?L:null; };
+ var heldAll=function(){ var L=[]; Object.keys(RSX.held||{}).forEach(function(p){ L=L.concat(RSX.held[p]||[]); }); return L; };
+ /* ── ② 띠 ── */
+ var SEL='id,platform,order_no,date_str,status,out_target,out_at,use_note,dtype,logs,cancelled,origin_id,recv,brand,name,size,qty';
+ var mkText=function(o){ var un=String((o&&o.use_note)||''); return (un.match(/재출고:[0-9]+|다른날:[0-9]+월[0-9]+일|시트두줄:[0-9]+월[0-9]+일/g)||[]).join(' '); };
+ var acked=function(o,mk){ var L=Array.isArray(o.logs)?o.logs:[]; for(var i=L.length-1;i>=0;i--){ var g=L[i]; if(g&&g.t==='재출고 확인함'&&String(g.mk||'')===mk)return true; } return false; };
+ var shipped=function(o){ var wb=0; try{ wb=(typeof pmWb==='function')?pmWb(o).length:0; }catch(e){} return o.status==='sent'||o.status==='done'||wb>0; };
+ var kindOf=function(o){ if(!o||o.cancelled||(o.origin_id&&o.origin_id!==o.id)||!PLATS[o.platform])return '';
+   var L=Array.isArray(o.logs)?o.logs:[];
+   if(L.some(function(g){ return g&&g.t==='재출고 확인 필요'; })&&!acked(o,'need'))return 'need';
+   if(o.dtype==='install')return '';
+   var un=String(o.use_note||''); if(!/다른날:|시트두줄:/.test(un))return '';   /* 재출고:n 만 있는 줄 = 재출고 줄 자신(자동 줄·글자 줄) — 그 줄이 나간 건 정상 */
+   if(!shipped(o)||acked(o,mkText(o)))return ''; return 'mark'; };
+ RSX.kindOf=kindOf; RSX.mkText=mkText;
+ var paint, paintAll=function(){ try{ paint('om'); }catch(e){} try{ paint('pm'); }catch(e){} };
+ var load=window.rsxLoad=function(force){ if(RSX.busy)return RSX.busy; if(!force&&RSX.at&&Date.now()-RSX.at<180000)return Promise.resolve(false);
+   RSX.busy=(async function(){ var changed=false; try{ if(typeof sb==='undefined'||!sb||!sb.from)return false;
+       var t=(typeof getTodayISO==='function')?getTodayISO():new Date().toISOString().slice(0,10); var since=(typeof jhAddDay==='function')?jhAddDay(t,-30):t;
+       var oldP=oldSyncers().catch(function(e){ console.error('RSX1207 옛 판 화면 확인',e); return null; });   /* 띠 경고용 — 실패해도 목록은 그대로 */
+       var q1=await sb.from('jonghap_orders').select(SEL).gte('date_str',since).or('use_note.ilike.*다른날:*,use_note.ilike.*시트두줄:*').order('id').limit(1000); if(q1.error)throw q1.error;
+       var q2=await sb.from('jonghap_orders').select(SEL).gte('date_str',since).contains('logs',JSON.stringify([{t:'재출고 확인 필요'}])).order('id').limit(300); if(q2.error)throw q2.error;
+       await oldP;
+       var m={}; (q1.data||[]).concat(q2.data||[]).forEach(function(o){ if(o&&o.id!=null)m[String(o.id)]=o; });
+       var L=Object.keys(m).map(function(k){ return m[k]; }).filter(function(o){ var k=kindOf(o); o._rsxKind=k; return !!k; });
+       L.sort(function(a,b){ return String(b.date_str||'').localeCompare(String(a.date_str||''))||String(a.id).localeCompare(String(b.id)); });
+       var ol=oldNow();
+       var sig=L.map(function(o){ return o.id+':'+o._rsxKind+':'+mkText(o)+':'+o.status; }).join('|')+'#'+(RSX.err?1:0)+'#'+(ol?ol.map(function(x){ return x.who+x.at; }).join(','):''); changed=(sig!==RSX.sig)||!!RSX.err; RSX.sig=sig; RSX.rows=L; RSX.err=''; RSX.at=Date.now(); RSX.n=L.length;
+     }catch(e){ RSX.err=String((e&&e.message)||e).slice(0,160); RSX.at=Date.now(); changed=true; console.error('RSX1207 재출고 확인 읽기',e); } finally{ RSX.busy=null; }
+     if(changed)setTimeout(paintAll,0);
+     return changed; })();
+   return RSX.busy; };
+ var lab=function(o){ var no=String(o.order_no||''); return '['+(o.platform||'')+'] '+(no.length>6?'…'+no.slice(-6):no)+' '+(o.recv||'')+' · '+[o.brand,o.name,o.size].filter(Boolean).join(' ')+' ×'+(o.qty||1); };
+ var stTxt=function(o){ var wb=0; try{ wb=pmWb(o).length; }catch(e){} if(o.status==='sent')return '직배송방으로 보냄'; if(o.status==='done')return '완료('+String(o.out_target||'').slice(0,14)+')'; if(wb)return '송장 '+wb+'장'; return '미처리'; };
+ var whyTxt=function(o){ var un=String(o.use_note||''), W=[]; var d=un.match(/다른날:([0-9]+월[0-9]+일)/); if(d)W.push('같은 주문번호가 '+d[1]+'에 시트에 또 올라옴'); var s=un.match(/시트두줄:([0-9]+월[0-9]+일)/); if(s)W.push('시트에 같은 주문이 두 줄(나중 줄 '+s[1]+')'); return W.join(' · '); };
+ var CSS='.rsx-band{margin:6px 0;padding:8px 10px;border:2px solid #be123c;background:#fff1f2;border-radius:10px;font-size:12.5px;line-height:1.5;color:#4c0519}.rsx-band .rsx-h{font-weight:900;font-size:14px;color:#be123c}.rsx-band .rsx-x{margin:2px 0 4px;color:#881337}.rsx-band .rsx-r{margin-top:5px;display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding-top:5px;border-top:1px dashed #fda4af}.rsx-band .rsx-r b{color:#881337}.rsx-band .rsx-s{color:#64748b;font-size:11.5px}.rsx-band .rsx-old{margin-top:6px;padding:6px 8px;background:#fef3c7;border:1.5px solid #d97706;border-radius:8px;color:#78350f;font-weight:800}.rsx-band .rsx-err{margin-top:6px;color:#b91c1c;font-weight:800}';
+ var css=function(){ if(document.getElementById('rsx-css'))return; var st=document.createElement('style'); st.id='rsx-css'; st.textContent=CSS; (document.head||document.documentElement).appendChild(st); };
+ var html=function(){ var L=RSX.rows||[], h='', old=oldNow(), HL=heldAll();
+   if(L.length){ var nm=L.filter(function(o){ return o._rsxKind==='mark'; }).length, nd=L.length-nm, cap=RSX.more?L.length:Math.min(L.length,6);
+     h+='<div class="rsx-h">🔁 재출고 확인 '+L.length+'줄</div>';
+     if(nm)h+='<div class="rsx-x">같은 주문이 시트에 또 올라왔는데 이 주문은 이미 나간(직배송방 보냄·완료·송장) 줄이라 <b>한 줄로 합쳐져 있어요</b> — 재출고(교환·재발송)라면 따로 보내야 해요. <b>재출고가 맞으면</b> 시트에서 나중에 올라온 그 줄의 주문번호 뒤에 <b>(재출고)</b>를 적어 주세요(이미 재출고 줄이 있으면 (재출고2)) → 다음 시트 맞춤에 따로 미처리 줄이 생겨요. 같은 주문을 다시 적은 것이면 [✓ 다시 보낼 것 없음]</div>';
+     if(nd)h+='<div class="rsx-x">「재출고 확인 필요」 줄: 시트에 이 재출고 줄과 똑같은 줄이 하나만 남아 원래 줄과 재출고 줄 중 어느 쪽을 지웠는지 몰라요 — 재출고가 맞으면 [✓ 재출고 맞음], 아니면 주문방에서 이 줄을 취소해 주세요</div>';
+     L.slice(0,cap).forEach(function(o){ var id=E(String(o.id)).split(Q).join(''); h+='<div class="rsx-r"><b>'+E(lab(o))+'</b><span class="rsx-s">'+E(String(o.date_str||'').slice(5))+' · '+E(stTxt(o))+' · '+E(o._rsxKind==='need'?'재출고 확인 필요(시트에 똑같은 줄 하나)':whyTxt(o))+'</span><button class="dact" onclick="rsxGo('+Q+id+Q+')">🔎 줄 보기</button><button class="dact" style="font-weight:800" onclick="rsxAck('+Q+id+Q+')">'+(o._rsxKind==='need'?'✓ 재출고 맞음':'✓ 다시 보낼 것 없음')+'</button></div>'; });
+     if(L.length>cap)h+='<div class="rsx-r"><button class="dact" onclick="RSX.more=true;rsxPaint()">그 밖 '+(L.length-cap)+'줄 더 보기 ▸</button></div>'; }
+   if(old||HL.length){ h+='<div class="rsx-old">'+(old?'⚠ 옛 판 화면이 시트를 맞추고 있어요 — '+old.map(function(x){ return E(x.who)+' 님('+E(hm(x.at))+')'; }).join(', ')+' · 그 화면을 새로고침해 주세요(F5). 옛 판은 재출고 따로 줄을 몰라서 「시트에서 지워짐」으로 접고 원래 줄 내용을 덮어요':'⚠ 옛 판 화면 때문에')
+       +(HL.length?' · 새 재출고 따로 줄 '+HL.length+'개를 미뤄 뒀어요(옛 판 화면이 20분 동안 시트를 안 맞추면 다음 시트 맞춤에 저절로 생겨요) — 미룬 줄: '+HL.slice(0,6).map(function(x){ return E(x); }).join(' / ')+(HL.length>6?' 외 '+(HL.length-6)+'줄':''):'')+'</div>'; }
+   if(RSX.err)h+='<div class="rsx-err">⚠ 재출고 확인 목록을 못 읽었어요: '+E(RSX.err)+' — 화면을 새로 읽어 주세요</div>';
+   if(RSX.warn&&Date.now()-(RSX.warnAt||0)<WARN_MS)h+='<div class="rsx-err">⚠ '+E(RSX.warn)+'</div>';
+   return h; };
+ paint=function(room){ var anc=document.getElementById(room==='pm'?'pm-row1':'om-row1'); var id='rsx-band-'+room, bx=document.getElementById(id); var h=anc?html():'';
+   if(!h){ if(bx)bx.remove(); return; } css(); if(!bx){ bx=document.createElement('div'); bx.id=id; bx.className='rsx-band'; } if(anc.nextSibling!==bx)anc.parentNode.insertBefore(bx,anc.nextSibling); if(bx.innerHTML!==h)bx.innerHTML=h; };
+ window.rsxPaint=paintAll;
+ window.rsxGo=function(id){ var o=(RSX.rows||[]).filter(function(x){ return String(x.id)===String(id); })[0]; if(!o)return; try{ if(typeof omOrigFind==='function')omOrigFind(String(o.order_no||'')); }catch(e){ alert('줄을 찾지 못했어요: '+(e&&e.message||e)); } };
+ window.rsxAck=async function(id){ var o=(RSX.rows||[]).filter(function(x){ return String(x.id)===String(id); })[0]; if(!o)return; var kind=o._rsxKind, mk=(kind==='need')?'need':mkText(o);
+   var msg=(kind==='need')?('이 재출고 줄을 그대로 둘까요?'+NL+'· '+lab(o)+NL+'· 시트에 똑같은 줄이 하나만 남아 확인이 필요했던 줄이에요'+NL+'· 재출고가 맞으면 [확인] — 재출고가 아니면 [취소]하고 주문방에서 이 줄을 취소해 주세요')
+     :('다시 보낼 것 없다고 표시할까요?'+NL+'· '+lab(o)+NL+'· '+whyTxt(o)+NL+'· 같은 주문을 시트에 다시 적은 것이라 따로 보낼 타이어가 없을 때만 [확인]'+NL+'· 재출고(교환·재발송)라면 [취소]하고 시트 그 줄의 주문번호 뒤에 (재출고)를 적어 주세요 — 따로 미처리 줄이 생겨요');
+   if(!confirm(msg))return;
+   var w=false; try{ w=await jhOrdWrite(o,[{t:'재출고 확인함',by:who(),at:new Date().toISOString(),mk:mk,why:(kind==='need')?'재출고 맞음 — 그대로 둠':'다시 보낼 것 없음(같은 주문을 다시 적음)'}],{},null,'재출고 확인',{quiet:true}); }catch(e){ w=String(e&&e.message||e); }
+   if(w!==true){ alert('확인 기록을 못 남겼어요 — 다시 눌러 주세요'+(w==='stale'?' (그 사이 줄이 바뀜)':(typeof w==='string'?' ('+w+')':''))); await load(true); return; }
+   try{ logAudit('🔁 재출고 확인함',(o.platform||'')+' '+(o.order_no||''),mk,(kind==='need')?'재출고 맞음':'다시 보낼 것 없음'); }catch(e){}
+   RSX.rows=(RSX.rows||[]).filter(function(x){ return x!==o; }); RSX.sig=''; paintAll(); if(typeof stkToast==='function')stkToast('✓ 재출고 확인을 남겼어요 — '+(o.recv||'')); };
+ /* ── ① 같은 열쇠 두 줄 표시 · ③ 판 표시·미루기 ── */
+ var inst=function(){ css();
+   put('jhSyncRows',function(orig){ return async function(sheetName,rows,opt){ if(RSX.off)return orig.apply(this,arguments);
+       var prev=CUR, plat=''; try{ plat=jhSheetPlatform(sheetName)||''; }catch(e){}
+       var my={plat:plat,sheet:sheetName,m:(opt&&opt.seen&&opt.seen.m&&typeof opt.seen.m==='object')?opt.seen.m:null,cnt:{},dup:0,held:0}; CUR=my; var R;
+       try{ R=await orig.apply(this,arguments); } finally{ CUR=prev; }
+       try{ if(R&&typeof R==='object'&&!R.thrown){ if(plat&&!my.held&&RSX.held[plat]){ delete RSX.held[plat]; setTimeout(paintAll,0); }
+           if(my.dup)R.rsxDup=my.dup; if(my.held){ R.rsxHeld=my.held; if(R.rsa&&R.rsa.split)R.rsa.split=Math.max(0,R.rsa.split-my.held); } if(my.dup||my.held||(R.rsa&&(R.rsa.split||R.rsa.mark||R.rsa.protect)))setTimeout(function(){ load(true); },0); } }catch(e){}
+       return R; }; });
+   /* 같은 열쇠 둘째 줄: 표시할 거리만 적어 둠(재출고 자동 줄·다른날 표시 줄·핑은 빼고) */
+   put('jhReshipMark',function(orig){ return function(plat,u,seen,occ){ var r=orig.apply(this,arguments);
+       try{ var C=CUR; if(!RSX.off&&C&&C.plat===plat&&PLATS[plat]&&u&&u._key&&u._sk&&seen&&seen[u._key]&&C.m&&!u._rsaName&&!u._rsaMark&&(!u._reshipN||(u._reshipTxt&&u._reshipN<2))){ var fs=String(C.m[u._sk]||''); if(fs&&fs>=MARK_SINCE){ var k=u._key; C.cnt[k]=(C.cnt[k]||1)+1; u._rsxN=C.cnt[k]; u._rsxDup=fs; } } }catch(e){ console.error('RSX1207 같은 열쇠 두 줄',e); }
+       return r; }; });
+   /* 나갔는지는 DB 줄을 보는 자리(jhFoldPlan)에서 — 둘 다 새 줄이면 이 자리를 안 지나 표시 안 함 */
+   put('jhFoldPlan',function(orig){ return function(latest,u){ var r=orig.apply(this,arguments);
+       try{ if(!RSX.off&&u&&u._rsxDup&&latest&&!latest.cancelled&&shipped(latest)){ u._reshipN=Math.max(+u._reshipN||0,+u._rsxN||2); u._rsxOn=true; if(CUR&&String(latest.use_note||'').indexOf('시트두줄:'+md(u._rsxDup))<0)CUR.dup++; } }catch(e){ console.error('RSX1207 같은 열쇠 두 줄(나간 줄)',e); }
+       return r; }; });
+   put('jhSheetNote',function(orig){ return function(u){ var s=orig.apply(this,arguments); try{ if(u&&u._rsxDup&&u._rsxOn&&u._reshipN)s=(s?s+' · ':'')+'시트두줄:'+md(u._rsxDup); }catch(e){} return s; }; });
+   put('logAudit',function(orig){ return function(action,target,b,a){ try{ if(!RSX.off&&action==='주문방 시트 동기화'&&(b==null||b===''))return orig.call(this,action,target,'판:'+build(),a); }catch(e){} return orig.apply(this,arguments); }; });
+   put('jhInsFilterExisting',function(orig){ return async function(plat,ins,R){ var out=await orig.apply(this,arguments);
+       try{ if(RSX.off||!Array.isArray(out)||!out.length)return out; var au=out.filter(function(x){ return x&&isAuto(x.order_no); }); if(!au.length)return out;
+         var old=null; try{ old=await oldSyncers(); RSX.warn=''; }catch(e){ RSX.warn='옛 판 화면 확인을 못 했어요(시트 맞춤 기록 읽기 실패: '+String((e&&e.message)||e).slice(0,80)+') — 재출고 따로 줄은 그대로 만들었어요'; RSX.warnAt=Date.now(); setTimeout(paintAll,0); return out; }
+         if(!old||!old.length)return out;
+         if(CUR)CUR.held+=au.length;
+         RSX.held[plat]=au.map(function(x){ var no=String(x.order_no||''); return '['+plat+'] '+no.slice(-22)+' '+(x.recv||'')+' '+(x.size||''); });
+         try{ logAudit('🔁 재출고 따로 줄 미룸 — 옛 판 화면이 시트를 맞추는 중',plat+' '+au.length+'줄: '+au.map(function(x){ return String(x.order_no||'').slice(-22); }).join(', ').slice(0,250),'',old.map(function(x){ return x.who+' '+hm(x.at); }).join(', ')); }catch(e){}
+         if(typeof stkToast==='function')stkToast('⚠ 옛 판 화면('+old.map(function(x){ return x.who; }).join(', ')+')이 시트를 맞추고 있어서 재출고 따로 줄 '+au.length+'개를 미뤘어요 — 그 화면을 새로고침해 주세요');
+         setTimeout(paintAll,0);
+         return out.filter(function(x){ return !(x&&isAuto(x.order_no)); });
+       }catch(e){ console.error('RSX1207 옛 판 확인',e); return out; } }; });
+   put('jhSyncSummary',function(orig){ return function(list){ var s=orig.apply(this,arguments); try{ var d=0, h=0; (list||[]).forEach(function(R){ if(R){ d+=R.rsxDup||0; h+=R.rsxHeld||0; } }); if(d)s+=' / 🔁 시트 같은 주문 두 줄(이미 나간 주문) '+d; if(h)s+=' / ⚠ 재출고 따로 줄 '+h+'개 미룸(옛 판 화면 — 주문방 맨 위 띠)'; }catch(e){} return s; }; });
+   var rW=function(room){ return function(orig){ return function(){ var r=orig.apply(this,arguments); try{ paint(room); }catch(e){} return r; }; }; };
+   put('otRender',rW('om')); put('pmRender',rW('pm'));
+   var lW=function(orig){ return async function(){ var r=await orig.apply(this,arguments); try{ load(false); }catch(e){} return r; }; };
+   put('omLoad',lW); put('pmLoad',lW);
+   /* 그리기 함수가 나중에 바뀌어도 띠가 사라지지 않게: 주문방·택배방이 보일 때만 1분마다 (읽기는 3분에 한 번) */
+   setInterval(function(){ try{ var vis=['om-row1','pm-row1'].some(function(id){ var a=document.getElementById(id); return !!(a&&a.offsetParent!==null); }); if(!vis)return; load(false); paintAll(); }catch(e){} },60000);
+   window._rsxOn=true; };
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){ setTimeout(inst,0); }); else setTimeout(inst,0);
+})();
+/* ▲RSX1207 */
+/* ▼KBD1207 (12/7) 재고표·편집모드 키보드를 스프레드시트처럼 + 고치다가 데이터가 꼬이는 것 막기
+   호준님 12/7 "재고표와 재고표 편집모드 둘 다, 스프레드시트와 같은 사용 수준으로, 이질감이 안 느껴질 정도로, 함수와 서식을 제외하고는 키보드만으로 모든 조작이 가능해야 해"
+   · "연식 따라가지 말고, 텍스트 따라가지 말고, 맘대로 합치지 말고, 연식이 다르면 다른 것, P수가 다르면 다른 것, 금액 따라가지 말아라"
+   ■ 재고표(바로 고치기) 칸
+     고른 칸(파란 테두리)에서 글자를 치면 새로 씀 · F2·Enter·두 번 클릭 = 칸 안에서 고치기(커서 맨 끝, ←→ Home End 로 커서만 움직임)
+     Enter = 저장하고 아래 · Tab = 저장하고 오른쪽(Shift 는 반대) · 화살표 = 칸 이동(칸 안 고치기 중엔 커서) · Esc = 고치던 것 취소(칸은 그대로 골라 둠)
+     Delete = 칸 비우고 저장(수량·변동재고·연식 칸은 Delete·지우고 Enter 둘 다 안 비움 — 값을 쳐서 바꿈) · Ctrl+Z = 방금 저장한 것 되돌리기 · Ctrl+C/X/V = 한 칸 · Home/End/PageUp/PageDown/Ctrl+화살표 = 줄 끝·표 끝으로
+   ■ 저장
+     한 칸씩 차례로 저장(앞 저장이 끝난 뒤 다음) — 연식을 바꾼 뒤 바로 수량을 고쳐도 옛 연식 줄이 새로 생기지 않음
+     연식을 같은 상품의 다른 줄 연식으로 바꾸면 합치지 않고 막음 · 연식 옮기기는 한 번에(일부 묶음만 옮겨지는 일 없음)
+     연식이 여러 줄인 상품의 글자 칸(분류·출처·제조사·제품정보·사이즈·세부정보·제품번호)도 가격 칸과 같은 규칙 — 그 줄만 별개 상품으로 (K.splitText 로 끌 수 있음)
+     제조사·사이즈는 비울 수 없음 · 표를 다시 그려도 치던 칸·글자·커서 유지 · 저장 실패는 칸 빨간 테두리 + 알림
+   ■ 추가 줄: Esc = 그 칸만 취소(전체 취소는 [취소] 단추) · ↑↓ = 위아래 줄 · 등록 때 1,234·12만 숫자 · 26→2026 · 금액이 다르면 다른 상품 · 제조사·사이즈 없는 줄은 조용히 버리지 않고 알림
+   ■ 편집모드: Enter·F2·두 번 클릭 = 칸 안에서 고치기(커서 맨 끝) · Esc = 고른 칸 유지 · Home/End/PageUp/PageDown/Ctrl+화살표
+     같은 상품에서 연식이 겹치게 되는 저장(같은 연식으로 바꾸기·맞바꾸기·지울 줄의 연식으로 바꾸기)은 빨간 칸으로 막음
+     삭제표시(🗑)와 연식 바꾸기가 겹치면 저장 전체를 멈추고 알림(다른 줄이 지워지거나 "삭제"라 해 놓고 연식만 바뀌던 것)
+   ■ 칸을 고른 채 마우스 휠로 멀리 가도 줄이 그려짐(원래는 빈 화면) — 고른 칸·치던 글자 유지, 화살표를 누르면 그 칸 옆으로 (폰은 원래대로)
+   ■ 한글 조합 중 Enter·Tab·화살표: 조합이 끝난 뒤 한 번만 움직임 — 두 번 움직이거나 글자가 옆 칸으로 가는 것 막음
+   ■ 사이즈 155R12 = 155/80R12 · P수 빈칸 = 4P 로 같은 상품 경고(stkDupProduct)도 맞춤 */
+(function(){
+if(window._kbd1207)return; window._kbd1207=true;
+var NL=String.fromCharCode(10), TAB=String.fromCharCode(9), CR=String.fromCharCode(13);
+var K=window.KBD={q:Promise.resolve(),qn:0,jobs:[],running:null,mo:null,moEl:null,painting:false,undo:[],remap:{},seq:0,last:{},mode:null,cell:null,composing:false,pend:null,pendT:0,pendT2:0,guard:null,synth:false,rer:false,restoring:false,keep:null,jobRowDot:null,emEdit:null,splitText:true};
+function T(m){ try{ stkToast(m); }catch(e){} }
+function dk(d){ d=String(d==null?'':d).trim(); return (d===''||d==='DOT누락')?'DOT누락':d; }
+function nd(d){ d=String(d==null?'':d).trim(); return (d===''||d==='DOT누락')?'':d; }
+function fko(f){ try{ if(typeof stkFldKo==='function')return stkFldKo(f); }catch(e){} return f; }
+function isRt(el){ return !!(el&&el.nodeType===1&&el.classList&&el.classList.contains('rt-ed')&&el.getAttribute('contenteditable')==='true'&&el.closest&&el.closest('#stk-rtTable')); }
+function isNew(el){ return !!(el&&el.nodeType===1&&el.classList&&el.classList.contains('rt-newed')&&el.closest&&el.closest('#stk-rtTable')); }
+function tdOf(t){ var el=(t&&t.nodeType===3)?t.parentElement:t; return (el&&el.closest)?el.closest('td'):null; }
+function coarse(){ try{ return !!(window.matchMedia&&window.matchMedia('(pointer:coarse)').matches); }catch(e){ return false; } }
+function RR(){ try{ return (typeof STK_RTV!=='undefined'&&STK_RTV&&STK_RTV.R)||[]; }catch(e){ return []; } }
+function body(){ return document.getElementById('stk-rtBody')||document.querySelector('#stk-rtTable tbody'); }
+function trsAll(){ var b=body(); return b?[].slice.call(b.querySelectorAll('tr[data-pid]')):[]; }
+function rowsFor(pid,rdot){ var k=dk(rdot); return trsAll().filter(function(tr){ return tr.getAttribute('data-pid')===String(pid)&&dk(tr.getAttribute('data-dot'))===k; }); }
+function cellFor(pid,rdot,field){ var t=rowsFor(pid,rdot)[0]; return t?t.querySelector('td.rt-ed[data-field="'+field+'"]'):null; }
+function rIndex(pid,rdot){ var R=RR(), k=dk(rdot); for(var i=0;i<R.length;i++){ if(R[i]&&R[i].p&&String(R[i].p.id)===String(pid)&&dk(R[i].dot)===k)return i; } return -1; }
+function trForR(r){ if(!r||!r.p)return null; return rowsFor(r.p.id,r.dot)[0]||null; }
+function editCells(tr){ return tr?[].slice.call(tr.querySelectorAll('td.rt-ed')).filter(function(c){ return c.getAttribute('contenteditable')==='true'; }):[]; }
+function selectAll(td){ try{ var r=document.createRange(); r.selectNodeContents(td); var s=window.getSelection(); s.removeAllRanges(); s.addRange(r); }catch(e){} }
+function caretEdge(td,end){ try{ var r=document.createRange(); r.selectNodeContents(td); r.collapse(!end); var s=window.getSelection(); s.removeAllRanges(); s.addRange(r); }catch(e){} }
+function caretEnd(td){ caretEdge(td,true); }
+function caretStart(td){ caretEdge(td,false); }
+function getCaret(td){ try{ var s=window.getSelection(); if(!s||!s.rangeCount)return null; var r=s.getRangeAt(0); if(!td.contains(r.startContainer))return null; var a=document.createRange(); a.selectNodeContents(td); a.setEnd(r.startContainer,r.startOffset); var b=document.createRange(); b.selectNodeContents(td); b.setEnd(r.endContainer,r.endOffset); return {s:a.toString().length,e:b.toString().length}; }catch(e){ return null; } }
+function setCaret(td,c){ if(!c){ caretEnd(td); return; } try{ td.normalize(); var tn=td.firstChild; if(!tn||tn.nodeType!==3||td.childNodes.length!==1){ caretEnd(td); return; } var L=tn.nodeValue.length, r=document.createRange(); r.setStart(tn,Math.min(c.s,L)); r.setEnd(tn,Math.min(c.e,L)); var s=window.getSelection(); s.removeAllRanges(); s.addRange(r); }catch(e){ caretEnd(td); } }
+function setMode(td,m){ if(K.cell&&K.cell!==td){ try{ K.cell.classList.remove('kbd-sel','kbd-type','kbd-edit'); }catch(e){} } K.cell=td; K.mode=m; if(td){ td.classList.remove('kbd-sel','kbd-type','kbd-edit'); td.classList.add('kbd-'+m); } }
+function unsetMode(td){ try{ td.classList.remove('kbd-sel','kbd-type','kbd-edit'); }catch(e){} if(K.cell===td){ K.cell=null; K.mode=null; } }
+function flash(td,ok){ if(!td)return; try{ td.classList.add(ok?'kbd-ok':'kbd-fail'); setTimeout(function(){ try{ td.classList.remove('kbd-ok','kbd-fail'); }catch(e){} },ok?700:4500); }catch(e){} }
+function badge(){ var b=document.getElementById('kbd-badge'); if(!b){ if(!document.body)return; b=document.createElement('div'); b.id='kbd-badge'; b.style.cssText='position:fixed;right:12px;bottom:12px;z-index:99999;background:#1e3a8a;color:#fff;font-size:12px;font-weight:800;padding:6px 10px;border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,.25);display:none;pointer-events:none'; document.body.appendChild(b); } if(K.qn>0){ b.textContent='💾 재고표 저장 중 '+K.qn+'칸… (창을 닫지 마세요)'; b.style.display=''; } else b.style.display='none'; }
+function css(){ if(document.getElementById('kbd1207-css'))return; var st=document.createElement('style'); st.id='kbd1207-css';
+  st.textContent=['#stk-rtTable td.rt-ed.kbd-sel{outline:2px solid #1a73e8;outline-offset:-2px;caret-color:transparent;background-color:#e8f0fe !important}',
+    '#stk-rtTable td.rt-ed.kbd-sel::selection,#stk-rtTable td.rt-ed.kbd-sel *::selection{background:transparent;color:inherit}',
+    '#stk-rtTable td.rt-ed.kbd-type,#stk-rtTable td.rt-ed.kbd-edit{outline:2px solid #1a73e8;outline-offset:-2px;background-color:#fff !important;box-shadow:inset 0 0 0 1px #1a73e8}',
+    '#stk-rtTable td.rt-ed.kbd-edit{caret-color:#1a73e8}',
+    '#stk-rtTable td.rt-newed:focus{outline:2px solid #1a73e8;outline-offset:-2px}',
+    '#stk-rtTable td.kbd-fail{box-shadow:inset 0 0 0 2px #dc2626;background-color:#fee2e2}',
+    '#stk-rtTable td.kbd-ok{box-shadow:inset 0 0 0 2px #16a34a}'].join(NL);
+  (document.head||document.body).appendChild(st); }
+/* ── 줄 바뀜 기억(연식 바꾸기·별개 상품 떼기) — 늦게 도는 저장이 옛 줄을 찾지 않게 ── */
+function addRemap(pid,rdot,npid,ndot){ var k=pid+'|'+dk(rdot); (K.remap[k]=K.remap[k]||[]).push({pid:npid,dot:dk(ndot),seq:++K.seq}); }
+function resolve(pid,rdot,s){ var n=0; while(n<30){ var L=K.remap[pid+'|'+dk(rdot)]; if(!L)break; var hit=null; for(var i=0;i<L.length;i++){ if(L[i].seq>s){ hit=L[i]; break; } } if(!hit)break; pid=hit.pid; rdot=hit.dot; s=hit.seq; n++; } return {pid:pid,dot:dk(rdot)}; }
+/* ── 화면 줄 자료(가상 렌더의 R)를 메모리 상품값으로 맞춤 — 스크롤해서 다시 그려도 고친 값이 보이게 ── */
+function patchR(pid){ var p=(typeof stkP!=='undefined'&&stkP||[]).find(function(x){ return String(x.id)===String(pid); }); if(!p)return;
+  RR().forEach(function(r){ if(!r||!r.p||String(r.p.id)!==String(pid))return; r.p=p; r.cat=p.cat||'일반'; r.source=p.source||''; r.real_cost=(p.real_cost==null?'':p.real_cost); r.discount_rate=(p.discount_rate==null?'':p.discount_rate); r.br=p.br; r.name=p.name; r.code=p.code||''; r.size=p.size; r.ply=p.ply||''; r.spec=p.spec||''; r.price=p.price||''; r.inst=p.inst||''; r.cost=p.cost||''; r.fprice=p.factory_price||'';
+    try{ if(typeof stkTargetGet==='function')r.target=stkTargetGet(p,r.dot); }catch(e){}
+    var cur=0; (p.lots||[]).forEach(function(l){ if(dk(l.dot)===dk(r.dot))cur+=(parseInt(l.q)||0); }); var chT=(r.ch||[]).reduce(function(s,x){ return s+(parseInt(x)||0); },0); r.cur=cur; r.qty=cur+chT; }); }
+function refreshRows(pid){ var ae=document.activeElement; try{ if(typeof STK_RTV==='undefined'||!STK_RTV.rowHtml)return; }catch(e){ return; }
+  RR().forEach(function(r){ if(!r||!r.p||String(r.p.id)!==String(pid))return; var tr=trForR(r); if(!tr)return;
+    var busy=K.jobs.length&&[].some.call(tr.querySelectorAll('td.rt-ed[data-field]'),function(c){ return pendingFor(c.getAttribute('data-pid'),tr.getAttribute('data-dot'),c.getAttribute('data-field')); });
+    if((ae&&tr.contains(ae))||busy){ var cc=tr.querySelector('td.rtcur'); if(cc&&cc.firstChild&&cc.firstChild.nodeType===3)cc.firstChild.nodeValue=String(r.cur); syncRow(tr,r,ae); return; }
+    try{ var h=STK_RTV.rowHtml(r); if(h&&h.indexOf('<tr')===0){ var box=document.createElement('tbody'); box.innerHTML=h; var nt=box.firstElementChild; if(nt){ tr.parentNode.replaceChild(nt,tr); } } }catch(e){} }); }
+/* 커서가 있는 줄은 통째로 바꾸지 않고 칸 글자만 새 값으로(빈 택배가 → 자동 계산값 등) — 아직 저장 안 한 글자가 있는 칸은 건드리지 않음 */
+function syncRow(tr,r,ae){ try{ var h=STK_RTV.rowHtml(r); if(!h||h.indexOf('<tr')!==0)return; var box=document.createElement('tbody'); box.innerHTML=h; var nt=box.firstElementChild; if(!nt)return;
+  [].forEach.call(tr.querySelectorAll('td.rt-ed[data-field]'),function(c){ var f=c.getAttribute('data-field'), n2=nt.querySelector('td.rt-ed[data-field="'+f+'"]'); if(!n2)return;
+    if(c.textContent.trim()!==(c.getAttribute('data-old')||''))return; if(c===ae&&K.mode!=='sel')return; if(K.jobs.length&&pendingFor(c.getAttribute('data-pid'),tr.getAttribute('data-dot'),f))return;
+    var nv=n2.textContent, no=n2.getAttribute('data-old'); if(c.textContent!==nv)c.textContent=nv; if(no!=null)c.setAttribute('data-old',no); if(c===ae)selectAll(c); }); }catch(e){} }
+/* ── 저장 줄(차례대로) ── */
+function capture(td,nv,old){ var tr=td.parentElement; var j={pid:td.getAttribute('data-pid'),rdot:dk((tr&&tr.getAttribute('data-dot'))||td.getAttribute('data-dot')||''),field:td.getAttribute('data-field'),nv:nv,old:old,seq:++K.seq}; K.last[j.pid+'|'+j.rdot+'|'+j.field]=j.seq; return j; }
+function jobDone(j){ var i=K.jobs.indexOf(j); if(i>=0)K.jobs.splice(i,1); }
+function pendingFor(pid,rdot,field){ var k=dk(rdot); return K.jobs.some(function(j){ if(j.field!==field)return false; var r=resolve(j.pid,j.rdot,j.seq); return String(r.pid)===String(pid)&&r.dot===k; }); }
+/* 저장 줄에서 기다리는 칸은 다른 저장·다시 그리기가 옛 값으로 덮어도 바로(그리기 전에) 친 값으로 되돌림 — 앞 칸 저장이 끝날 때 뒤 칸이 잠깐 옛 값으로 보이던 것 */
+function paintPending(){ if(!K.jobs.length)return; var ae=document.activeElement;
+  K.jobs.forEach(function(j){ if(j===K.running)return; if(K.last[j.pid+'|'+j.rdot+'|'+j.field]!==j.seq)return; var r=resolve(j.pid,j.rdot,j.seq); var c=cellFor(r.pid,r.dot,j.field); if(!c)return; if(c===ae&&K.mode&&K.mode!=='sel')return;
+    if(c.textContent!==j.nv)c.textContent=j.nv; if(c.getAttribute('data-old')!==j.nv)c.setAttribute('data-old',j.nv); }); }
+function ensureMo(){ try{ var w=(typeof STK_RTV!=='undefined'&&STK_RTV&&STK_RTV.wrap)||document.getElementById('stk-rtTable'); if(!w||K.moEl===w||typeof MutationObserver==='undefined')return;
+  if(!K.mo)K.mo=new MutationObserver(function(){ if(K.jobs.length&&!K.painting){ K.painting=true; try{ paintPending(); }catch(e){} K.painting=false; } }); else K.mo.disconnect();
+  K.mo.observe(w,{childList:true,subtree:true,characterData:true}); K.moEl=w; }catch(e){} }
+function enqueue(j){ K.qn++; K.jobs.push(j); ensureMo(); badge(); var p=K.q.then(function(){ return runJob(j); }).catch(function(e){ T('⚠ 재고표 저장 중 오류: '+((e&&e.message)||e)); }).then(function(){ jobDone(j); K.qn--; badge(); }); K.q=p; return p; }
+function commitHere(td){ var nv=td.textContent.trim(), old=td.getAttribute('data-old')||''; if(nv===old)return false; if(nv===''&&noClear(td)){ td.textContent=old; td._stkTyped=false; T('수량·연식 칸은 비워서 저장하지 않아요 — 값을 쳐 주세요 (수량을 없애려면 0, 연식을 모르면 DOT누락)'); return false; } var j=capture(td,nv,old); td.setAttribute('data-old',nv); try{ if(typeof stkRtWidenCell==='function')stkRtWidenCell(td); }catch(e){}
+  if(!j.isUndo){ K.undo.push({pid:j.pid,rdot:j.rdot,field:j.field,before:old,after:nv,seq:j.seq}); if(K.undo.length>60)K.undo.shift(); }
+  enqueue(j); return true; }
+async function runJob(j){
+  var r=resolve(j.pid,j.rdot,j.seq), pid=r.pid, rd=r.dot;
+  var live=cellFor(pid,rd,j.field); var activeTyping=!!(live&&live===document.activeElement&&K.mode&&K.mode!=='sel');
+  var useTd=activeTyping?null:live;
+  var res; K.jobRowDot=rd; K.running=j;
+  try{ res=await stkRtSaveFieldLight(pid,(j.field==='cat'?'':rd),j.field,j.nv,j.old,useTd); }
+  catch(e){ res=false; T('⚠ 저장 실패: '+((e&&e.message)||e)); }
+  finally{ K.jobRowDot=null; K.running=null; }
+  jobDone(j); var r2=resolve(j.pid,j.rdot,j.seq); var latest=(K.last[j.pid+'|'+j.rdot+'|'+j.field]===j.seq);
+  var live2=cellFor(r2.pid,r2.dot,j.field);
+  if(res===false){
+    for(var i=K.undo.length-1;i>=0;i--){ if(K.undo[i].seq===j.seq){ K.undo.splice(i,1); break; } }
+    if(live2&&latest){ var act=(live2===document.activeElement&&K.mode&&K.mode!=='sel'); if(!act){ live2.textContent=j.old; live2.setAttribute('data-old',j.old); } flash(live2,false); live2.title='저장 안 됨 — 알림을 확인해 주세요'; }
+    return false; }
+  try{ patchR(r2.pid); if(r2.pid!==pid)patchR(pid); refreshRows(r2.pid); paintPending(); }catch(e){}
+  var live3=cellFor(r2.pid,r2.dot,j.field);
+  if(live3&&latest&&!(live3===document.activeElement&&K.mode&&K.mode!=='sel')){ live3.setAttribute('data-old',live3.textContent.trim()); live3.title=''; }
+  return true; }
+function undoLast(){
+  var u=K.undo.pop(); if(!u){ T('되돌릴 저장이 없어요 (이 화면에서 재고표 칸을 고친 것만 되돌릴 수 있어요)'); return; }
+  var r=resolve(u.pid,u.rdot,u.seq); var td=cellFor(r.pid,r.dot,u.field);
+  if(!td){ var ix=rIndex(r.pid,r.dot); if(ix>=0){ K.rer=true; try{ stkRtVirtEnsure(ix); }catch(e){} K.rer=false; td=cellFor(r.pid,r.dot,u.field); } }
+  var j={pid:u.pid,rdot:u.rdot,field:u.field,nv:u.before,old:u.after,seq:u.seq,isUndo:true};
+  K.last[u.pid+'|'+u.rdot+'|'+u.field]=u.seq;
+  if(td){ if(document.activeElement!==td){ try{ td.focus(); }catch(e){} } td.textContent=u.before; td.setAttribute('data-old',u.before); setMode(td,'sel'); selectAll(td); }
+  enqueue(j); T('↩ 되돌림: '+fko(u.field)+' '+(u.after===''?'(빈칸)':u.after)+' → '+(u.before===''?'(빈칸)':u.before)); }
+/* ── 연식(DOT) 저장 — 같은 연식 줄이 있으면 합치지 않고 막음 · 재고 묶음은 한 번에 옮김 ── */
+async function saveDot(pid,dot,nv,old,td){
+  if(typeof stkLocked!=='undefined'&&stkLocked&&!stkIsAdmin()){ if(td)td.textContent=old; T('🔒 잠겨 있어요 — 관리자만 해제 가능'); return false; }
+  if(!stkCanInline()){ if(td)td.textContent=old; T('재고 수정 권한이 없습니다 (관리자에게 요청)'); return false; }
+  var p=(stkP||[]).find(function(x){ return String(x.id)===String(pid); }); if(!p){ T('⚠️ 상품을 찾지 못했습니다 — 새로고침 후 다시'); return false; }
+  var oldD=nd(dot==null?old:dot); var dn=stkDotNorm(nd(nv)); if(dn.bad){ if(td)td.textContent=old; T('연식은 4자리 연도(예: 2026)만 — 입력 "'+nv+'" 저장 안 됨'); return false; } var newD=dn.v||'';
+  if(oldD===newD){ if(td){ td.textContent=newD; td.setAttribute('data-old',newD); } return true; }
+  var q=await _origFrom(stkTbl('stock_lots')).select('id,dot,qty').eq('product_id',pid);
+  if(q.error){ if(td)td.textContent=old; T('⚠️ 연식 저장 실패(재고 읽기): '+q.error.message+' — 바뀐 것 없음'); return false; }
+  var L=q.data||[], mv=L.filter(function(l){ return nd(l.dot)===oldD; }), hit=L.filter(function(l){ return nd(l.dot)===newD; });
+  if(hit.length){ if(td)td.textContent=old; T('⚠ '+p.br+' '+p.name+' '+p.size+': 이미 '+(newD||'DOT누락')+' 줄이 있어서 연식을 바꾸지 않았어요 — 바꾸면 두 줄이 하나로 합쳐집니다. 합치려면 수량을 직접 옮겨 주세요'); return false; }
+  if(!mv.length){ if(td)td.textContent=old; T('⚠ 이 줄('+(oldD||'DOT누락')+')의 재고 묶음을 서버에서 못 찾아 연식을 바꾸지 않았어요 — 새로고침 후 다시'); return false; }
+  var ids=mv.map(function(l){ return l.id; });
+  var u=await sb.from('stock_lots').update({dot:newD}).in('id',ids).select('id');
+  if(u&&u.error){ if(td)td.textContent=old; T('⚠️ 연식 저장 실패: '+u.error.message+' — 바뀐 것 없음'); return false; }
+  var got=((u&&u.data)||[]).length; if(u&&u.data&&got!==ids.length)T('⚠ 연식: 재고 묶음 '+ids.length+'개 중 '+got+'개만 바뀜 — 새로고침해서 확인해 주세요');
+  (p.lots||[]).forEach(function(l){ if(ids.indexOf(l.id)>=0)l.dot=newD; });
+  var disp=newD||'DOT누락';
+  rowsFor(pid,oldD).forEach(function(tr){ tr.setAttribute('data-dot',disp); [].forEach.call(tr.querySelectorAll('[data-dot]'),function(c){ if(c.getAttribute('data-field')!=='cat')c.setAttribute('data-dot',disp); }); });
+  RR().forEach(function(r){ if(r&&r.p&&String(r.p.id)===String(pid)&&dk(r.dot)===dk(oldD))r.dot=disp; });
+  addRemap(pid,oldD,pid,newD);
+  if(td){ td.textContent=newD; td.setAttribute('data-old',newD); }
+  var lids=[];
+  try{ var lq=await sb.from('stock_logs').select('*').eq('product_id',pid);
+    if(lq&&lq.error)throw new Error(lq.error.message);
+    var toU=(lq.data||[]).filter(function(g){ var a=g.action||''; if(a.indexOf('출고')<0)return false; if(a.indexOf('취소')>=0)return false; if(g.ref&&(''+g.ref).indexOf('[취소됨]')>=0)return false; return nd(g.dot)===oldD; });
+    lids=toU.map(function(g){ return g.id; });
+    if(lids.length){ var lu=await sb.from('stock_logs').update({dot:newD}).in('id',lids); if(lu&&lu.error)throw new Error(lu.error.message);
+      (typeof stkLogRows!=='undefined'&&stkLogRows||[]).forEach(function(g){ if(lids.indexOf(g.id)>=0)g.dot=newD; }); }
+  }catch(e){ T('⚠ 연식은 바뀌었지만 오늘 출고 기록 '+(lids.length||'')+'건의 연식 옮기기 실패: '+((e&&e.message)||e)+' — 출고 칸이 옛 연식에 남을 수 있어요(새로고침 후 확인)'); }
+  try{ if(typeof stkTMap==='function'&&typeof stkTKey==='function'&&typeof stkTMapStr==='function'){ var tmO=stkTMap(p), kO=stkTKey(oldD), kN=stkTKey(newD);
+      if(kO!==kN&&(kO in tmO)){ var tmN={}; for(var k2 in tmO)tmN[k2]=tmO[k2]; tmN[kN]=tmO[kO]; delete tmN[kO]; var tms=stkTMapStr(tmN); var mr=await sb.from('stock_products').update({target_map:tms}).eq('id',pid); if(mr&&mr.error)T('⚠ 연식은 바뀌었지만 목표수량 옮기기 실패: '+mr.error.message); else { p.tmapRaw=(tms==null?'':tms); p._tmap=null; } } } }catch(e){}
+  try{ await stkLog('✏️정보수정',p.br+' '+p.name+' '+p.size+' 연식 '+(oldD||'DOT누락')+'→'+(newD||'DOT누락')+' (출고기록 포함)',{product_id:pid,ref_id:ids[0]||null,detail:JSON.stringify({field:'dot',old:oldD||'',neu:newD||'',lot_ids:ids,log_ids:lids})}); }catch(e){}
+  return true; }
+/* ── 사이즈·P수 같은 상품 판단(155R12=155/80R12 · 빈칸=4P) ── */
+function szKey(s){ s=String(s==null?'':s); try{ if(typeof jhSzDigits==='function'){ var d=jhSzDigits(s); if(d)return String(d); } }catch(e){} var t=s; try{ if(typeof s8Fix==='function')t=s8Fix(s); }catch(e){} var o=''; for(var i=0;i<t.length;i++){ var c=t.charAt(i); if(c>='0'&&c<='9')o+=c; } return o||s.trim(); }
+function plyKey(x){ var s=String(x==null?'':x).toUpperCase().split(' ').join(''); if(s===''||s==='4'||s==='4P'||s==='4PR')return '4P'; var n=''; for(var i=0;i<s.length;i++){ var c=s.charAt(i); if(c>='0'&&c<='9')n+=c; else break; } if(n&&(s===n||s===n+'P'||s===n+'PR'))return n+'P'; return s; }
+/* ── 재고표 칸 키보드 ── */
+function navOf(e){ var k=e.key; if(!k||k==='Process'||k==='Unidentified'||e.keyCode===229)k=e.code; if(k==='NumpadEnter')k='Enter'; if(['Enter','Tab','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].indexOf(k)<0)return null; return {k:k,code:k,shift:!!e.shiftKey}; }
+function navDir(n){ if(!n)return null; if(n.k==='Enter')return n.shift?'up':'down'; if(n.k==='Tab')return n.shift?'left':'right'; return {ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right'}[n.k]||null; }
+function setPend(nav,el){ clearTimeout(K.pendT); clearTimeout(K.pendT2); var p={nav:nav,el:el,code:nav.code,t:Date.now()}; K.pend=p;
+  if(!K.composing)K.pendT=setTimeout(function(){ runPend(p); },40); else K.pendT2=setTimeout(function(){ if(K.pend===p&&!K.composing)runPend(p); },900); }
+function runPend(p){ if(!p||K.pend!==p)return; K.pend=null; clearTimeout(K.pendT); clearTimeout(K.pendT2); K.guard={code:p.code,until:Date.now()+160}; doNav(p.el,p.nav); }
+function consumePend(e,nav){
+  if(K.pend&&nav&&nav.code===K.pend.code&&Date.now()-K.pend.t<1500){ var p=K.pend; e.preventDefault(); e.stopImmediatePropagation(); runPend(p); return true; }
+  if(K.guard&&nav&&nav.code===K.guard.code&&Date.now()<K.guard.until){ K.guard=null; e.preventDefault(); e.stopImmediatePropagation(); return true; }
+  return false; }
+function doNav(el,nav){
+  if(!el||!el.isConnected)return;
+  if(isRt(el)){ if(document.activeElement!==el)return; var d=navDir(nav); if(d)moveFrom(el,d); return; }
+  if(isNew(el)){ if(nav.k==='Enter')stkRtMoveNewCell(el,'down'); else if(nav.k==='Tab')stkRtMoveNewCell(el,nav.shift?'left':'right'); else if(nav.k==='ArrowUp'||nav.k==='ArrowDown')newMove(el,nav.k==='ArrowUp'?'up':'down'); return; }
+  if(el.id==='tg-em-ime'){ var d2=navDir(nav); try{ if(typeof _tgEmImeTyping!=='undefined'&&_tgEmImeTyping)tgEmImeCommit(true,d2); else if(d2)tgEmImeCommit(false,d2); }catch(e){} try{ tgEmImeFocus(); }catch(e){} return; }
+  if(el.getAttribute&&el.getAttribute('data-emr')!=null&&el.getAttribute('contenteditable')==='true'){ K.synth=true; try{ el.dispatchEvent(new KeyboardEvent('keydown',{key:(nav.k==='Tab'?'Tab':'Enter'),shiftKey:!!nav.shift,bubbles:true,cancelable:true})); }catch(e){} K.synth=false; } }
+function focusCell(td){ if(!td)return; try{ td.focus({preventScroll:true}); }catch(e){ try{ td.focus(); }catch(e2){} } try{ td.scrollIntoView({block:'nearest',inline:'nearest'}); }catch(e){} if(document.activeElement===td&&K.cell!==td){ setMode(td,'sel'); selectAll(td); } }
+function rowTarget(td,delta,abs){ var tr=td.parentElement; var ci=editCells(tr).indexOf(td); var R=RR(); var ix=rIndex(tr.getAttribute('data-pid'),tr.getAttribute('data-dot'));
+  if(ix<0){ var trs=trsAll(), di=trs.indexOf(tr); if(di<0)return null; var nt0=trs[abs==null?di+delta:(abs<0?0:trs.length-1)]; if(!nt0||nt0===tr)return null; var c0=editCells(nt0); return c0[Math.min(ci,c0.length-1)]||null; }
+  var ni=(abs==null)?ix+delta:(abs<0?0:R.length-1); ni=Math.max(0,Math.min(R.length-1,ni)); if(ni===ix)return null;
+  var nt=trForR(R[ni]); if(!nt){ commitHere(td); K.rer=true; try{ stkRtVirtEnsure(ni); }catch(e){} K.rer=false; nt=trForR(R[ni]); }
+  if(!nt)return null; var cs=editCells(nt); return cs[Math.min(ci,cs.length-1)]||null; }
+function moveFrom(td,dir){ var tgt=null;
+  if(dir==='left'||dir==='right'){ var cs=editCells(td.parentElement), i=cs.indexOf(td); tgt=cs[i+(dir==='left'?-1:1)]||null; }
+  else tgt=rowTarget(td,dir==='up'?-1:1,null);
+  if(tgt&&tgt!==td&&tgt.isConnected){ focusCell(tgt); return; }
+  if(td.isConnected){ commitHere(td); setMode(td,'sel'); selectAll(td); } }
+function jumpTo(td,kind){ var tgt=null, cs=editCells(td.parentElement), ci=cs.indexOf(td);
+  if(kind==='rowStart')tgt=cs[0]; else if(kind==='rowEnd')tgt=cs[cs.length-1];
+  else if(kind==='top'||kind==='bottom')tgt=rowTarget(td,0,kind==='top'?-1:1);
+  else if(kind==='first'||kind==='last'){ var t2=rowTarget(td,0,kind==='first'?-1:1)||td; if(t2&&t2.isConnected){ var c2=editCells(t2.parentElement); tgt=(kind==='first')?c2[0]:c2[c2.length-1]; } }
+  if(tgt&&tgt!==td&&tgt.isConnected)focusCell(tgt); else if(td.isConnected){ commitHere(td); setMode(td,'sel'); selectAll(td); } }
+function pageMove(td,dir){ var w=null; try{ w=(typeof STK_RTV!=='undefined'&&STK_RTV.wrap)||null; }catch(e){} var h=(w&&w.clientHeight)||600, rh=26; try{ rh=STK_RTV.rowH||26; }catch(e){} var n=Math.max(1,Math.floor(h/rh)-1); var tgt=rowTarget(td,dir*n,null); if(!tgt){ tgt=rowTarget(td,0,dir); } if(tgt&&tgt!==td&&tgt.isConnected)focusCell(tgt); }
+function noClear(td){ return ['qty','cur','dot'].indexOf(td&&td.getAttribute('data-field'))>=0; }
+function clearCommit(td){ td.textContent=''; commitHere(td); setMode(td,'sel'); selectAll(td); }
+function rtKey(e,td){
+  if(K.cell!==td){ setMode(td,'sel'); }
+  var nav=navOf(e); var comp=(e.isComposing||e.keyCode===229||K.composing);
+  if(comp){ if(nav&&(K.mode!=='edit'||nav.k==='Enter'||nav.k==='Tab')){ setPend(nav,td); e.stopImmediatePropagation(); } else if(nav){ e.stopImmediatePropagation(); } return; }
+  if(consumePend(e,nav))return;
+  var k=e.key, ctrl=(e.ctrlKey||e.metaKey);
+  if(ctrl&&!e.altKey){ var kl=String(k||'').toLowerCase();
+    if(kl==='z'&&!e.shiftKey){ e.preventDefault(); e.stopImmediatePropagation(); var o=td.getAttribute('data-old')||''; if(K.mode!=='sel'&&td.textContent!==o){ td.textContent=o; caretEnd(td); return; } setMode(td,'sel'); selectAll(td); undoLast(); return; }
+    if(kl==='y'||(kl==='z'&&e.shiftKey)){ e.preventDefault(); e.stopImmediatePropagation(); return; }
+    if(kl==='b'||kl==='i'||kl==='u'){ e.preventDefault(); e.stopImmediatePropagation(); return; }
+    if(k==='Home'||k==='End'||k==='ArrowUp'||k==='ArrowDown'||k==='ArrowLeft'||k==='ArrowRight'){ if(K.mode==='edit')return; e.preventDefault(); e.stopImmediatePropagation();
+      jumpTo(td,{Home:'first',End:'last',ArrowUp:'top',ArrowDown:'bottom',ArrowLeft:'rowStart',ArrowRight:'rowEnd'}[k]); return; }
+    return; }
+  if(k==='F2'){ e.preventDefault(); e.stopImmediatePropagation(); if(K.mode!=='edit'){ setMode(td,'edit'); caretEnd(td); } return; }
+  if(k==='Escape'){ e.preventDefault(); e.stopImmediatePropagation(); if(K.mode!=='sel'){ td.textContent=td.getAttribute('data-old')||''; td._stkTyped=false; } setMode(td,'sel'); selectAll(td); return; }
+  if(k==='Enter'){ e.preventDefault(); e.stopImmediatePropagation(); if(e.altKey)return; if(K.mode==='sel'&&!e.shiftKey){ setMode(td,'edit'); caretEnd(td); return; } moveFrom(td,e.shiftKey?'up':'down'); return; }
+  if(k==='Tab'){ e.preventDefault(); e.stopImmediatePropagation(); moveFrom(td,e.shiftKey?'left':'right'); return; }
+  if(k==='ArrowUp'||k==='ArrowDown'||k==='ArrowLeft'||k==='ArrowRight'){
+    if(K.mode==='edit'){ e.stopImmediatePropagation(); if(!e.shiftKey&&k==='ArrowUp'){ e.preventDefault(); caretStart(td); } else if(!e.shiftKey&&k==='ArrowDown'){ e.preventDefault(); caretEnd(td); } return; }
+    e.preventDefault(); e.stopImmediatePropagation(); moveFrom(td,{ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right'}[k]); return; }
+  if(k==='Home'||k==='End'){ if(K.mode!=='sel'){ e.stopImmediatePropagation(); return; } e.preventDefault(); e.stopImmediatePropagation(); jumpTo(td,k==='Home'?'rowStart':'rowEnd'); return; }
+  if(k==='PageUp'||k==='PageDown'){ e.preventDefault(); e.stopImmediatePropagation(); if(K.mode!=='sel')commitHere(td); pageMove(td,k==='PageUp'?-1:1); return; }
+  if(k==='Delete'&&K.mode==='sel'){ e.preventDefault(); e.stopImmediatePropagation(); if(noClear(td)){ T('수량·연식 칸은 Delete로 비우지 않아요 — 바꿀 값을 쳐서 Enter (수량을 없애려면 0)'); return; } clearCommit(td); return; } }
+/* ── 추가 줄(새 상품 입력 칸) ── */
+function newMove(td,dir){ var row=parseInt(td.getAttribute('data-newrow')||'0',10), f=td.getAttribute('data-newfield'); var nb=document.querySelector('#stk-rtTable td.rt-newed[data-newrow="'+(row+(dir==='up'?-1:1))+'"][data-newfield="'+f+'"]'); if(nb){ try{ nb.focus(); }catch(e){} caretEnd(nb); } }
+function newKey(e,td){
+  var nav=navOf(e); var comp=(e.isComposing||e.keyCode===229||K.composing);
+  if(comp){ if(nav&&nav.k!=='ArrowLeft'&&nav.k!=='ArrowRight'){ setPend(nav,td); e.stopImmediatePropagation(); } else if(nav){ e.stopImmediatePropagation(); } return; }
+  if(consumePend(e,nav))return;
+  var k=e.key;
+  if(k==='Escape'){ e.preventDefault(); e.stopImmediatePropagation(); var o=(td._kbdOld!=null)?td._kbdOld:''; if(td.textContent!==o){ td.textContent=o; caretEnd(td); } else T('추가 줄 전체를 그만두려면 [취소] 단추를 눌러 주세요 (Esc는 이 칸만 되돌려요)'); return; }
+  if((e.ctrlKey||e.metaKey)&&!e.altKey){ var kl=String(k||'').toLowerCase(); if(kl==='b'||kl==='i'||kl==='u'){ e.preventDefault(); e.stopImmediatePropagation(); } return; }
+  if(k==='ArrowUp'||k==='ArrowDown'){ e.preventDefault(); e.stopImmediatePropagation(); newMove(td,k==='ArrowUp'?'up':'down'); return; }
+  if((k==='ArrowLeft'||k==='ArrowRight')&&!e.shiftKey){ var c=getCaret(td), len=td.textContent.length; if(k==='ArrowLeft'&&c&&c.s===0&&c.e===0){ e.preventDefault(); e.stopImmediatePropagation(); stkRtMoveNewCell(td,'left'); } else if(k==='ArrowRight'&&c&&c.s===len&&c.e===len){ e.preventDefault(); e.stopImmediatePropagation(); stkRtMoveNewCell(td,'right'); } return; } }
+/* ── 편집모드: 삭제표시(🗑)와 연식 바꾸기가 겹치면 — 원래는 다른 줄이 지워지거나(연식 바꾼 줄을 표시) 연식만 바뀌고 "삭제"로 기록되거나 말없이 빠짐 ── */
+function emDotOf(row){ var raw=String(row&&row.dot!=null?row.dot:'').trim(); var dd=null; try{ dd=stkDotNorm(raw); }catch(e){} if(!dd||dd.bad)return {raw:raw,v:raw}; return {raw:raw,v:(dd.v||'DOT누락')}; }
+function emDelConflicts(snap,buf){ var out=[]; var D=(typeof tgEmDel!=='undefined'&&tgEmDel)||{}; var keys=Object.keys(D); if(!keys.length||!snap||!buf)return out; var snapKey={};
+  for(var i=0;i<buf.length;i++){ var a=snap[i], b=buf[i]; if(!a||!b||b._new)continue; var av=String(a.dot==null?'':a.dot); snapKey[a.pid+'|'+av]=1; var bd=emDotOf(b); if(av===bd.v)continue;
+    if(D[a.pid+'|'+av])out.push({row:i,msg:(i+1)+'행: 삭제표시한 줄의 연식을 '+av+' → '+(bd.raw||'빈칸')+'(으)로 바꿨어요'});
+    else if(D[b.pid+'|'+bd.raw]||D[b.pid+'|'+bd.v])out.push({row:i,msg:(i+1)+'행: 연식을 '+(bd.raw||'빈칸')+'(으)로 바꿨는데 같은 상품의 삭제표시된 '+bd.v+' 줄과 겹쳐요'}); }
+  keys.forEach(function(k){ if(!snapKey[k]){ var m=D[k]; out.push({row:null,msg:'삭제표시 "'+((m&&m.label)||k)+'" — 연식을 바꾼 뒤에 표시해서 어느 줄인지 확실하지 않아요'}); } });
+  return out; }
+/* ── 편집모드 키보드 ── */
+function emPage(){ try{ var tb=document.getElementById('stk-rtTable'); var w=tb&&(tb.closest('.stk-rtwrap')||tb.parentElement); var td=tb&&tb.querySelector('td[data-emr]'); var rh=(td&&td.getBoundingClientRect().height)||26; return Math.max(1,Math.floor(((w&&w.clientHeight)||600)/rh)-1); }catch(e){ return 20; } }
+function emKey(e,t){
+  var ime=document.getElementById('tg-em-ime'); var nav=navOf(e); var comp=(e.isComposing||e.keyCode===229||K.composing);
+  var etd=(t&&t.getAttribute&&t.getAttribute('data-emr')!=null&&t.getAttribute('contenteditable')==='true')?t:null;
+  if(etd){ if(comp){ if(nav&&(nav.k==='Enter'||nav.k==='Tab')){ setPend(nav,etd); e.stopImmediatePropagation(); } return; }
+    if(consumePend(e,nav))return;
+    if(K.emEdit===etd&&!e.shiftKey&&(e.key==='ArrowUp'||e.key==='ArrowDown')){ e.preventDefault(); e.stopImmediatePropagation(); if(e.key==='ArrowUp')caretStart(etd); else caretEnd(etd); }
+    return; }
+  if(ime&&t===ime&&typeof _tgEmImeTyping!=='undefined'&&_tgEmImeTyping){
+    if(comp){ if(nav){ setPend(nav,ime); e.stopImmediatePropagation(); } return; }
+    if(consumePend(e,nav))return;
+    if(e.key==='F2'){ e.preventDefault(); e.stopImmediatePropagation(); var r0=_tgEmImeR,c0=_tgEmImeC,val=ime.value; try{ tgEmImeCommit(false,null); tgEmEditCell(r0,c0,null); var td0=tgEmTd(r0,c0); if(td0&&td0.getAttribute('contenteditable')==='true'){ td0.textContent=val; caretEnd(td0); K.emEdit=td0; } }catch(er){} return; }
+    return; }
+  if(typeof tgEmSel==='undefined'||!tgEmSel)return;
+  if(t&&t!==ime&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'||t.isContentEditable))return;
+  if(comp)return;
+  if(consumePend(e,nav))return;
+  var k=e.key, ctrl=(e.ctrlKey||e.metaKey), BIG=1000000000;
+  var stop=function(){ e.preventDefault(); e.stopImmediatePropagation(); };
+  if(k==='Enter'&&!ctrl&&!e.altKey){ stop(); if(e.shiftKey)tgEmMove(-1,0); else tgEmEditCell(tgEmSel.r1,tgEmSel.c1,null); return; }
+  if(k==='F2'){ stop(); tgEmEditCell(tgEmSel.r1,tgEmSel.c1,null); return; }
+  if(k==='Escape'){ stop(); var f=(typeof tgEmFocus!=='undefined'&&tgEmFocus)||[tgEmSel.r1,tgEmSel.c1]; tgEmSetSel(f,f); tgEmPaintSel(); return; }
+  if(k==='Home'||k==='End'){ stop(); if(ctrl)tgEmMove(k==='Home'?-BIG:BIG,k==='Home'?-BIG:BIG,e.shiftKey); else tgEmMove(0,k==='Home'?-BIG:BIG,e.shiftKey); return; }
+  if(k==='PageUp'||k==='PageDown'){ stop(); tgEmMove((k==='PageUp'?-1:1)*emPage(),0,e.shiftKey); return; }
+  if(ctrl&&(k==='ArrowUp'||k==='ArrowDown'||k==='ArrowLeft'||k==='ArrowRight')){ stop(); tgEmMove(k==='ArrowUp'?-BIG:(k==='ArrowDown'?BIG:0),k==='ArrowLeft'?-BIG:(k==='ArrowRight'?BIG:0),e.shiftKey); return; }
+  if(ctrl&&String(k||'').toLowerCase()==='y'){ stop(); return; } }
+/* ── 감싸기·이벤트 설치 ── */
+function install(){
+  if(window._kbd1207in)return; if(typeof stkRtSaveFieldLight!=='function'||typeof stkRenderTable!=='function'){ setTimeout(install,300); return; } window._kbd1207in=true;
+  css();
+  var SF0=stkRtSaveFieldLight;
+  stkRtSaveFieldLight=async function(pid,dot,field,nv,old,td){
+    if(field==='dot')return await saveDot(pid,dot,nv,old,td);
+    if(['cat','source','br','name','code','size','ply','spec'].indexOf(field)>=0){
+      var v=String(nv==null?'':nv).trim();
+      if((field==='br'||field==='size')&&v===''){ if(td)td.textContent=old; T((field==='br'?'제조사(브랜드)':'사이즈')+'는 비울 수 없어요 — 저장 안 함'); return false; }
+      if(K.splitText){ var p=(stkP||[]).find(function(x){ return String(x.id)===String(pid); });
+        var rd=(K.jobRowDot!=null)?K.jobRowDot:((td&&td.parentElement&&td.parentElement.getAttribute('data-dot'))||dot);
+        var dk0=dk(rd), ds={}; if(p)(p.lots||[]).forEach(function(l){ ds[dk(l.dot)]=1; });
+        if(p&&Object.keys(ds).length>1&&ds[dk0]){
+          if(typeof stkLocked!=='undefined'&&stkLocked&&!stkIsAdmin()){ if(td)td.textContent=old; T('🔒 잠겨 있어요 — 관리자만 해제 가능'); return false; }
+          if(!stkCanInline()){ if(td)td.textContent=old; T('재고 수정 권한이 없습니다 (관리자에게 요청)'); return false; }
+          var vv=v; if(field==='size'&&typeof stkNormSize==='function')vv=stkNormSize(v);
+          var curV={cat:p.cat,source:p.source,br:p.br,name:p.name,code:p.code,size:p.size,ply:p.ply,spec:p.spec}[field]; if(String(curV==null?'':curV)===String(vv)){ if(td)td.textContent=vv; return true; }
+          if(['br','name','code','size','ply'].indexOf(field)>=0){ var dup=stkDupProduct(p,field,vv,(dk0==='DOT누락'?'':dk0)); if(dup&&!confirm('같은 연식의 같은 상품이 이미 있습니다:'+NL+dup+NL+NL+'그래도 바꿀까요? (재고표에 같은 상품·같은 연식이 두 줄이 됩니다)')){ if(td)td.textContent=old; return false; } }
+          if(field==='cat'&&vv&&typeof stkCategories!=='undefined'&&stkCategories.indexOf(vv)<0){ stkCategories.push(vv); try{ saveCategories(stkCategories); }catch(e){} }
+          var nid=await stkRtSplitRow(p,dk0,field,vv,true);
+          if(!nid){ if(td)td.textContent=old; return false; }
+          if(td&&String(vv)!==String(nv))td.textContent=vv;
+          try{ stkRenderTable(); }catch(e){}
+          return true; } } }
+    return await SF0.apply(this,arguments); };
+  window.stkRtSaveFieldLight=stkRtSaveFieldLight;
+  if(typeof stkRtSplitRow==='function'){ var SP0=stkRtSplitRow;
+    stkRtSplitRow=async function(p,rowDot,field,nv,pre){ var oldId=p&&p.id; var r=await SP0.apply(this,arguments);
+      if(r&&oldId!=null){ try{ var d=dk(rowDot), np=(stkP||[]).find(function(x){ return String(x.id)===String(r); }); addRemap(oldId,d,r,d);
+        rowsFor(oldId,d).forEach(function(tr){ tr.setAttribute('data-pid',r); [].forEach.call(tr.querySelectorAll('[data-pid]'),function(c){ c.setAttribute('data-pid',r); }); });
+        RR().forEach(function(x){ if(x&&x.p&&String(x.p.id)===String(oldId)&&dk(x.dot)===d&&np)x.p=np; });
+        (typeof stkLogRows!=='undefined'&&stkLogRows||[]).forEach(function(g){ if(String(g.product_id)===String(oldId)&&nd(g.dot)===nd(d))g.product_id=r; }); }catch(e){} }
+      return r; };
+    window.stkRtSplitRow=stkRtSplitRow; }
+  var RT0=stkRenderTable;
+  stkRenderTable=function(){ if(K.rer)return RT0.apply(this,arguments); var st=snapActive(document.activeElement);
+    K.rer=true; var out; try{ out=RT0.apply(this,arguments); }finally{ K.rer=false; }
+    if(st){ try{ restoreActive(st); }catch(e){} }
+    return out; };
+  window.stkRenderTable=stkRenderTable;
+  /* 칸을 고른 채 마우스 휠로 멀리 가도 줄이 그려지게(원래는 칸에 커서가 있으면 안 그려 빈 화면) — 고른 칸·치던 글자는 그대로 */
+  if(typeof stkRtVirtRender==='function'){ var VR0=stkRtVirtRender;
+    stkRtVirtRender=function(force){ var V=(typeof STK_RTV!=='undefined')?STK_RTV:null, ae=document.activeElement;
+      if(force||K.rer||K.composing||coarse()||!V||!V.el||!V.wrap||!V.R||!ae||!V.el.contains(ae)||!(isRt(ae)||isNew(ae))||V.pendingIdx>=0)return VR0.apply(this,arguments);   /* 폰(손가락 화면)은 원래대로 — 입력 중 다시 그리면 키보드가 흔들림 */
+      var n=V.R.length, rowH=V.rowH||26, bf=V.buf||0, vis=Math.ceil((V.wrap.clientHeight||600)/rowH)+1;
+      var first=Math.max(0,Math.floor((V.wrap.scrollTop||0)/rowH)-bf), last=Math.min(n,first+vis+bf*2);
+      if(first===V.from&&last===V.to)return;
+      var st=snapActive(ae), out; K.rer=true; try{ out=VR0.call(this,true); }finally{ K.rer=false; }
+      if(st){ try{ restoreActive(st); }catch(e){} }
+      return out; };
+    window.stkRtVirtRender=stkRtVirtRender; }
+  if(typeof stkDupProduct==='function'){ var DP0=stkDupProduct;
+    stkDupProduct=function(p,field,v,dot){ var r=DP0.apply(this,arguments); if(r)return r;
+      try{ var k={br:p.br,name:p.name,code:p.code||'',size:p.size,ply:p.ply||''}; k[field]=(v==null?'':v); var dv=(dot==null||dot==='DOT누락')?'':String(dot).trim(); var sk=szKey(k.size), pk=plyKey(k.ply);
+        var hit=(stkP||[]).find(function(x){ if(x.id===p.id)return false; if(!(x.br===k.br&&(x.name||'')===(k.name||'')&&(x.code||'')===(k.code||'')))return false; if(szKey(x.size)!==sk||plyKey(x.ply)!==pk)return false; var xl=(x.lots||[]); if(!xl.length)return !dv; return xl.some(function(l){ return String(l.dot==null?'':l.dot).trim()===dv; }); });
+        if(hit)return hit.br+' '+hit.name+(hit.code?' ['+hit.code+']':'')+' '+hit.size+(hit.ply?' '+hit.ply:'')+' '+(dv||'DOT누락')+'년식 (재고 '+((typeof stkTq==='function')?stkTq(hit):'?')+'개 · 사이즈·P수 적는 법만 다름)'; }catch(e){}
+      return r; };
+    window.stkDupProduct=stkDupProduct; }
+  if(typeof tgEmDiff==='function'){ var DF0=tgEmDiff;
+    tgEmDiff=function(snap,buf){ var d=DF0.apply(this,arguments);
+      try{ var cf=emDelConflicts(snap,buf); d.kbdBlock=cf; cf.forEach(function(c){ if(c.row==null)return; d.lots=(d.lots||[]).filter(function(x){ return !(x.row===c.row&&x.field==='dot'); }); d.errs.push({row:c.row,field:'dot',msg:c.msg+' — 저장 안 함(삭제표시를 풀거나 연식을 되돌린 뒤 저장)'}); }); }catch(e){}
+      try{ var dl=(d.lots||[]).filter(function(x){ return x.field==='dot'; }); if(!dl.length)return d; var bad={};
+        dl.forEach(function(x){ var nb=nd(x.after), self=nd(x.dot0), occ={};
+          for(var i=0;i<snap.length;i++){ if(i===x.row)continue; var a=snap[i], b=buf[i]; if(!a||!b||b._new)continue; if(String(b.pid)!==String(x.pid))continue; occ[nd(a.dot)]=1; }
+          var p=(typeof stkP!=='undefined'&&stkP||[]).find(function(q){ return String(q.id)===String(x.pid); }); (p&&p.lots||[]).forEach(function(l){ var ld=nd(l.dot); if(ld!==self)occ[ld]=1; });
+          dl.forEach(function(y){ if(y!==x&&String(y.pid)===String(x.pid)&&nd(y.after)===nb)occ[nb]=1; });
+          if(occ[nb])bad[x.row]=(nb||'DOT누락'); });
+        var ks=Object.keys(bad); if(!ks.length)return d;
+        d.lots=d.lots.filter(function(x){ return !(x.field==='dot'&&(String(x.row) in bad)); });
+        ks.forEach(function(ri){ d.errs.push({row:+ri,field:'dot',msg:(+ri+1)+'행 연식 '+bad[ri]+' — 같은 상품에 이미 이 연식 줄이 있어 합쳐지므로 저장 안 함 (맞바꾸려면 한 줄을 먼저 다른 연식으로 저장한 뒤 차례로)'}); }); }catch(e){}
+      return d; };
+    window.tgEmDiff=tgEmDiff; }
+  if(typeof tgEmEditCell==='function'){ var EC0=tgEmEditCell;
+    tgEmEditCell=function(vi,ci,initial){ var was=false; try{ var t0=tgEmTd(vi,ci); was=!!(t0&&t0.getAttribute('contenteditable')==='true'); }catch(e){} var r=EC0.apply(this,arguments); try{ if(initial==null&&!was){ var td=tgEmTd(vi,ci); if(td&&td.getAttribute('contenteditable')==='true'){ caretEnd(td); K.emEdit=td; } } }catch(e){} return r; };
+    window.tgEmEditCell=tgEmEditCell; }
+  if(typeof tgEmEnsureBar==='function'){ var EB0=tgEmEnsureBar;
+    tgEmEnsureBar=function(){ var r=EB0.apply(this,arguments); try{ var bar=document.getElementById('tg-em-bar'); var sp=bar&&bar.querySelector('span'); if(sp&&!sp._kbd){ sp._kbd=true; sp.textContent='클릭 후 바로 타이핑 · F2·Enter·두 번 클릭=칸 안 고치기(커서 끝) · Enter/Tab/화살표 이동 · Esc=취소 · 드래그=범위 · Ctrl+C/V=엑셀 복붙 · Delete=지우기 · Ctrl+Z=되돌리기 · 빈칸=자동계산'; } }catch(e){} return r; };
+    window.tgEmEnsureBar=tgEmEnsureBar; }
+  if(typeof tgEmSaveAll==='function'){ var SA0=tgEmSaveAll;
+    tgEmSaveAll=async function(){ try{ if(!(typeof tgEmSaving!=='undefined'&&tgEmSaving)&&typeof tgEmBuf!=='undefined'&&tgEmBuf){ var cf=emDelConflicts(tgEmSnap,tgEmBuf);
+        if(cf.length){ try{ tgEmUpdateCnt(); }catch(e){} alert('⚠ 저장하지 않았어요 — 삭제표시(🗑)와 연식 바꾸기가 겹쳐요:'+NL+NL+cf.map(function(c){ return '· '+c.msg; }).join(NL)+NL+NL+'이대로 저장하면 다른 줄이 지워지거나, 지운다고 해 놓고 연식만 바뀔 수 있어요.'+NL+'삭제표시를 풀거나 연식을 원래대로 돌린 뒤 다시 저장해 주세요. (삭제를 먼저 저장하고 나서 연식을 바꾸면 돼요)'); return; } } }catch(e){}
+      return await SA0.apply(this,arguments); };
+    window.tgEmSaveAll=tgEmSaveAll; }
+  window.addEventListener('change',function(e){ if(!(typeof tgEmOn!=='undefined'&&tgEmOn))return; var cb=e.target&&e.target.closest&&e.target.closest('input[data-emdel]'); if(!cb||!cb.checked)return;
+    try{ var vi=+cb.getAttribute('data-emdel'), bi=(tgEmView&&tgEmView[vi]!=null)?tgEmView[vi]:vi, b=tgEmBuf&&tgEmBuf[bi], a=tgEmSnap&&tgEmSnap[bi]; if(!a||!b||b._new)return;
+      var av=String(a.dot==null?'':a.dot), bd=emDotOf(b), why='';
+      if(av!==bd.v)why='이 줄은 연식을 '+av+' → '+(bd.raw||'빈칸')+'(으)로 바꾼 상태예요. 연식을 원래대로('+av+') 돌린 뒤 삭제표시해 주세요';
+      else { for(var i=0;i<tgEmBuf.length;i++){ if(i===bi)continue; var b2=tgEmBuf[i], a2=tgEmSnap[i]; if(!b2||!a2||b2._new||String(b2.pid)!==String(b.pid))continue; var d2=emDotOf(b2); if(d2.v===bd.v&&String(a2.dot)!==bd.v){ why='같은 상품의 다른 줄('+String(a2.dot)+')을 '+bd.v+'(으)로 바꾼 상태라 어느 줄을 지울지 헷갈려요. 그 줄 연식을 먼저 되돌려 주세요'; break; } } }
+      if(!why)return; e.stopImmediatePropagation(); cb.checked=false; T('삭제표시 안 함 — '+why); }catch(er){} },true);
+  if(typeof tgEmStart==='function'){ var TS0=tgEmStart;
+    tgEmStart=async function(){ var ae=document.activeElement; if(isRt(ae)){ try{ ae.blur(); }catch(e){} } if(K.qn>0){ T('재고표 칸 저장이 끝나면 편집모드를 열어요…'); try{ await K.q; }catch(e){} } return await TS0.apply(this,arguments); };
+    window.tgEmStart=tgEmStart; }
+  window.stkRtSaveBulkNew=stkRtSaveBulkNew=kbdSaveBulkNew;
+  window.addEventListener('keydown',function(e){ if(K.synth)return; var t=e.target; if(isRt(t))return rtKey(e,t); if(isNew(t))return newKey(e,t); if(typeof tgEmOn!=='undefined'&&tgEmOn)return emKey(e,t); },true);
+  window.addEventListener('focusin',function(e){ var t=e.target;
+    if(isNew(t)){ t._kbdOld=t.getAttribute('data-empty')?'':t.textContent; return; }
+    if(!isRt(t)||K.restoring)return;
+    if(K.keep&&K.keep.td===t){ var kp=K.keep; K.keep=null; setTimeout(function(){ if(document.activeElement===t){ setMode(t,kp.mode||'sel'); if(kp.mode&&kp.mode!=='sel')setCaret(t,kp.caret); } },0); return; }
+    K.keep=null; setMode(t,'sel'); },true);
+  window.addEventListener('focusout',function(e){ var t=e.target;
+    if(isRt(t)){ if(K.rer){ e.stopImmediatePropagation(); return; }
+      var nv=t.textContent.trim(), old=t.getAttribute('data-old')||''; var wb=false; try{ wb=!document.hasFocus(); }catch(er){}
+      if(nv!==old)commitHere(t);
+      if(wb&&K.cell===t)K.keep={td:t,mode:K.mode,caret:getCaret(t)}; else unsetMode(t);
+      return; }
+    if(isNew(t)&&K.rer){ e.stopImmediatePropagation(); } },true);
+  window.addEventListener('input',function(e){ var t=e.target; if(isRt(t)&&K.cell===t&&K.mode==='sel')setMode(t,'type'); },true);
+  window.addEventListener('compositionstart',function(e){ K.composing=true; var t=e.target; if(isRt(t)&&K.cell===t&&K.mode==='sel')setMode(t,'type'); },true);
+  window.addEventListener('compositionend',function(){ K.composing=false; if(K.pend){ var p=K.pend; clearTimeout(K.pendT); K.pendT=setTimeout(function(){ runPend(p); },0); } },true);
+  window.addEventListener('beforeinput',function(e){ var t=tdOf(e.target); if(!isRt(t)&&!isNew(t))return; var it=String(e.inputType||''); if(it==='historyUndo'||it==='historyRedo'||it.indexOf('format')===0||it==='insertFromDrop'||it==='deleteByDrag'||it==='insertParagraph'||it==='insertLineBreak')e.preventDefault(); },true);
+  window.addEventListener('drop',function(e){ var t=tdOf(e.target); if(isRt(t)||isNew(t)){ e.preventDefault(); e.stopImmediatePropagation(); T('끌어다 놓기는 안 돼요 — 복사(Ctrl+C)·붙여넣기(Ctrl+V)를 써 주세요'); } },true);
+  window.addEventListener('paste',function(e){ var td=tdOf(e.target); if(!isRt(td))return; e.preventDefault(); e.stopImmediatePropagation();
+    var cd=e.clipboardData||window.clipboardData; var txt=(cd&&(cd.getData('text/plain')||cd.getData('text')))||''; txt=txt.split(CR).join(''); if(txt.slice(-1)===NL)txt=txt.slice(0,-1);
+    if(txt.indexOf(NL)>=0||txt.indexOf(TAB)>=0){ T('여러 칸이 복사돼 있어요 — 재고표에는 한 칸씩만 붙여 넣어요 (여러 칸은 ✏️편집모드에서). 아무것도 안 바꿨어요'); return; }
+    txt=txt.trim(); if(!txt)return;
+    if(K.cell!==td||K.mode==='sel'){ td.textContent=txt; td._stkTyped=true; commitHere(td); setMode(td,'sel'); selectAll(td); }
+    else { try{ document.execCommand('insertText',false,txt); }catch(er){} } },true);
+  window.addEventListener('cut',function(e){ var td=tdOf(e.target); if(!isRt(td)||K.cell!==td||K.mode!=='sel')return; var cd=e.clipboardData; if(!cd)return; e.preventDefault(); e.stopImmediatePropagation(); try{ cd.setData('text/plain',td.textContent); }catch(er){} if(noClear(td)){ T('수량·연식 칸은 잘라내지 않고 복사만 했어요'); return; } clearCommit(td); },true);
+  window.addEventListener('mousedown',function(e){ if(e.button!==0||coarse())return; var td=tdOf(e.target); if(!isRt(td))return; if(document.activeElement===td){ if(K.mode==='sel'&&!e.shiftKey&&e.detail<2)e.preventDefault(); else if(K.mode==='type')setMode(td,'edit'); } },true);
+  window.addEventListener('dblclick',function(e){ var td=tdOf(e.target); if(!isRt(td))return; if(document.activeElement!==td){ try{ td.focus(); }catch(er){} } setMode(td,'edit'); var done=false; try{ if(document.caretRangeFromPoint){ var rg=document.caretRangeFromPoint(e.clientX,e.clientY); if(rg&&td.contains(rg.startContainer)){ var s=window.getSelection(); s.removeAllRanges(); s.addRange(rg); done=true; } } }catch(er){} if(!done)caretEnd(td); e.preventDefault(); },true);
+  window.addEventListener('beforeunload',function(e){ var ae=document.activeElement; var typing=isRt(ae)&&ae.textContent.trim()!==(ae.getAttribute('data-old')||''); if(K.qn>0||typing){ e.preventDefault(); e.returnValue=''; } });
+}
+function snapActive(ae){
+  if(isRt(ae)){ var tr=ae.parentElement; return {kind:'rt',pid:ae.getAttribute('data-pid'),rdot:dk((tr&&tr.getAttribute('data-dot'))||ae.getAttribute('data-dot')),field:ae.getAttribute('data-field'),text:ae.textContent,old:ae.getAttribute('data-old')||'',mode:(K.cell===ae?K.mode:'sel'),caret:getCaret(ae),seq:K.seq}; }
+  if(isNew(ae))return {kind:'new',row:ae.getAttribute('data-newrow'),field:ae.getAttribute('data-newfield'),text:ae.textContent,caret:getCaret(ae),old:ae._kbdOld};
+  return null; }
+/* 가상 표에서 고른 줄이 그려진 범위 밖이면 그 줄 하나만 제자리(빈 칸 사이)에 끼워 둠 — 화면은 그대로, 커서·키보드는 그 칸에 */
+function keepRow(ix){ try{ var V=STK_RTV, b=document.getElementById('stk-rtBody'); if(!V||!b||!V.rowHtml||!V.R||!V.R[ix])return false; if(ix>=V.from&&ix<V.to)return false;
+  var rowH=V.rowH||26, n=V.R.length, sp=[].filter.call(b.children,function(x){ return x.classList&&x.classList.contains('stk-vspace'); }), spacer=null, a=0, c=0;
+  if(ix<V.from){ spacer=sp[0]; a=ix; c=V.from-ix-1; } else { spacer=sp[sp.length-1]; a=ix-V.to; c=n-ix-1; }
+  if(!spacer)return false;
+  var mk=function(m){ return m>0?'<tr class="stk-vspace" style="height:'+(m*rowH)+'px"><td colspan="'+V.ncol+'" style="padding:0;border:0"></td></tr>':''; };
+  var box=document.createElement('tbody'); box.innerHTML=mk(a)+V.rowHtml(V.R[ix])+mk(c);
+  while(box.firstChild)b.insertBefore(box.firstChild,spacer); b.removeChild(spacer); return true; }catch(e){ return false; } }
+function restoreActive(st){
+  if(st.kind==='rt'){ var r=resolve(st.pid,st.rdot,st.seq); var td=cellFor(r.pid,r.dot,st.field);
+    if(!td){ var ix=rIndex(r.pid,r.dot); if(ix>=0){ if(keepRow(ix))td=cellFor(r.pid,r.dot,st.field); if(!td){ K.rer=true; try{ stkRtVirtEnsure(ix); }catch(e){} K.rer=false; td=cellFor(r.pid,r.dot,st.field); } } }
+    var typed=!!(st.mode&&st.mode!=='sel');
+    if(!td){ if(typed&&st.text.trim()!==st.old){ var j={pid:r.pid,rdot:r.dot,field:st.field,nv:st.text.trim(),old:st.old,seq:++K.seq}; K.last[j.pid+'|'+j.rdot+'|'+j.field]=j.seq; enqueue(j); T('입력하던 칸이 표에서 안 보이게 돼서 바로 저장했어요'); } K.cell=null; K.mode=null; return; }
+    K.restoring=true; try{ td.focus({preventScroll:true}); }catch(e){} K.restoring=false;
+    if(typed){ td.setAttribute('data-old',st.old); if(td.textContent!==st.text)td.textContent=st.text; td._stkTyped=true; setMode(td,st.mode); setCaret(td,st.caret); }
+    else { setMode(td,'sel'); selectAll(td); }
+    return; }
+  if(st.kind==='new'){ var nt=document.querySelector('#stk-rtTable td.rt-newed[data-newrow="'+st.row+'"][data-newfield="'+st.field+'"]'); if(!nt)return;
+    try{ nt.focus({preventScroll:true}); }catch(e){} if(nt.textContent!==st.text){ nt.textContent=st.text; nt.removeAttribute('data-empty'); nt.style.color=''; } nt._kbdOld=st.old; setCaret(nt,st.caret); } }
+/* ── 추가 줄 등록 — 숫자 1,234·12만 · 연식 26→2026 · 금액·글자가 다르면 다른 상품 · 제조사·사이즈 빠진 줄은 알림 ── */
+async function kbdSaveBulkNew(){
+  if(!stkCanInline())return; if(!stkEditGuard())return;
+  var ae=document.activeElement; if(isNew(ae)){ try{ ae.blur(); }catch(e){} }
+  var trs=[].slice.call(document.querySelectorAll('#stk-rtTable tr.stk-newrow')); if(!trs.length)return;
+  var F=['cat','source','br','name','code','size','ply','spec','dot','cost','real_cost','discount_rate','fprice','qty'];
+  var items=[], bad=[];
+  trs.forEach(function(tr,ti){
+    var v=function(f){ var c=tr.querySelector('td.rt-newed[data-newfield="'+f+'"]'); if(!c||c.getAttribute('data-empty'))return ''; return c.textContent.trim(); };
+    var any=F.some(function(f){ return v(f)!==''; }); if(!any)return;
+    var nm=(ti+1)+'번째 줄';
+    var br=v('br'), size=v('size');
+    if(!br||!size){ bad.push(nm+': '+(!br?'제조사':'')+(!br&&!size?'·':'')+(!size?'사이즈':'')+' 칸이 비어 있어요'); return; }
+    var num=function(f,o,lab){ var s=v(f); if(s==='')return null; var r=stkNumParse(s,o||{min:0}); if(r.bad){ bad.push(nm+': '+lab+' "'+s+'" 숫자로 못 읽어요'); return null; } return r.v; };
+    var dRaw=v('dot'), dn=stkDotNorm(dRaw); if(dn.bad)bad.push(nm+': 생산년도 "'+dRaw+'" — 2026 또는 26처럼 적어 주세요');
+    items.push({ti:ti,cat:v('cat')||'일반',source:v('source'),br:br,name:v('name'),code:v('code'),size:size,ply:v('ply'),spec:v('spec'),dot:(dn.bad?'':(dn.v||'')),
+      cost:num('cost',null,'원가'),real_cost:num('real_cost',null,'실원가'),discount_rate:num('discount_rate',{dec:true,min:0,max:100},'할인율'),fprice:num('fprice',null,'공장도가'),qty:(num('qty',{min:0,int:true},'수량')||0)}); });
+  var seen={};
+  items.forEach(function(r){ r._size=stkNormSize(r.size); r._fname=r.name||(r.code||'(이름미정)');
+    r._key=[r.source,r.br,r._fname,r.code,r._size,r.ply,r.cat,r.spec,r.cost,r.real_cost,r.discount_rate,r.fprice].map(function(x){ return String(x==null?'':x); }).join('|');
+    /* (12/7 다시 확인) 같은 타이어 = 제조사·제품정보·제품번호·사이즈(80 생략=80)·P수(빈칸=4P) — 금액·분류·출처·세부정보는 상품을 가르지 않음. 같은 타이어·같은 연식이 두 줄이면 둘 다 만들지 않음(원래는 금액만 달라도 두 상품이 생김) */
+    var up=function(x){ return String(x==null?'':x).toUpperCase().split(' ').join(''); };
+    var kd=[up(r.br),up(r._fname),up(r.code),szKey(r._size),plyKey(r.ply)].join('|')+'#'+(r.dot||''); if(seen[kd]!=null)bad.push((r.ti+1)+'번째 줄: '+(seen[kd]+1)+'번째 줄과 같은 타이어·같은 연식이에요(사이즈·P수를 다르게 적었거나 금액·분류만 다른 것도 같은 타이어) — 합치지도, 둘 다 만들지도 않아요. 한 줄로 고치거나 하나를 지워 주세요'); else seen[kd]=r.ti; });
+  if(bad.length){ alert('⚠ 등록하지 않았어요 — 아래를 고친 뒤 다시 [등록]을 눌러 주세요 (적은 칸은 그대로 있어요):'+NL+NL+bad.join(NL)); return; }
+  if(!items.length){ T('브랜드·사이즈가 있는 행이 없습니다'); return; }
+  if(!confirm(items.length+'개 행을 등록할까요?'))return;
+  var ok=0,fail=0,failRows=[],okRows=[],pidCache={};
+  try{
+    for(var i=0;i<items.length;i++){ var r=items[i];
+      try{ var pid=pidCache[r._key];
+        if(!pid){ var payload={brand:r.br,name:r._fname,code:r.code||'',size:r._size,category:r.cat,ply:r.ply||'',spec:r.spec||'',factory_price:(r.fprice||null),source:r.source||'',cost:(r.cost||null),real_cost:(r.real_cost||null),discount_rate:(r.discount_rate==null?null:(r.discount_rate||null))};
+          var ins=await sb.from('stock_products').insert(payload).select();
+          if(ins.error){ var em=String(ins.error.message||''); if(em.indexOf('ply')>=0||em.indexOf('spec')>=0||em.indexOf('factory_price')>=0||em.toLowerCase().indexOf('column')>=0){ if(!window._stkColWarned){ window._stkColWarned=true; T('⚠️ DB에 P수·재원·공장도가 컬럼이 없어 기본정보만 등록합니다.'); } ins=await sb.from('stock_products').insert({brand:r.br,name:r._fname,code:r.code||'',size:r._size,category:r.cat}).select(); } if(ins.error)throw ins.error; }
+          pid=ins.data&&ins.data[0]&&ins.data[0].id; if(!pid)throw new Error('상품 생성 후 ID 없음'); pidCache[r._key]=pid; }
+        var lr=await sb.from('stock_lots').insert({product_id:pid,dot:r.dot||'',qty:r.qty,loc:'U'}); if(lr.error)throw new Error('lot: '+lr.error.message);
+        await stkLog('➕상품추가',r.br+' '+r._fname+(r.code?' ['+r.code+']':'')+' '+r._size+(r.ply?' '+r.ply:'')+(r.dot?' '+r.dot+'년식':'')+' '+r.qty+'개',{product_id:pid,dot:r.dot||'',qty:r.qty,to_loc:'U'});
+        ok++; okRows.push(pid);
+      }catch(rowErr){ fail++; failRows.push((r.ti+1)+'번째 줄: '+r.br+' '+r._fname+' '+r._size+' — '+((rowErr&&rowErr.message)||rowErr)); }
+    }
+    stkJustAdded={}; okRows.forEach(function(p){ stkJustAdded[p]=1; });
+    await stkLog('➕일괄등록','붙여넣기 '+ok+'행 등록'+(fail?' / '+fail+'행 실패':''),{qty:ok});
+  }catch(e){ T('등록 중 오류: '+((e&&e.message)||e)+' — 지금까지 '+ok+'건'); }
+  var zeroCnt=items.filter(function(r){ return (parseInt(r.qty)||0)<=0; }).length;
+  stkRtAdding=false; stkRtAddingCount=1;
+  await stkLoad(); try{ await stkLoadLogTab(); }catch(e){}
+  stkRenderTable();
+  try{ var hl=document.querySelector('#stk-rtTable tr.stk-justadded'); if(hl&&hl.scrollIntoView)hl.scrollIntoView({block:'center'}); }catch(e){}
+  if(fail)alert('⚠ '+fail+'행이 저장되지 않았습니다:'+NL+NL+failRows.join(NL)+NL+NL+'이 행들은 다시 입력해 주세요.');
+  T('✓ '+ok+'행 등록'+(fail?' / '+fail+'행 실패':'')+(zeroCnt?' (수량 0 '+zeroCnt+'행)':'')); }
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){ setTimeout(install,0); }); else setTimeout(install,0);
+})();
+/* ▲KBD1207 */
+/* ▼KDW1207 (12/7 호준님 「경동 로그아웃된 이유」 → 확인해 보니 로그아웃이 아니었음 · 「전부 다 하나씩 클리어해서 정본에 바로 적용」)
+   실제(12/7 21:30 수집기 상태 보기 ?diag=1): 수집기의 마지막 경동 로그인은 11/1 00:01 · 그 뒤 5주 넘게 같은 로그인으로 5분 수집이 계속 됨(21:26 정상 · 마지막 오류 없음)
+   → 12/7 오후 물품상세 「404」는 다시 로그인하지 않았는데도 다시 열림 = 로그인 끊김이 아니라 경동 쪽 일시 오류로 보임
+   KDA1207 창 글 「경동 로그인이 잠깐 끊겼어요 … 수집기가 5분마다 다시 로그인하면 열려요」는 틀린 말이라 바로잡음(KDA1207 덩어리는 그대로 두고 그린 뒤 글만 고침):
+   · 머리 글: 「경동이 이 송장 물품상세를 지금 안 줬어요 — 경동이 「404」로 답했어요」
+   · 5분 수집 상태 한 줄(경동 송장 표의 마지막 수집 시각, 1분에 한 번만 읽음): 12분 안이면 「수집기 경동 로그인은 살아 있어요(로그인 끊김 아님)」,
+     넘으면 「n분째 새 자료 없음 — 로그인이 끊겼을 수 있어요(쉬는 날이면 원래 없음) · [지금 최신화]」
+   · 1분마다 자동 다시 읽기·수집기 원래 답(작은 글씨)은 그대로 */
+(function(){
+  if(window.__KDW1207)return; window.__KDW1207=true;
+  var W=window.KDW1207={at:0,mins:null,none:false,err:'',busy:null,fixed:0};
+  var stat=function(){ if(W.busy)return W.busy; if(W.at&&Date.now()-W.at<60000)return Promise.resolve();
+    W.busy=(async function(){ try{ var c=(typeof sbKd!=='undefined'&&sbKd)?sbKd:sb; var q=await c.from('kd_waybills').select('fetched_at').order('fetched_at',{ascending:false}).limit(1); if(q.error)throw q.error;
+        var t=(q.data&&q.data[0])?Date.parse(q.data[0].fetched_at):0; W.none=!t; W.mins=t?Math.max(0,Math.round((Date.now()-t)/60000)):null; W.err=''; }
+      catch(e){ W.err=String(e&&e.message||e).slice(0,80); W.mins=null; }
+      W.at=Date.now(); W.busy=null; })();
+    return W.busy; };
+  var stHtml=function(){ if(W.err)return '5분 수집 상태를 못 읽었어요('+esc(W.err)+')';
+    if(W.none)return '경동 송장 표에 수집 기록이 없어요';
+    if(W.mins==null)return '5분 수집 상태 확인 중…';
+    if(W.mins<=12)return '✅ <b>5분 수집은 '+(W.mins?W.mins+'분 전':'방금')+'에도 정상</b> — 수집기 경동 로그인은 살아 있어요(로그인 끊김 아님 · 경동 쪽 일시 오류로 보여요)';
+    return '⚠ <b>5분 수집으로 새로 받은 자료가 '+W.mins+'분째 없어요</b> — 경동 로그인이 끊겼을 수 있어요(쉬는 날이면 원래 없음). 경동택배방 [지금 최신화]를 눌러 그 결과를 봐 주세요'; };
+  var fix=function(){ var bd=document.getElementById('kdd-bd'); if(!bd)return; var box=bd.querySelector('.kda-auth'); if(!box||box.getAttribute('data-kdw'))return; box.setAttribute('data-kdw','1');
+    var b=box.querySelector('b'); if(b&&b.textContent==='경동 로그인이 잠깐 끊겼어요')b.textContent='경동이 이 송장 물품상세를 지금 안 줬어요';
+    var sp=null;
+    [].slice.call(box.childNodes).forEach(function(nd){ if(nd.nodeType!==3)return; var v=nd.nodeValue;
+      v=v.split('🔐').join('⚠').split('(경동 사이트 로그인이 끝나면 이렇게 와요)').join('');
+      if(!sp&&v.indexOf('수집기가 5분마다 다시 로그인하면 열려요. ')>=0){ v=v.split('수집기가 5분마다 다시 로그인하면 열려요. ').join('');
+        sp=document.createElement('span'); sp.className='kdw-st'; sp.innerHTML=stHtml(); box.insertBefore(sp,nd); box.insertBefore(document.createElement('br'),nd); }
+      v=v.split('수집기가 다시 로그인하지 못하고 있을 수 있어요. ').join('');
+      nd.nodeValue=v; });
+    if(!sp){ var br=box.querySelector('br'); sp=document.createElement('span'); sp.className='kdw-st'; sp.innerHTML=stHtml(); if(br&&br.parentNode===box){ box.insertBefore(sp,br.nextSibling); box.insertBefore(document.createElement('br'),sp.nextSibling); } else box.appendChild(sp); }
+    W.fixed++;
+    stat().then(function(){ if(sp&&sp.isConnected)sp.innerHTML=stHtml(); }); };
+  var inst=function(tries){ if(window._kdwOn)return; tries=tries||0;
+    if(!window._kdaOn||typeof kddMsg!=='function'){ if(tries<40)setTimeout(function(){ inst(tries+1); },300); return; }
+    try{ var m0=kddMsg; kddMsg=function(){ var r=m0.apply(this,arguments); try{ fix(); }catch(e){ console.error('KDW1207',e); } return r; }; window._kdwOn=true; try{ console.log('KDW1207 켜짐'); }catch(e){} }
+    catch(e){ console.error('KDW1207',e); } };
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){ setTimeout(inst,0); }); else setTimeout(inst,0);
+})();
+/* ▲KDW1207 */
 function jsrHas(v){ v=String(v||'').trim(); return v==='재고있음'||(/^\d+$/.test(v)&&+v>0); }
 /* ── 할인율 찾기: 한국 = ② 할인율마스터 한국본사전산 줄(M코드 > 사이즈 > 인치·P수·원산지 > 기본/계절/주문시기 · 수량 조건은 설명에만) · 넥센 = 기본DC가 기준 ── */
 function jsrRateOf(it){ if(!it.main2)return null;
