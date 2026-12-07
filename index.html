@@ -30041,7 +30041,7 @@ function lzMore(k){ LZ[k]=lzSig(k); if(k==='om')omDrawBody(); else pmDrawBody();
 })();
 /* ▲AUK1202 */
 /* ▼VER1202 (12/2 호준님 "전부 다 테스트에") 지금 화면이 어느 판인지 방 목록 맨 아래에 보이고, 켜 둔 화면보다 새 판이 사이트에 올라오면 알려 줌(10분마다 + 화면으로 돌아올 때 · 파일 머리 정보만 물음) */
-var TG_BUILD='2026-12-07 LCX1207';
+var TG_BUILD='2026-12-07 PIF1207';
 (function(){ if(window._verOn)return; window._verOn=1; var V={base:null,newer:false,busy:false,err:''}; window.TG_VER=V;
   var sigOf=async function(){ if(!/^https?:$/.test(location.protocol))return null; var r=await fetch(location.pathname+'?_v='+Date.now(),{method:'HEAD',cache:'no-store'}); if(!r||!r.ok)throw new Error('사이트 응답 '+(r?r.status:'없음'));
     var e=r.headers.get('etag')||'', l=r.headers.get('content-length')||'', m=r.headers.get('last-modified')||''; return (e||m||l)?(e+'|'+m+'|'+l):null; };
@@ -33810,6 +33810,64 @@ function lcxInstall(){ if(window._lcxOn)return;
   try{ var b=document.getElementById('lc-bar'); if(b)b.remove(); var t=document.getElementById('stk-rtTable'); if(t)[].forEach.call(t.querySelectorAll('.lc-th,.lc-td,colgroup col[data-lc]'),function(e){ e.remove(); }); }catch(e){ console.error('LCX1207 지우기',e); } }
 lcxInstall();
 /* ▲LCX1207 */
+/* ▼JTH1207 (12/7 · 테스트) 전산재고방 재고표 머리 글자 줄 맞추기 — 호준님 12/7 "줄이 안맞는데 줄을좀맞추자 헤더가 좌측으로 정렬된거같은데"
+   까닭(코드 확인): 표 머리 칸(.jsr-tb th)은 모두 왼쪽 정렬, 숫자 칸(td.num)은 오른쪽 정렬 → 정가·할인율·실원가·원가·택배가·장착가·관할·입고예정·D+1 … 머리 글자가 숫자와 반대쪽에 붙음.
+   고침: 재고표(jsrTable — 한국·넥센·썬베이·아파치·핑 모두)와 「다른 브랜드」 표(jsrOthers)의 숫자 칸 머리에 num 을 붙여 오른쪽 정렬.
+   글자 칸(브랜드·패턴·상품명·사이즈·규격·상품코드·메모)은 그대로 왼쪽. 값·정렬 단추·편집은 안 건드림(머리 글자 자리만). */
+var JTH_TXT={'브랜드':1,'패턴':1,'상품명':1,'사이즈':1,'규격':1,'상품코드':1,'메모':1};
+function jthNum(h){ var a=String(h).split('<th class="'); if(a.length<2)return h; var Q="jsrSortBy('";
+  for(var i=1;i<a.length;i++){ var q=a[i].indexOf('"'); if(q<0)continue; var k1=a[i].indexOf(Q); if(k1<0||k1>q+20)continue; var k2=a[i].indexOf("'",k1+Q.length); if(k2<0)continue;
+    var lab=a[i].slice(k1+Q.length,k2), cls=' '+a[i].slice(0,q)+' ';
+    if(!JTH_TXT[lab]&&cls.indexOf(' num ')<0)a[i]=a[i].slice(0,q)+' num'+a[i].slice(q); }
+  return a.join('<th class="'); }
+var JTH_TRY=0;
+function jthInstall(){ if(window._jthOn)return;
+  if(typeof jsrTable!=='function'||typeof jsrOthers!=='function'){ if(++JTH_TRY<40)setTimeout(jthInstall,250); else console.error('JTH1207 설치 못 함 — 전산재고방 표 함수(jsrTable·jsrOthers)가 없어요 (머리 글자는 예전처럼 왼쪽)'); return; }
+  window._jthOn=true;
+  try{ if(!document.getElementById('jth1207-css')){ var st=document.createElement('style'); st.id='jth1207-css'; st.textContent='.jsr-tb th.num{text-align:right}'; document.head.appendChild(st); } }catch(e){ console.error('JTH1207 글꼴 규칙',e); }
+  var t0=jsrTable; jsrTable=function(){ var h=t0.apply(this,arguments); try{ return jthNum(h); }catch(e){ console.error('JTH1207 재고표 머리',e); return h; } }; window.jsrTable=jsrTable;
+  var o0=jsrOthers; jsrOthers=function(){ var h=o0.apply(this,arguments); try{ return String(h).split('<th>공장도(정가)</th>').join('<th class="num">공장도(정가)</th>'); }catch(e){ console.error('JTH1207 다른 브랜드 머리',e); return h; } }; window.jsrOthers=jsrOthers;
+  try{ if(document.getElementById('jsr-root')&&typeof jsrRender==='function')jsrRender(); }catch(e){} }
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){ setTimeout(jthInstall,0); }); else setTimeout(jthInstall,0);
+/* ▲JTH1207 */
+/* ▼PIF1207 (12/7 · 정본·테스트) 재고표 「제품정보」 고르기 칸 — 호준님 12/7 "지금 재고표를 관리하는인원이 제품정보로 필터를 걸고싶다고 요청을했어 지금 제조사와 분류 두가지만 다운드롭으로 필터가 걸리니까 이거바로 정본에 적용해줘"
+   재고표 위 [전체 브랜드][전체 분류] 옆에 [전체 제품정보] 칸(재고방 V2 이름 — 다른 재고방은 「전체 패턴」).
+   · 목록 = 지금 고른 브랜드·분류 안의 제품정보만(가나다순). 「품절포함」이 꺼져 있으면 지금 보이는 상품(재고 있음·마이너스·방금 추가)의 것만.
+   · 거르기 = 글자까지 같은 것만(브랜드 칸과 같은 방식). 방금 추가한 줄은 브랜드·분류처럼 거르기와 상관없이 보임.
+   · 대량편집(엑셀형) 화면도 같이 거름 · 새로고침해도 고른 것 기억(브랜드·분류와 같이).
+   · 브랜드나 분류를 바꿔서 고른 제품정보가 목록에 없어지면 「전체」로 돌아감. 지도 검색 등 다른 검색 칸은 안 건드림(재고표를 그리는 동안만 거름). */
+var PIF={pend:null,pendN:0,depth:0};
+function pifSel(){ return document.getElementById('stk-rtName'); }
+function pifVal(){ var s=pifSel(); return s?String(s.value||''):''; }
+function pifEnsure(){ var s=pifSel(); if(s)return s; var cs=document.getElementById('stk-rtCat'); if(!cs||!cs.parentNode)return null;
+  s=document.createElement('select'); s.id='stk-rtName'; s.style.cssText=cs.style.cssText; s.style.minWidth='0'; [cs,document.getElementById('stk-rtBrand')].forEach(function(x){ if(x)x.style.minWidth='0'; });   /* 폰 폭에서 세 칸이 한 줄에 들어가게(긴 이름이 칸을 밀지 않게) */ s.title='제품정보(패턴)로 거르기 — 고른 브랜드·분류 안의 것만 나옴';
+  s.onchange=function(){ PIF.pend=null; try{ stkRenderTable(); }catch(e){ console.error('PIF1207 제품정보 거르기',e); } try{ if(typeof stkRtStateSaveSoon==='function')stkRtStateSaveSoon(); }catch(e){} };
+  cs.parentNode.insertBefore(s,cs.nextSibling); return s; }
+function pifShown(p){ try{ if(typeof stkJustAdded!=='undefined'&&stkJustAdded&&stkJustAdded[p.id])return true; if((typeof stkTq==='function'?stkTq(p):0)>0)return true; return (p.lots||[]).some(function(l){ return (l.q||0)<0; }); }catch(e){ return true; } }
+function pifFill(){ var s=pifEnsure(); if(!s)return;
+  var fBr=(document.getElementById('stk-rtBrand')||{}).value||'', fCat=(document.getElementById('stk-rtCat')||{}).value||'', so=!!(document.getElementById('stk-rtSoldOut')||{}).checked;
+  var m={}; ((typeof stkP!=='undefined'&&stkP)||[]).forEach(function(p){ var n=String(p.name==null?'':p.name); if(!n.trim())return; if(fBr&&p.br!==fBr)return; if(fCat&&(p.cat||'일반')!==fCat)return; if(!so&&!pifShown(p))return; m[n]=1; });
+  var L=Object.keys(m).sort(function(a,b){ return a.localeCompare(b,'ko'); });
+  var lab=(typeof STK_STORE!=='undefined'&&STK_STORE==='ping')?'전체 제품정보':'전체 패턴';
+  var key=lab+'||'+L.join('||'), pre=(PIF.pend!=null)?PIF.pend:s.value;
+  if(s._pifKey!==key){ s.innerHTML='<option value="">'+lab+'</option>'+L.map(function(n){ return '<option value="'+stkEsc(n)+'">'+stkEsc(n)+'</option>'; }).join(''); s._pifKey=key; }
+  s.value=(pre&&m[pre])?pre:'';
+  if(PIF.pend!=null){ if(!PIF.pend||m[PIF.pend]||++PIF.pendN>=3){ PIF.pend=null; PIF.pendN=0; } } }
+function pifInstall(){ if(window._pifOn)return true;
+  if(typeof stkRtFillFilters!=='function'||typeof stkRenderTable!=='function'||typeof stkMatch!=='function')return false;
+  window._pifOn=true;
+  var f0=stkRtFillFilters; stkRtFillFilters=function(){ var r=f0.apply(this,arguments); try{ pifFill(); }catch(e){ console.error('PIF1207 제품정보 목록',e); } return r; }; window.stkRtFillFilters=stkRtFillFilters;
+  var m0=stkMatch; stkMatch=function(p,q){ if(PIF.depth>0){ var f=pifVal(); if(f&&String((p&&p.name!=null)?p.name:'')!==f)return false; } return m0.apply(this,arguments); }; window.stkMatch=stkMatch;
+  var r0=stkRenderTable; stkRenderTable=function(){ PIF.depth++; try{ return r0.apply(this,arguments); } finally{ PIF.depth--; } }; window.stkRenderTable=stkRenderTable;
+  if(typeof tgEmBuildView==='function'){ var e0=tgEmBuildView; tgEmBuildView=function(){ var r=e0.apply(this,arguments); try{ var f=pifVal(); if(f&&typeof tgEmView!=='undefined'&&Array.isArray(tgEmView)&&typeof tgEmBuf!=='undefined')tgEmView=tgEmView.filter(function(i){ var x=tgEmBuf[i]; return !x||x._new||String(x.name==null?'':x.name)===f; }); }catch(e){ console.error('PIF1207 대량편집 거르기',e); } return r; }; window.tgEmBuildView=tgEmBuildView; }
+  if(typeof tgEmViewNow==='function'){ var n0=tgEmViewNow; tgEmViewNow=function(){ var v=n0.apply(this,arguments); try{ if(v)v.nm=pifVal(); }catch(e){} return v; }; window.tgEmViewNow=tgEmViewNow; }
+  if(typeof tgEmViewEq==='function'){ var q0=tgEmViewEq; tgEmViewEq=function(a,b){ return q0.apply(this,arguments)&&String((a&&a.nm)||'')===String((b&&b.nm)||''); }; window.tgEmViewEq=tgEmViewEq; }
+  if(typeof tgEmApplyView==='function'){ var a0=tgEmApplyView; tgEmApplyView=function(v){ var r=a0.apply(this,arguments); try{ if(v){ PIF.pend=String(v.nm||''); PIF.pendN=0; pifFill(); } }catch(e){} return r; }; window.tgEmApplyView=tgEmApplyView; }
+  if(typeof stkRtStateSave==='function'){ var s0=stkRtStateSave; stkRtStateSave=function(){ var r=s0.apply(this,arguments); try{ if(!(typeof _stkRtRestoring!=='undefined'&&_stkRtRestoring)&&typeof STK_RT_STATE_KEY!=='undefined'){ var st=JSON.parse(localStorage.getItem(STK_RT_STATE_KEY)||'null'); if(st&&typeof st==='object'){ st.nm=pifVal(); localStorage.setItem(STK_RT_STATE_KEY,JSON.stringify(st)); } } }catch(e){} return r; }; window.stkRtStateSave=stkRtStateSave; }
+  if(typeof stkRtApplyState==='function'){ var p0=stkRtApplyState; stkRtApplyState=function(st){ try{ PIF.pend=(st&&st.nm)?String(st.nm):null; PIF.pendN=0; }catch(e){} return p0.apply(this,arguments); }; window.stkRtApplyState=stkRtApplyState; }
+  return true; }
+if(!pifInstall()){ var _pifTry=0; (function _pifLoop(){ if(pifInstall())return; if(++_pifTry<40)setTimeout(_pifLoop,250); else console.error('PIF1207 설치 못 함 — 재고표 함수가 없어요(제품정보 칸이 안 생김)'); })(); }
+/* ▲PIF1207 */
 function jsrHas(v){ v=String(v||'').trim(); return v==='재고있음'||(/^\d+$/.test(v)&&+v>0); }
 /* ── 할인율 찾기: 한국 = ② 할인율마스터 한국본사전산 줄(M코드 > 사이즈 > 인치·P수·원산지 > 기본/계절/주문시기 · 수량 조건은 설명에만) · 넥센 = 기본DC가 기준 ── */
 function jsrRateOf(it){ if(!it.main2)return null;
