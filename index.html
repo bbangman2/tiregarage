@@ -30041,7 +30041,7 @@ function lzMore(k){ LZ[k]=lzSig(k); if(k==='om')omDrawBody(); else pmDrawBody();
 })();
 /* ▲AUK1202 */
 /* ▼VER1202 (12/2 호준님 "전부 다 테스트에") 지금 화면이 어느 판인지 방 목록 맨 아래에 보이고, 켜 둔 화면보다 새 판이 사이트에 올라오면 알려 줌(10분마다 + 화면으로 돌아올 때 · 파일 머리 정보만 물음) */
-var TG_BUILD='2026-12-07 PNW1207';
+var TG_BUILD='2026-12-07 KCF1207';
 (function(){ if(window._verOn)return; window._verOn=1; var V={base:null,newer:false,busy:false,err:''}; window.TG_VER=V;
   var sigOf=async function(){ if(!/^https?:$/.test(location.protocol))return null; var r=await fetch(location.pathname+'?_v='+Date.now(),{method:'HEAD',cache:'no-store'}); if(!r||!r.ok)throw new Error('사이트 응답 '+(r?r.status:'없음'));
     var e=r.headers.get('etag')||'', l=r.headers.get('content-length')||'', m=r.headers.get('last-modified')||''; return (e||m||l)?(e+'|'+m+'|'+l):null; };
@@ -34135,6 +34135,111 @@ if(!pifInstall()){ var _pifTry=0; (function _pifLoop(){ if(pifInstall())return; 
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){ setTimeout(inst,0); }); else setTimeout(inst,0);
 })();
 /* ▲PNW1207 */
+/* ▼RSM1207 (12/7 호준님 "재출고로 나간 건 재출고로 계속 표시 · 주문방이든 택배방이든 · 주문번호에 재출고를 글로 같이 적든 · 주문번호가 일치하고 같은 내용이든 전부 다 재출고 · 따로 적은 설명 글이 내용에 들어가야 넘겨받는 사람이 상황 파악 · 직배송방·택배·주문방·택배방·입고방·실물타이어방 전부") 재출고 표시를 모든 방에서 같은 기준으로
+   · 재출고로 보는 주문 줄: 주문번호에 '재출고' 글자(괄호·띄어쓰기·앞뒤 상관없음) · 분류 재출고 · 메모 '재출고:n'(시트에 같은 주문번호가 또 나온 줄 — 원래 규칙 그대로) · '다른날:'(RSA1207 — 같은 주문번호가 다른 날 또 올라옴) · 비고·시트상태·처리내역에 '재출고'('재출고 아님'은 뺌)
+   · 카드: 열쇠·메모·타이어 글에 같은 표시 · 경동 송장: 품목명 맨 앞 '(재)' 또는 품목명·메모에 '재출고' · 입고방 줄: 메모에 '재출고' 또는 재출고 주문에 이어진 입고 줄(주문 줄의 입고 연결·자동등록 기록)
+   · 표시: 빨간 「🔁 재출고」를 받는분 칸 맨 앞에(길어도 안 잘림) · 주문방·택배방 상세 맨 위 빨간 띠(왜 재출고인지 + 비고·상품명 같은 설명 글) · 직배송 카드 · 경동택배방 카드 · 입고방 카드 · 실물타이어방 줄 — 완료된 뒤에도 그대로
+   · 경동 접수 품목명 (재) 도 같은 기준(비고·다른날까지)으로 */
+(function(){ if(window._rsm1207)return; window._rsm1207=true;
+ var NL=String.fromCharCode(10);
+ var RSM=window.RSM={ok:[],items:{},at:0,busy:null,err:''};
+ var E=function(s){ s=String(s==null?'':s); if(typeof esc==='function')return esc(s); return s.split('&').join('&amp;').split('<').join('&lt;').split('>').join('&gt;').split('"').join('&quot;').split(String.fromCharCode(39)).join('&#39;'); };
+ var NOT=/재출고 *(아님|아니)/;
+ var segs=function(un){ var out=[]; String(un||'').split(NL).forEach(function(ln){ ln.split(' · ').forEach(function(x){ x=x.trim(); if(x)out.push(x); }); }); return out; };
+ var fld=function(un,k){ var L=segs(un); for(var i=0;i<L.length;i++){ if(L[i].indexOf(k+':')===0)return L[i].slice(k.length+1).trim(); } return ''; };
+ var WORDS=/재출고|교환|회수|반품|재발송|차액|교체|불량|오배송|재배송/;
+ /* 주문 줄이 재출고인 까닭(없으면 빈 목록) */
+ var whyO=function(o){ var W=[]; if(!o)return W; var no=String(o.order_no||''), un=String(o.use_note||'');
+   if(no.indexOf('재출고')>=0)W.push('주문번호에 「재출고」');
+   if(o.dtype==='reship')W.push('분류가 재출고');
+   var m=un.match(/재출고:([0-9]+)/); if(m)W.push('시트 재출고:'+m[1]);
+   var d=un.match(/다른날:([0-9]+월[0-9]+일)/); if(d)W.push('같은 주문번호가 '+d[1]+'에도 시트에 올라옴');
+   ['비고','시트상태','처리내역','메모'].forEach(function(k){ var v=fld(un,k); if(v&&v.indexOf('재출고')>=0&&!NOT.test(v))W.push(k+': '+v); });
+   return W; };
+ var isO=window.rsmIsOrder=function(o){ return whyO(o).length>0; };
+ /* 넘겨받는 사람이 볼 설명 글(비고·시트상태·상품명·예약일 칸에 적은 교환·회수 같은 글) */
+ var explainO=function(o){ var X=[]; if(!o)return X; var un=String(o.use_note||'');
+   var b=fld(un,'비고'); if(b)X.push('비고: '+b);
+   var st=fld(un,'시트상태'); if(st&&st!==b)X.push('시트상태: '+st);
+   var nm=String(o.name||''); if(nm&&WORDS.test(nm))X.push('상품명: '+nm);
+   var rv=fld(un,'예약일'); if(rv&&WORDS.test(rv))X.push('예약일 칸: '+rv);
+   var mm=fld(un,'메모'); if(mm&&WORDS.test(mm))X.push('메모: '+mm);
+   return X; };
+ var whyC=function(c){ var W=[]; if(!c)return W; var raw=String(c.raw_line||''), nt=String(c.note||''), tr=String(c.tire||'');
+   if(raw.indexOf('재출고')>=0)W.push('주문번호에 「재출고」');
+   var m=nt.match(/재출고:([0-9]+)/); if(m)W.push('시트 재출고:'+m[1]);
+   var d=nt.match(/다른날:([0-9]+월[0-9]+일)/); if(d)W.push('같은 주문번호가 '+d[1]+'에도 시트에 올라옴');
+   ['비고','시트상태'].forEach(function(k){ var v=fld(nt,k); if(v&&v.indexOf('재출고')>=0&&!NOT.test(v))W.push(k+': '+v); });
+   if(!W.length&&/[(]재출고/.test(tr))W.push('타이어 글에 「재출고」');
+   return W; };
+ var isC=window.rsmIsCard=function(c){ if(!c)return false; if(typeof rcvIs==='function'){ try{ if(rcvIs(c))return false; }catch(e){} } return whyC(c).length>0; };   /* 회수 카드는 재출고 표시 안 함(회수 카드는 따로 색) */
+ var isK=window.rsmIsWb=function(r){ if(!r)return false; var p=String(r.prod_name||''), mo=String(r.memo||''); return /^ *[(]재[)]/.test(p)||p.indexOf('재출고')>=0||(mo.indexOf('재출고')>=0&&!NOT.test(mo)); };
+ var tipOf=function(W,X){ return '재출고(교환·재발송) — '+(W.length?W.join(' · '):'')+(X&&X.length?NL+X.join(NL):''); };
+ var BADGE=window.rsmBadge=function(tip){ return '<span class="rsm-b" title="'+E(tip||'재출고(교환·재발송)')+'">🔁 재출고</span>'; };
+ var OLD=/ ?<span class="ot-kn"[^>]*>🔁 재출고<[/]span>/g;
+ var has=function(h){ return String(h||'').indexOf('class="rsm-b"')>=0; };
+ var bar=function(o){ var W=whyO(o), X=explainO(o), base=''; try{ if(String(o.order_no||'').indexOf('재출고')>=0&&typeof omOrigNo==='function')base=omOrigNo(o); }catch(e){}
+   return '<div class="rsm-bar"><div class="rsm-t">🔁 재출고 줄 — 교환·재발송으로 다시 나가는 타이어예요</div><div class="rsm-w">'+E(W.join(' · '))+(base?' · 원래 주문 '+E(base):'')+'</div>'+(X.length?'<div class="rsm-x">'+X.map(function(x){ return '<div>· '+E(x)+'</div>'; }).join('')+'</div>':'')+'</div>'; };
+ RSM.whyO=whyO; RSM.whyC=whyC; RSM.explainO=explainO; RSM.bar=bar;
+ /* 입고방: 재출고 주문에 이어진 입고 줄 — 120일 안 재출고 주문 줄을 한 번에 읽어 둠(3분마다 새로) · 읽는 중이면 같은 약속을 같이 씀 */
+ window.rsmInbLoad=function(force){ if(RSM.busy)return RSM.busy; if(!force&&RSM.at&&Date.now()-RSM.at<180000)return Promise.resolve(false);
+   RSM.busy=(async function(){ var changed=false; try{ if(typeof sb==='undefined'||!sb||!sb.from)return false; var t=(typeof getTodayISO==='function')?getTodayISO():new Date().toISOString().slice(0,10); var since=(typeof jhAddDay==='function')?jhAddDay(t,-120):t;
+       var all=[], from=0; for(var pg=0;pg<10;pg++){ var q=await sb.from('jonghap_orders').select('id,order_no,use_note,dtype,inbound_item_id,logs,name,cancelled').gte('date_str',since).or('order_no.ilike.*재출고*,use_note.ilike.*재출고*,use_note.ilike.*다른날*,dtype.eq.reship').order('id').range(from,from+999); if(q.error)throw q.error; var L=q.data||[]; all=all.concat(L); if(L.length<1000)break; from+=1000; }
+       var items={}; all.forEach(function(o){ if(!o||!isO(o))return; var tip=tipOf(whyO(o),explainO(o)); if(o.inbound_item_id)items[String(o.inbound_item_id)]=tip; (Array.isArray(o.logs)?o.logs:[]).forEach(function(g){ if(g&&g.t==='입고방 자동등록'&&g.item_id)items[String(g.item_id)]=tip; }); });
+       changed=JSON.stringify(Object.keys(items).sort())!==JSON.stringify(Object.keys(RSM.items).sort()); RSM.items=items; RSM.at=Date.now(); RSM.err=''; RSM.n=all.length;
+     }catch(e){ RSM.err=String((e&&e.message)||e).slice(0,160); RSM.at=Date.now(); console.error('RSM1207 입고 재출고 읽기',e); } finally{ RSM.busy=null; }
+     if(changed)setTimeout(function(){ RSM.rp=(RSM.rp||0)+1;   /* 바뀌었으면 입고방·실물타이어방을 한 번만 다시 그림(그리다 겹쳐 불려도 한 번) */
+       try{ if(document.getElementById('list-body')&&typeof window.listPaint==='function')window.listPaint(); }catch(e){}
+       try{ if(document.getElementById('rt3-root')&&typeof window.rt3Paint==='function')window.rt3Paint(); }catch(e){} },0);
+     return changed; })();
+   return RSM.busy; };
+ var tipItem=function(it){ if(!it)return ''; var id=String(it.id||''); if(RSM.items[id])return RSM.items[id]; var un=String(it.use_note||''); if(un.indexOf('재출고')>=0&&!NOT.test(un))return '재출고(교환·재발송) — 입고 메모에 「재출고」'; return ''; };   /* 주문번호만 같은 입고 줄은 원래 주문 것과 못 가려서 표시 안 함 — 주문 줄이 가리키는 입고 줄만 */
+ RSM.tipItem=tipItem;
+ var css=function(){ if(document.getElementById('rsm-css'))return; var st=document.createElement('style'); st.id='rsm-css';
+   st.textContent='.rsm-b{display:inline-block;background:#be123c;color:#fff;font-weight:900;font-size:11.5px;line-height:18px;border-radius:6px;padding:0 6px;margin-right:4px;white-space:nowrap;vertical-align:middle;letter-spacing:-0.2px}'
+     +'.rsm-bar{background:#fff1f2;border:2px solid #be123c;color:#881337;border-radius:10px;padding:8px 11px;margin:0 0 10px;font-size:13px;line-height:1.5}'
+     +'.rsm-bar .rsm-t{font-weight:900;font-size:14px;color:#be123c}.rsm-bar .rsm-w{font-weight:700}.rsm-bar .rsm-x{margin-top:4px;color:#4c0519;font-size:12.5px}'
+     +'.kd-card.rsm-k{border-left:5px solid #be123c}';
+   (document.head||document.documentElement).appendChild(st); };
+ var put=function(name,fn){ try{ if(typeof window[name]!=='function')return false; var o=window[name]; if(o._rsm)return true; var w=fn(o); w._rsm=true; window[name]=w; RSM.ok.push(name); return true; }catch(e){ console.error('RSM1207 '+name,e); return false; } };
+ var inst=function(){ css();
+   var cellW=function(orig){ return function(o,k){ var h=orig.apply(this,arguments); try{ if(k==='recv'&&o&&isO(o)){ h=String(h==null?'':h).replace(OLD,''); if(!has(h))h=BADGE(tipOf(whyO(o),explainO(o)))+h; } }catch(e){} return h; }; };
+   put('otCell',cellW); put('pmCell',cellW);
+   var detW=function(orig){ return function(o){ var h=orig.apply(this,arguments); try{ if(o&&isO(o)&&typeof h==='string'&&h.indexOf('rsm-bar')<0)h=bar(o)+h; }catch(e){} return h; }; };
+   put('otDetail',detW); put('pmDetail',detW);
+   put('dlvCardHtml',function(orig){ return function(c){ var h=orig.apply(this,arguments); try{ if(typeof h==='string'&&c&&isC(c)){ var tip=tipOf(whyC(c),[]); var k='<div class="dc-tire">', i=h.indexOf(k);
+       h=h.replace(/<span style="color:#be123c;font-weight:800;margin-right:4px" title="[^"]*">🔁 재출고<[/]span>/,'');   /* RSA1207 글자 표시 → 같은 빨간 딱지 하나로 */
+       if(i>=0&&!has(h)){ i=h.indexOf(k); h=h.slice(0,i+k.length)+BADGE(tip)+h.slice(i+k.length); } } }catch(e){} return h; }; });
+   put('kdxBadges',function(orig){ return function(r){ var h=orig.apply(this,arguments); try{ if(r&&isK(r)&&!has(h))h=BADGE('재출고(교환·재발송) 송장 — 경동 품목명에 (재)'+(r.memo&&String(r.memo).indexOf('재출고')>=0?' · 메모에 재출고':''))+(h||''); }catch(e){} return h; }; });
+   put('kdxCls',function(orig){ return function(r){ var c=orig.apply(this,arguments)||''; try{ if(r&&isK(r)&&String(c).indexOf('rsm-k')<0)c+=' rsm-k'; }catch(e){} return c; }; });
+   put('kdIsReship',function(orig){ return function(it){ var v=false; try{ v=orig.apply(this,arguments); }catch(e){} if(v)return v; try{ if(it&&(isO(it.ref)||isC(it.card)))return true; }catch(e){} return v; }; });
+   put('itemCardHtml',function(orig){ return function(it){ var h=orig.apply(this,arguments); try{ var tip=tipItem(it); if(tip&&typeof h==='string'&&!has(h)){ var k='<span class="icb-model">', i=h.indexOf(k); h=(i>=0)?(h.slice(0,i)+BADGE(tip)+h.slice(i)):(BADGE(tip)+h); } }catch(e){} return h; }; });
+   var paintW=function(orig){ return function(){ var r=orig.apply(this,arguments); try{ window.rsmInbLoad(false); }catch(e){} return r; }; };   /* 입고방·실물타이어방을 그릴 때 재출고 입고 줄을 읽어 둠(3분에 한 번) — 바뀌었으면 위에서 한 번 더 그림 */
+   put('listPaint',paintW); put('rt3Paint',paintW);
+   var rowTip=function(r){ if(!r)return ''; if(r.order&&isO(r.order))return tipOf(whyO(r.order),explainO(r.order)); if(r.card&&isC(r.card))return tipOf(whyC(r.card),[]); if(r.item){ var t=tipItem(r.item); if(t)return t; } return ''; };
+   RSM.rowTip=rowTip;
+   put('rt3Row',function(orig){ return function(r){ var h=orig.apply(this,arguments); try{ var tip=rowTip(r); if(tip&&typeof h==='string'&&!has(h)){ var k='<div class="rt3-l1">', i=h.indexOf(k); if(i>=0)h=h.slice(0,i+k.length)+BADGE(tip)+h.slice(i+k.length); } }catch(e){} return h; }; });   /* (rtrRow는 줄 찾기 함수라 안 감쌈) */
+   window._rsmOn=true; };
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){ setTimeout(inst,0); }); else setTimeout(inst,0);
+})();
+/* ▲RSM1207 */
+/* ▼KCF1207 (12/7 · 정본·테스트) 경동택배방 「💬 코멘트」 칩이 목록을 안 거르던 것 고침 — 호준님 12/7 "칩으로써의 역할이 안되는거같은데"
+   · 원인(코드 확인): 12/4 MAT1204(회수 칩 나누기)가 목록 거르기 함수 kdxPass를 통째로 새로 써서, 그 전에 KDD1203이 붙여 둔 「코멘트 칩」 거르기가 빠졌음
+     → 칩은 눌린 것처럼 보이는데 목록은 전부 나옴(12/4부터)
+   · 고침: 지금 거르기 함수 겉에 코멘트 칩 거르기를 다시 씌움 — KDD1203과 같은 규칙
+     코멘트 칩만 켜면 코멘트 달린 줄만(경동 「알림」만 있어도 포함 · KDA1204) · 다른 칩도 같이 켜면 「또는」
+   · 다른 칩 동작은 그대로 */
+(function(){
+  function kcfPut(){ if(typeof window.kdxPass!=='function'||window.kdxPass._kcf)return; var p=window.kdxPass;
+    var w=function(r){ var X=(typeof KD_CHIPS!=='undefined'&&KD_CHIPS&&KD_CHIPS.x)||{}; if(!X.cm)return p(r);
+      var others=Object.keys(X).some(function(k){ return k!=='cm'&&X[k]; }), has=false;
+      try{ has=(typeof kddHas==='function')&&!!kddHas(r); }catch(e){ has=false; }
+      return !!((others&&p(r))||has); };
+    w._kcf=true; window.kdxPass=w; try{ kdxPass=w; }catch(e){} window._kcfOn=true; }
+  var go=function(){ setTimeout(function(){ kcfPut(); try{ if(document.getElementById('kd-list')&&typeof kdRender==='function'&&KD_CHIPS&&KD_CHIPS.x&&KD_CHIPS.x.cm)kdRender(); }catch(e){} },0); };
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',go); else go();
+})();
+/* ▲KCF1207 */
 function jsrHas(v){ v=String(v||'').trim(); return v==='재고있음'||(/^\d+$/.test(v)&&+v>0); }
 /* ── 할인율 찾기: 한국 = ② 할인율마스터 한국본사전산 줄(M코드 > 사이즈 > 인치·P수·원산지 > 기본/계절/주문시기 · 수량 조건은 설명에만) · 넥센 = 기본DC가 기준 ── */
 function jsrRateOf(it){ if(!it.main2)return null;
