@@ -28387,7 +28387,7 @@ async function krtScanCore(auto){ var t=getTodayISO(), lo=jhAddDay(t,-60); KRT.w
     if(o){ var X2=null; try{ X2=rxmOfOrder(o); }catch(e){ X2=null; } var R2=X2?rtRow(X2.id):null; if(!R2){ var lg=rtRetOf(o); if(lg&&lg.ret_id)R2=rtRow(lg.ret_id)||null; if(R2&&R2.status==='hidden')R2=null; }
       if(R2){ if(rtStep(R2)==='done')doneN++; if(krtUndone(R2).indexOf(r._rn)>=0){ maybe.push({r:r,o:o,c:[{R:R2,why:['전에 되돌린 번호'],sc:9}]}); return; } if(!sureBy[R2.id]){ sureBy[R2.id]={R:R2,nums:[],kd:[]}; sure.push(sureBy[R2.id]); } sureBy[R2.id].nums.push(r._rn); sureBy[R2.id].kd.push(r); return; } } var tels=[krtTel(r.recv_tel),krtTel(r.recv_etc_tel),o?krtTel(o.tel):''].filter(Boolean), nms=[krtNm(r.recv_name),o?krtNm(o.recv):''].filter(function(x){ return x.length>=2; }), ono=o?String(o.order_no||'').trim():'';
     var C=[]; rows.forEach(function(R){ var rd=String(R.rd||'').slice(0,10); if(rd&&rd<String(r.date_str))return;   /* 접수일이 보낸 날보다 앞이면 다른 건 */
-      var why=[], sc=0; if(ono&&String(R.no||'').trim()===ono){ why.push('주문번호 같음'); sc+=4; } var rt=krtTel(R.tel); if(rt&&tels.indexOf(rt)>=0){ why.push('전화 같음'); sc+=2; } var rn=krtNm(R.recv); if(rn.length>=2&&nms.indexOf(rn)>=0){ why.push('이름 같음'); sc+=1; }
+      var why=[], sc=0; if(ono&&String(R.no||'').trim()===ono){ why.push('주문번호 같음'); sc+=4; } var rt=krtTel(R.tel); if(rt&&tels.indexOf(rt)>=0){ why.push('전화 같음'); sc+=2; } var rn=krtNm(R.recv); if(rn.length>=2&&nms.indexOf(rn)>=0){ why.push('이름 같음'); sc+=1; } else if(typeof rtnAddrNm==='function'&&rtnAddrNm(R,nms)){ why.push('이름 같음(주소 칸)'); sc+=1; }   /* RTN1208 시트에서 온 줄은 이름이 주소 칸에 */
       if(sc)C.push({R:R,why:why,sc:sc}); });
     C.sort(function(a,b){ if(b.sc!==a.sc)return b.sc-a.sc; var da=(rtStep(a.R)==='done')?1:0, db=(rtStep(b.R)==='done')?1:0; if(da!==db)return da-db; var x=String(a.R.rd||''), y=String(b.R.rd||''); return y<x?-1:(y>x?1:0); });
     if(C.length)maybe.push({r:r,o:o,c:C.slice(0,3),more:Math.max(0,C.length-3)}); else none.push({r:r,o:o}); });
@@ -30041,7 +30041,7 @@ function lzMore(k){ LZ[k]=lzSig(k); if(k==='om')omDrawBody(); else pmDrawBody();
 })();
 /* ▲AUK1202 */
 /* ▼VER1202 (12/2 호준님 "전부 다 테스트에") 지금 화면이 어느 판인지 방 목록 맨 아래에 보이고, 켜 둔 화면보다 새 판이 사이트에 올라오면 알려 줌(10분마다 + 화면으로 돌아올 때 · 파일 머리 정보만 물음) */
-var TG_BUILD='2026-12-07 KDW1207';
+var TG_BUILD='2026-12-08 RTN1208';
 (function(){ if(window._verOn)return; window._verOn=1; var V={base:null,newer:false,busy:false,err:''}; window.TG_VER=V;
   var sigOf=async function(){ if(!/^https?:$/.test(location.protocol))return null; var r=await fetch(location.pathname+'?_v='+Date.now(),{method:'HEAD',cache:'no-store'}); if(!r||!r.ok)throw new Error('사이트 응답 '+(r?r.status:'없음'));
     var e=r.headers.get('etag')||'', l=r.headers.get('content-length')||'', m=r.headers.get('last-modified')||''; return (e||m||l)?(e+'|'+m+'|'+l):null; };
@@ -34246,7 +34246,7 @@ if(!pifInstall()){ var _pifTry=0; (function _pifLoop(){ if(pifInstall())return; 
  /* 반품 줄 후보 — 원래 규칙(접수일이 보낸 날보다 앞이면 다른 건 · 주문번호 4·전화 2·이름 1) + 사이즈 3·패턴 1 */
  var scoreRows=RTM.scoreRows=function(r,o,tels){ var nms=[krtNm(r.recv_name),o?krtNm(o.recv):''].filter(function(x){ return x.length>=2; }), ono=o?String(o.order_no||'').trim():'', sk=szKey(r.prod_name), rn=String(r._rn||''), C=[];
    (RT.rows||[]).forEach(function(R){ if(!R||R.status==='hidden')return; var rd=String(R.rd||'').slice(0,10); if(rd&&rd<String(r.date_str))return;
-     var why=[], sc=0, k=false; if(ono&&String(R.no||'').trim()===ono){ why.push('주문번호 같음'); sc+=4; k=true; } var rt=krtTel(R.tel); if(rt&&tels.indexOf(rt)>=0){ why.push('전화 같음'); sc+=2; k=true; } var nm=krtNm(R.recv); if(nm.length>=2&&nms.indexOf(nm)>=0){ why.push('이름 같음'); sc+=1; k=true; }
+     var why=[], sc=0, k=false; if(ono&&String(R.no||'').trim()===ono){ why.push('주문번호 같음'); sc+=4; k=true; } var rt=krtTel(R.tel); if(rt&&tels.indexOf(rt)>=0){ why.push('전화 같음'); sc+=2; k=true; } var nm=krtNm(R.recv); if(nm.length>=2&&nms.indexOf(nm)>=0){ why.push('이름 같음'); sc+=1; k=true; } else if(typeof rtnAddrNm==='function'&&rtnAddrNm(R,nms)){ why.push('이름 같음(주소 칸)'); sc+=1; k=true; }   /* RTN1208 */
      if(!k)return;
      var s2=szKey(R.size)||szKey(R.name), sz=!!(sk&&s2&&s2===sk), pt=patSame(r.prod_name,R.name); if(sz){ why.push('사이즈 같음'); sc+=3; } if(pt){ why.push('패턴 같음'); sc+=1; }
      var gap=rd?Math.round((Date.parse(rd+'T00:00:00Z')-Date.parse(String(r.date_str).slice(0,10)+'T00:00:00Z'))/86400000):null, near=(gap!=null&&isFinite(gap)&&gap>=0&&gap<=60);   /* (12/7 호준님 "대조하는 것도 그것과 비슷한 날짜여야") 보낸 날 뒤 60일 안에 접수된 줄만 「같은 것」 */
@@ -35738,6 +35738,118 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){ setTimeout(inst,0); }); else setTimeout(inst,0);
 })();
 /* ▲KDW1207 */
+/* ▼KSC1207 — 경동택배방 폰 스크롤 「가」 안(호준님 12/7 「핸드폰으로볼때 스크롤이 너무보기불편해」 → 「가 안으로」 · 송장확인검토 세션이 넘김 · 테스트판 먼저)
+   폭 640 이하(폰)에서만: 위 칸(기간·단추·송장 합계·칩·찾기 칸)이 목록과 한 덩어리로 밀려 올라감 — 다시 올리면 보임. PC·태블릿(641 이상)은 그대로.
+   폰에서 같은 기간을 다시 읽을 때(2분 자동·[최신화])는 보던 자리 그대로 — 「불러오는 중」 동안 목록 높이를 붙잡아 둠. 기간을 바꾸면 전처럼 맨 위.
+   자리 유지만 끄기: KSC1207.keep=false · 되돌리기: undo_1203_all.py test KSC1207 */
+(function(){
+  if(window.__KSC1207)return; window.__KSC1207=true;
+  var K=window.KSC1207={keep:true,mq:'(max-width:640px)',kept:0,last:'',held:0};
+  var st=document.createElement('style'); st.id='ksc1207-css';
+  st.textContent='@media (max-width:640px){#kd-screen{overflow-y:auto!important}#kd-screen>#kd-list{flex:0 0 auto!important;overflow:visible!important}}';
+  (document.head||document.documentElement).appendChild(st);
+  var phone=function(){ try{ return !!(window.matchMedia&&window.matchMedia(K.mq).matches); }catch(e){ return false; } };
+  var rng=function(){ try{ var s=getSelectedRange(); return String(s.from)+'~'+String((typeof rangeMode!=='undefined'&&rangeMode&&s.to)?s.to:s.from); }catch(e){ return ''; } };
+  var wrap=function(){
+    if(typeof kdLoad!=='function')return false; if(kdLoad.__ksc)return true;
+    var k0=kdLoad;
+    var w=async function(){
+      var ks=document.getElementById('kd-screen'), li=document.getElementById('kd-list');
+      var r=rng(), same=(r!==''&&r===K.last); K.last=r;
+      var on=!!(K.keep&&same&&ks&&li&&ks.style.display!=='none'&&phone());
+      var y=on?ks.scrollTop:0, hold=on&&y>0;
+      if(hold){ li.style.minHeight=li.offsetHeight+'px'; K.held++; }
+      try{ return await k0.apply(this,arguments); }
+      finally{ if(hold){ li.style.minHeight=''; if(Math.abs(ks.scrollTop-y)>2){ ks.scrollTop=y; K.kept++; } } }
+    };
+    w.__ksc=true; kdLoad=w; window.kdLoad=w; return true;
+  };
+  if(!wrap()){ var n=0, t=setInterval(function(){ if(wrap()||++n>40)clearInterval(t); },250); }
+  window._kscOn=true;
+})();
+/* ▲KSC1207 */
+/* ▼PGB1208 — 전산재고방 「통합」에서 걸러 보기 칩(⚡ 긴급·관할 있음 · ⚡ 긴급만 · 관할 있음만)을 검색 칸 옆 제자리에(호준님 12/8 「통합검색으로했을때 핑때문에 내려가는게 너무별로야 원래 칩위치는 그대로 유지」)
+   까닭: 핑 고르기 줄(PGF1201)이 한 줄을 통째로 차지하며 칩보다 앞에 끼어 칩이 그 아래로 밀렸음 → 핑 고르기 줄만 칩 뒤(맨 아래 줄)로 보냄. 칩·단추·핑 고르기 동작은 그대로.
+   되돌리기: undo_1203_all.py prod|test PGB1208 */
+(function(){
+  if(window.__PGB1208)return; window.__PGB1208=true;
+  var st=document.createElement('style'); st.id='pgb1208-css';
+  st.textContent='.jsr-search>.pgf-bar{order:9}';
+  (document.head||document.documentElement).appendChild(st);
+  window._pgbOn=true;
+})();
+/* ▲PGB1208 */
+/* ▼WST1208 — 거래처 주문 출고처에 「폐타이어」 단추(호준님 12/7 「거래처양식에서 출고처에 폐타이어 추가해주고 1개당 2,200원 일단 입력해줘 · 폐타이어 선택하면 일단 2200원 들어가게 1개당 · 다만 수정하면 그냥 수정되게끔」 · 12/8 「폐타이어버튼 안 만들었는데」)
+   ① 폰 화면(트레이드 앱) 출고처 단추 맨 끝(대구 다음)에 「폐타이어」
+   ② 누르면 그 줄 출고가(개당)가 비어 있을 때만 2200 — 손으로 고친 값은 그대로(다시 눌러도 안 덮음)
+   ③ 패턴 칸이 비어 있으면 「폐타이어」를 넣음 — 패턴·사이즈가 없으면 저장이 막히기 때문(12/7에 직원이 패턴·사이즈 칸에 폐타이어를 손으로 적은 것과 같은 모양)
+   ④ 폐타이어를 골랐다가 다른 출고처로 바꾸면, 자동으로 넣은 2200·「폐타이어」 글자만 지움(손으로 고친 값은 그대로) · 「그 외 (직접)」 칸에 폐타이어라고 적어도 ②③과 같음
+   ⑤ 직배송방 안 예전 양식: 출고 칸에 「폐타이어」라고 적으면 출고가가 비어 있을 때만 2200
+   카드·시트·카톡 글은 전과 같은 길(출고처 폐타이어 · 패턴 폐타이어 · 수량 · 출고가). 폐타이어 줄은 창고 재고 연결 대상이 아님(전부터 dlvNeedLink가 뺌).
+   되돌리기: undo_1203_all.py prod|test WST1208 */
+(function(){
+  if(window.__WST1208)return; window.__WST1208=true;
+  var W='폐타이어', P='2200';
+  var isW=function(s){ return String(s==null?'':s).split(' ').join('')===W; };
+  try{ if(typeof TFM_SRCS!=='undefined'&&Array.isArray(TFM_SRCS)&&TFM_SRCS.indexOf(W)<0)TFM_SRCS.push(W); }catch(e){ console.error('WST1208 출고처 단추',e); }
+  var lineOf=function(t){ while(t&&!(t.classList&&t.classList.contains('line')))t=t.parentNode; return t||null; };
+  var fill=function(c){ var pr=c.querySelector('.price'), pt=c.querySelector('.pat'); if(!pr||!pt)return;
+    if(!String(pr.value||'').trim()){ pr.value=P; c._wstP=P; }
+    if(!String(pt.value||'').trim()){ pt.value=W; c._wstT=W; } };
+  var unfill=function(c){ var pr=c.querySelector('.price'), pt=c.querySelector('.pat'); if(!pr||!pt)return;
+    if(c._wstP&&pr.value===c._wstP)pr.value=''; c._wstP='';
+    if(c._wstT&&pt.value===c._wstT)pt.value=''; c._wstT=''; };
+  var wrap=function(){
+    if(typeof tfmAct!=='function')return false; if(tfmAct.__wst)return true;
+    var a0=tfmAct;
+    var w=function(a,t,ev){ var r=a0.apply(this,arguments);
+      if(a==='src'){ try{ var c=lineOf(t); if(c){ if(isW(t.textContent))fill(c); else unfill(c); } }catch(e){ console.error('WST1208 폐타이어',e); } }
+      return r; };
+    w.__wst=true; tfmAct=w; window.tfmAct=w; return true; };
+  if(!wrap()){ var n=0, tm=setInterval(function(){ if(wrap()||++n>40)clearInterval(tm); },250); }
+  /* 손으로 고치면 자동 값 표시를 지움(그 뒤로는 안 지우고 안 덮음) · 「그 외 (직접)」 칸 */
+  document.addEventListener('input',function(ev){ try{ var t=ev.target; if(!t||!t.classList||!(t.closest&&t.closest('#tfm-ov')))return; var c=lineOf(t); if(!c)return;
+    if(t.classList.contains('price'))c._wstP=''; else if(t.classList.contains('pat'))c._wstT='';
+    else if(t.classList.contains('src-etc')){ if(isW(t.value))fill(c); else unfill(c); } }catch(e){ console.error('WST1208 입력',e); } },true);
+  /* 예전 양식: 출고 칸 */
+  document.addEventListener('change',function(ev){ try{ var t=ev.target; if(!t||t.id!=='t-out'||!isW(t.value))return; var pr=document.getElementById('t-price'); if(pr&&!String(pr.value||'').trim()){ pr.value=P; pr.classList.remove('ghosted'); } }catch(e){ console.error('WST1208 예전 양식',e); } },true);
+  window._wstOn=true;
+})();
+/* ▲WST1208 */
+/* ▼RTN1208 — 반품교환방 대조 두 가지(호준님 12/8 「둘다존재하는것들은 뭐야? 그리고 제대로대조해서 없는걸로 확인해서 임시등록이나 등록해야하는건들로 나온거맞아??」 → 「정본에 바로적용해줘 만들어」)
+   ① 이름 대조를 주소 칸까지: 시트에서 온 반품 줄은 받는 분 칸이 비고 이름이 「주소」 칸 글자 안에 있음 → 받는 분 칸이 빈 줄이면 주소 칸(띄어쓰기 뺌) 안에 경동 받는 분 이름(3글자 이상)이 있을 때 「이름 같음(주소 칸)」
+      이 덩어리는 비교 함수(rtnAddrNm)만 두고, 원래 대조(krtScanCore)와 12/7 대조(RTM1207 scoreRows)의 이름 비교 한 줄씩에서 이 함수를 부름(두 줄 끝에 RTN1208 표시)
+      점수·「같은 것」 규칙(이름·전화·주문번호 중 하나 + 사이즈 + 패턴 + 보낸 뒤 60일 안 + 그런 줄이 하나 + 반품 수량 남음 → 자동으로 적음 · 되돌리기 그대로)은 12/7 그대로
+      12/8 정본: 시트 298·310·311줄(IH01A 2 · KC53 2 · GTX 2)이 이 때문에 「반품 줄 없음」·「임시등록」에 떠 있었음
+   ② 노란 「↩ 경동 회수 송장」: 보라 「📌 임시등록」에 나오는 것(실물 확인됨)과 거기서 「등록 안 함」으로 뺀 것은 「맞는 줄 확인 필요」·「반품 줄 없음」에서 빼고, 머리에 「📌 실물 확인된 n장은 위 「임시등록」에서 처리」
+      노랑에 남은 줄마다 「실물 확인 전」 또는 「✓ 실물 확인 날짜」 · 대조 자료(KRT 목록)는 그대로 두고 그릴 때만 거름 — 보라 후보·자동 적기는 그대로
+   되돌리기: undo_1203_all.py prod|test RTN1208 */
+(function(){ if(window.__RTN1208)return; window.__RTN1208=true;
+  var RTN=window.RTN={cut:0,inK:false,ok:[]};
+  var nz=function(s){ return String(s==null?'':s).split(' ').join('').split(String.fromCharCode(9)).join('').split(String.fromCharCode(10)).join('').split(String.fromCharCode(13)).join(''); };
+  window.rtnAddrNm=function(R,nms){ try{ if(!R||String(R.recv==null?'':R.recv).trim())return false; var a=nz(R.addr); if(!a)return false;
+      return (nms||[]).some(function(n){ n=nz(n); return n.length>=3&&a.indexOf(n)>=0; }); }catch(e){ return false; } };
+  var markOf=function(rn){ try{ var k=((window.KRV&&KRV.marks)||{})[String(rn)]; return (k&&!k.ret)?k:null; }catch(e){ return null; } };
+  var purpleNums=function(){ var m={}; try{ if(typeof rttGroups==='function'){ var hasQ=!!window.RTQ, q0=hasQ?RTQ.q:''; if(hasQ)RTQ.q=''; try{ (rttGroups()||[]).forEach(function(g){ (g&&g.nums||[]).forEach(function(n){ m[String(n)]=1; }); }); }finally{ if(hasQ)RTQ.q=q0; } } }catch(e){ console.error('RTN1208 임시등록 목록',e); }
+    try{ if(window.RTQ&&RTQ.skip)Object.keys(RTQ.skip).forEach(function(n){ m[String(n)]=1; }); }catch(e){} return m; };
+  var wrapHtml=function(){ if(typeof krtHtml!=='function')return false; if(krtHtml.__rtn)return true; var o=krtHtml;
+    var w=function(){ var M0=KRT.maybe, N0=KRT.none, P=purpleNums(), cut=0, h='';
+      var keep=function(E){ var n=(E&&E.r)?String(E.r._rn||''):''; if(n&&P[n]&&markOf(n)){ cut++; return false; } return true; };
+      try{ KRT.maybe=(M0||[]).filter(keep); KRT.none=(N0||[]).filter(keep); RTN.inK=true; h=o.apply(this,arguments); }
+      finally{ KRT.maybe=M0; KRT.none=N0; RTN.inK=false; }
+      RTN.cut=cut;
+      try{ if(cut&&typeof h==='string'&&h){ var A='<span style="margin-left:auto;color:#92400e;font-weight:800">'; if(h.indexOf(A)>=0)h=h.replace(A,'<span style="color:#6d28d9;font-weight:800">📌 실물 확인된 '+cut+'장은 위 「임시등록」에서 처리</span>'+A); } }catch(e){}
+      return h; };
+    w.__rtn=true; window.krtHtml=w; RTN.ok.push('krtHtml'); return true; };
+  var wrapKd=function(){ if(typeof krtKdTxt!=='function')return false; if(krtKdTxt.__rtn)return true; var o=krtKdTxt;
+    var w=function(r){ var h=o.apply(this,arguments); try{ if(RTN.inK&&r&&typeof h==='string'&&window.KRV&&KRV.at){ var k=markOf(r._rn);
+        h+=k?' <span style="background:#dcfce7;color:#166534;font-weight:800;border-radius:6px;padding:0 5px">✓ 실물 확인 '+esc(krvWhen(k.at))+'</span>':' <span style="background:#f1f5f9;color:#475569;font-weight:800;border-radius:6px;padding:0 5px">실물 확인 전</span>'; } }catch(e){} return h; };
+    w.__rtn=true; window.krtKdTxt=w; RTN.ok.push('krtKdTxt'); return true; };
+  var inst=function(){ var a=wrapHtml(), b=wrapKd(); return a&&b; };
+  if(!inst()){ var n=0, tm=setInterval(function(){ if(inst()||++n>40)clearInterval(tm); },250); }
+  window._rtnOn=true;
+})();
+/* ▲RTN1208 */
 function jsrHas(v){ v=String(v||'').trim(); return v==='재고있음'||(/^\d+$/.test(v)&&+v>0); }
 /* ── 할인율 찾기: 한국 = ② 할인율마스터 한국본사전산 줄(M코드 > 사이즈 > 인치·P수·원산지 > 기본/계절/주문시기 · 수량 조건은 설명에만) · 넥센 = 기본DC가 기준 ── */
 function jsrRateOf(it){ if(!it.main2)return null;
