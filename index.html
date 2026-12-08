@@ -30041,7 +30041,7 @@ function lzMore(k){ LZ[k]=lzSig(k); if(k==='om')omDrawBody(); else pmDrawBody();
 })();
 /* ▲AUK1202 */
 /* ▼VER1202 (12/2 호준님 "전부 다 테스트에") 지금 화면이 어느 판인지 방 목록 맨 아래에 보이고, 켜 둔 화면보다 새 판이 사이트에 올라오면 알려 줌(10분마다 + 화면으로 돌아올 때 · 파일 머리 정보만 물음) */
-var TG_BUILD='2026-12-08 CDC1208';
+var TG_BUILD='2026-12-08 FCD1208';
 (function(){ if(window._verOn)return; window._verOn=1; var V={base:null,newer:false,busy:false,err:''}; window.TG_VER=V;
   var sigOf=async function(){ if(!/^https?:$/.test(location.protocol))return null; var r=await fetch(location.pathname+'?_v='+Date.now(),{method:'HEAD',cache:'no-store'}); if(!r||!r.ok)throw new Error('사이트 응답 '+(r?r.status:'없음'));
     var e=r.headers.get('etag')||'', l=r.headers.get('content-length')||'', m=r.headers.get('last-modified')||''; return (e||m||l)?(e+'|'+m+'|'+l):null; };
@@ -35923,6 +35923,172 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',go); else go();
 })();
 /* ▲CDC1208 */
+/* ▼KKS1208 (12/8 · 테스트판) 카톡 주문 대조 — 「500 12」 같은 화물차 사이즈 · 입고방 「185 80 14 8 26년」의 P수(사이즈 바로 뒤 숫자) — 호준님 12/8 사진 "DU05 500 80 12 8 25년 2개 = du05 500 12 8p 25년 2 · kc55 155 12 8p 26년 1 = KC55 155 80 12 8 26년 1개 · 80에대한 인지가 전혀안되는거같은데? 편평비 80은 생략이가능한점 · 동일한걸 캐치를못하고있어지금"
+   · 원인(12/8 정본 자료·실제 함수로 재현): ① 카톡 줄 사이즈 읽기(kkoSize)가 폭 125~395만 봐서 「500 12」「500 80 12」「5.00-12」 줄은 통째로 빠짐(카톡 줄 수에도 안 셈)
+     ② 입고방 줄은 P수를 사이즈 바로 뒤 숫자로 적는데(185 80 14 8 26년) P수 읽기(tgPlyPick)는 「8P」 꼴만 읽어 입고방 줄이 전부 4P로 보임 → 카톡 「8p」와 「P수가 달라요」로만 짝
+   · 고침: ① 화물차 바이어스 폭(400·450·500·550·600·650·700·750·825·900)은 「500 12」「500 80 12」「500-12」「5.00-12」「500R12」도 사이즈로(80 생략=80 — 원래 규칙 그대로) · 주소 낱말 줄은 전처럼 안 읽음
+           ② 대조할 때만 입고방 줄 규격의 「사이즈 바로 뒤 짝수 숫자(2~20)」를 P수로 봄(규격·모델에 8P 꼴이 이미 있으면 그것 먼저) — 화면 글자·기록은 그대로
+   · 손댄 것: kkoSize(원래 못 읽은 줄만 더 읽음) · kkoMatch(KKP1207 바깥 — 입고방 줄 P수만 채운 사본으로 맞추고 결과는 원래 줄로 돌려놓음)
+   · 되돌리기: 이 덩어리를 빼면 끝 */
+(function(){ if(window._kks1208)return; window._kks1208=true;
+ var KKS=window.KKS1208={on:false,err:''};
+ var LTW={'400':1,'450':1,'500':1,'550':1,'600':1,'650':1,'700':1,'750':1,'825':1,'900':1};
+ var re7=new RegExp('([4-9])[.]?([0-9]{2}) *[/ -]? *(80) *(?:R|/| |-)? *([0-9]{2})(?![0-9])','gi');
+ var re5=new RegExp('([4-9])[.]?([0-9]{2})(?: *R *| +|[/-])([0-9]{2})(?![0-9])','gi');
+ var dig=function(t,i){ if(i<0)return false; var c=t.charAt(i); return (c>='0'&&c<='9')||c==='.'; };
+ var ltSize=KKS.ltSize=function(t){ t=String(t||''); var m;
+   re7.lastIndex=0; while((m=re7.exec(t))){ var w=m[1]+m[2], d=+m[4]; if(!dig(t,m.index-1)&&LTW[w]&&d>=8&&d<=20)return {sz:w+'80'+m[4],a:m.index,e:m.index+m[0].length}; re7.lastIndex=m.index+1; }
+   if(typeof KKO_ADDR!=='undefined'&&KKO_ADDR.some(function(a){ return (t+' ').indexOf(a)>=0; }))return null;
+   re5.lastIndex=0; while((m=re5.exec(t))){ var w2=m[1]+m[2], d2=+m[3]; if(!dig(t,m.index-1)&&LTW[w2]&&d2>=8&&d2<=20)return {sz:w2+m[3],a:m.index,e:m.index+m[0].length}; re5.lastIndex=m.index+1; }
+   return null; };
+ if(typeof kkoSize==='function'){ var k0=kkoSize; kkoSize=function(t){ var r=k0.apply(this,arguments); if(r)return r; try{ return ltSize(t); }catch(e){ return null; } }; window.kkoSize=kkoSize; }
+ /* 입고방 규격 「185 80 14 8 26년」 → 8 (사이즈 바로 뒤 숫자가 짝수 2~20일 때만 · 연식확인 등 숫자가 아니면 0) */
+ var r7=new RegExp('(^|[^0-9])([0-9]{3}) *[/ -]? *([0-9]{2}) *(?:ZR|R|/| |-)? *([0-9]{2}) +([0-9]{1,2})(?= |$)');
+ var r5=new RegExp('(^|[^0-9])([0-9]{3}) *(?:R| |-) *([0-9]{2}) +([0-9]{1,2})(?= |$)','g');
+ var specPly=KKS.specPly=function(spec){ var s=' '+String(spec||'')+' ', m=r7.exec(s), ok=function(n){ return (n>=2&&n<=20&&n%2===0)?n:0; };
+   if(m){ var w=+m[2], h=+m[3], d=+m[4]; if((w>=125&&w<=395&&h>=25&&h<=95&&h%5===0&&d>=10&&d<=26)||(LTW[m[2]]&&h===80&&d>=8&&d<=20))return ok(+m[5]); }
+   r5.lastIndex=0; while((m=r5.exec(s))){ var w2=+m[2], d2=+m[3]; if((w2>=125&&w2<=395&&d2>=10&&d2<=26)||(LTW[m[2]]&&d2>=8&&d2<=20))return ok(+m[4]); if(m.index===r5.lastIndex)r5.lastIndex++; }
+   return 0; };
+ var wrapMatch=function(){ if(typeof window.kkoMatch!=='function'||window.kkoMatch._kks)return; var m0=window.kkoMatch;
+   var w=function(P,items,v,okIds){ var list=items;
+     try{ list=(items||[]).map(function(it){ if(!it)return it; var has=0; try{ has=tgPlyPick(String(it.spec||'')+' '+String(it.model||'')); }catch(e){ has=0; } if(has)return it;
+         var p=specPly(it.spec); if(!p)return it; var c=Object.assign({},it,{spec:String(it.spec||'')+' '+p+'P'}); c._kksOrig=it; return c; }); }catch(e){ list=items; }
+     var R=m0.call(this,P,list,v,okIds);
+     try{ var back=function(x){ if(x&&x.it&&x.it._kksOrig)x.it=x.it._kksOrig; };
+       ((P&&P.lines)||[]).forEach(function(k){ back(k&&k.m); }); ((R&&R.miss)||[]).forEach(back); ((R&&R.before)||[]).forEach(back); ((R&&R.cwarn)||[]).forEach(function(c){ back(c&&c.x); }); }catch(e){ console.error('KKS1208 되돌려 놓기',e); }
+     return R; };
+   w._kks=true; window.kkoMatch=w; kkoMatch=w; KKS.on=true; };
+ var tries=0, go=function(){ tries++; if(window._kkpOn||tries>60){ try{ wrapMatch(); }catch(e){ KKS.err=String(e&&e.message||e); console.error('KKS1208',e); } return; } setTimeout(go,100); };
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){ setTimeout(go,30); }); else setTimeout(go,30);
+})();
+/* ▲KKS1208 */
+/* ▼SUB1208 (12/8 · 정본·테스트) 대체출고 → 송장 품목명·🔁 표시 — 호준님 12/8 "대체라는 단어가 출고지에든 시트내에서 적혀있다면 그걸로 대체가되어서나간다는뜻 · 연식만 변경해서 나가는경우도있고 패턴이변경되어서나가는경우도있고 · 창고 26년 6P대체 = 6p로 대체되어서나간다는거야 안적혀있는건 원래 4p였으니까 · 매일 26년 W340대체 = w330으로 주문했는데 w340으로 대체" → 바뀐 뒤 모양 보고 "정확하게 파악했어 · 송장에서 출력될때 반드시 정본에 적용되어야해"
+   예) 「[스] 창 금호 포트란 KC53 215 65 17 4 26년」 → 「[스] 창 대체 금호 포트란 KC53 215 65 17 6P 4 26년」 · 「[스] 매340 겨울용 윈터 아이셉트 W330 245 45 20 2 26」 → 「[스] 매 대체 한국 W340 245 45 20 2 26년」
+   · 읽는 법(subSrcParse): 출고지에서 「대체」 앞 글자 — 연식(26년) · P수(6P·8p) · 패턴코드(W340·KC55·TA91+·RA58C·ZSR2) · 브랜드(「윈런제품으로」) · 안 적힌 건 주문 그대로(P수 빈칸=4P). 상품명 속 「> W340으로 대체」(11/4)도 읽음 — 출고지 것이 먼저.
+   · 원인(12/8 정본 자료 52줄·실제 함수): 스토어·핑 품목명 새 규칙(dlvStoreName·dlvPingName)이 11/4 대체 처리를 안 거침 · 출고지 약자가 W340의 340을 수량으로 읽어 「매340」 · 🔁 표시는 택배 줄·택배 카드에만
+   · 고침: ① dlvParcelName 맨 바깥 — 대체면 출고지 약자용 글에서 대체 글을 빼고(매340 → 매), 옛 길(거래처 등)용으로 상품명 뒤에 「> W340 26년 대체」를 붙인 사본으로 만듦
+           ② pnBuild 맨 바깥 — 대체 중이면 약자 뒤 「대체」 · 패턴 → 새 코드(브랜드 붙임) · P수·연식 바꿈 ③ 🔁 표시를 주문방 모든 종류·택배방·직배송방 카드에(✂ 칸 넘음 표시는 전처럼 택배만) ④ 🔁 딱지에 「→ W340 26년」
+   · 그대로: 다시 접수(_kdRows) · 손으로 고친 품목명(_pname_fix) · 대체 없는 줄(글자까지 전과 같음 — 12/8 시험)
+   · 되돌리기: 이 덩어리를 빼면 끝(DB·기록은 안 바꿈) */
+(function(){ if(window._sub1208)return; window._sub1208=true;
+ var SUB=window.SUB1208={cur:null,on:false,err:''};
+ var reYY=new RegExp('(?:^|[^0-9])(?:20)?([0-9]{2}) *년','g');
+ var rePly=new RegExp('(^|[^0-9A-Za-z.])([0-9]{1,2}) *(?:PLY|PR|P)(?![A-Za-z0-9])','i');
+ var reCode=new RegExp('[A-Za-z]{1,4}[0-9]{1,4}[A-Za-z0-9]*[+]?','g'), reSp=new RegExp(' +','g');
+ var NOTCODE=new RegExp('^(SFP|DOT|RDC|XL)','i');
+ var BR=[['한국타이어','한국'],['한타','한국'],['한국','한국'],['금호타이어','금호'],['금호','금호'],['넥센타이어','넥센'],['넥센','넥센'],['윈런','윈런'],['굿이어','굿이어'],['굳이어','굿이어'],['라우펜','라우펜'],['미쉐린','미쉐린'],['콘티넨탈','콘티넨탈'],['피렐리','피렐리'],['사일룬','사일룬'],['브릿지스톤','브리지스톤'],['브리지스톤','브리지스톤'],['요코하마','요코하마'],['맥시스','맥시스'],['트라이앵글','트라이앵글']];
+ /* 브랜드 — 출고지 글은 「윈런제품으로」「굿이어 제품으로」「사일룬 zsr2로」처럼 바로 「으로/로」가 붙을 때만(「한국물류 26년 대체」의 한국은 출고지 이름) · 상품명 「> 사일룬 ZSR2로 대체」「> 한타윈터로 대체」는 대체 글 안 어디든(물류·창고·주문·SFP 앞은 빼고) */
+ var brandAt=function(t,loose){ var s=String(t||''), r={b:'',i:-1}; BR.forEach(function(b){ if(r.b)return; var re=loose?new RegExp(b[0]+'(?!물류|창고|주문| *SFP)','i'):new RegExp(b[0]+'(?: *제품)? *(?:[A-Za-z0-9+]+ *)?(?:으로|로)','i'); var m=re.exec(s); if(m)r={b:b[1],i:m.index}; }); return r; };
+ var brandIn=function(t,loose){ return brandAt(t,loose).b; };
+ var codeIn=function(t){ var cs=(String(t||'').match(reCode)||[]).filter(function(c){ return !NOTCODE.test(c); }); return cs.length?cs[cs.length-1]:''; };   /* 마지막 패턴코드 꼴(W340·KC55·TA91+·RA58C·ZSR2·KL33) — 6P·26년·사이즈 숫자는 안 잡힘 */
+ /* 출고지 글 → 바뀐 것 {code, ply, yy, brand} · 「대체」가 없으면 null */
+ var parse=window.subSrcParse=function(src){ var s=String(src||''); var i=s.indexOf('대체'); if(i<0)return null;
+   var cl=s.slice(0,i), o={code:'',codeRaw:'',ply:0,yy:'',brand:'',raw:s.trim(),clause:cl.trim()}, m;
+   reYY.lastIndex=0; while((m=reYY.exec(cl))){ var y=+m[1]; if(y>=15&&y<=39)o.yy=m[1]; if(m.index===reYY.lastIndex)reYY.lastIndex++; }
+   var p=rePly.exec(cl); if(p){ var n=+p[2]; if(n>=2&&n<=20&&n%2===0)o.ply=n; }
+   o.codeRaw=codeIn(cl); o.code=o.codeRaw.toUpperCase();
+   var ba=brandAt(cl,false); o.brand=(ba.b&&!(o.codeRaw&&cl.lastIndexOf(o.codeRaw)<ba.i))?ba.b:'';   /* 「at2나 맥시스로 대체」처럼 코드가 브랜드보다 앞이면 브랜드는 안 씀(둘 중 하나라는 뜻) */
+   o.only=!(o.code||o.ply||o.yy||o.brand); return o; };
+ /* 상품명 쪽 「> ○○로 대체」(11/4 dlvSubParse) → 같은 꼴 {code, ply, yy, brand} */
+ var nameSub=function(b){ if(!b||b.only)return null; var cd=codeIn(b.code)||codeIn(b.raw); return {code:cd.toUpperCase(),ply:+b.ply||0,yy:String(b.yy||'').split('년').join(''),brand:brandIn(b.clause||b.raw,true)}; };
+ /* 출고지 약자용 글 — 대체 글(괄호째)·새 코드를 뺌 → 「매일 26년 W340대체」 → 「매일 26년」 */
+ var clean=function(src,o){ var s=String(src||''), out='', dep=0, buf='';
+   for(var i=0;i<s.length;i++){ var ch=s.charAt(i);
+     if(ch==='('||ch==='（'){ if(dep===0)buf=''; dep++; buf+=ch; continue; }
+     if(dep>0){ buf+=ch; if(ch===')'||ch==='）'){ dep--; if(dep===0)out+=(buf.indexOf('대체')>=0||(o.codeRaw&&buf.indexOf(o.codeRaw)>=0))?' ':buf; } continue; }
+     out+=ch; }
+   if(dep>0)out+=buf;
+   if(o.codeRaw)out=out.split(o.codeRaw).join(' ');
+   ['대체출고','대체 출고','대체발송','대체하여','대체'].forEach(function(w){ out=out.split(w).join(' '); });
+   return out.replace(reSp,' ').trim(); };
+ var subOf=window.subOfCard=function(c){ if(!c||c._pname_fix||c._kdRows)return null; var a=parse(c.src), b=null; try{ b=(typeof dlvSubInfo==='function')?dlvSubInfo(c):null; }catch(e){ b=null; }
+   if(!a&&!b)return null;
+   var cb=String(c.brand||'').trim(), S={code:'',codeRaw:'',ply:0,yy:'',brand:'',cardBrand:cb,a:a,b:b}, n=nameSub(b);
+   if(a){ S.code=a.code; S.codeRaw=a.codeRaw; S.ply=a.ply; S.yy=a.yy; S.brand=a.brand; }
+   if(n){ if(!S.code&&!S.brand){ S.code=n.code; S.brand=n.brand; } if(!S.ply&&n.ply)S.ply=n.ply; if(!S.yy&&n.yy)S.yy=n.yy; }
+   if(S.brand&&!S.code&&S.brand===(brandIn(cb,true)||cb))S.brand='';   /* 「넥센 26년으로 대체」처럼 같은 브랜드만 적힌 건 패턴을 지우지 않음 */
+   return S; };
+ var subCard=function(c,S){ var c2=Object.assign({},c); if(S.a)c2.src=clean(c.src,S.a);
+   if(!(S.b&&!S.b.only)){ var add=[S.code||S.brand||'',S.ply?(S.ply+'P'):'',S.yy?(S.yy+'년'):''].filter(Boolean).join(' '); c2.tire=String(c.tire||'')+' > '+(add?add+' ':'')+'대체'; }
+   return c2; };
+ /* 품목명 — dlvParcelName·pnBuild 맨 바깥(PNY1204 다음에) */
+ var inst=function(){ if(SUB.on)return; if(typeof dlvParcelName!=='function'||typeof pnBuild!=='function'){ SUB.err='품목명 함수 없음'; console.error('SUB1208: 품목명 함수를 못 찾음 — 아무것도 안 바꿈'); return; } SUB.on=true;
+   var p1=pnBuild; pnBuild=function(ab,mark,brand,pat,size,ply,yy,qty){ var S=SUB.cur; if(!S)return p1.apply(this,arguments);
+     try{ ab=String(ab==null?'':ab).trim(); ab=(ab?ab+' ':'')+'대체';
+       if(S.code){ pat=S.code; brand=S.brand||S.cardBrand||brand; } else if(S.brand){ brand=S.brand; pat=''; }
+       if(S.ply)ply=(S.ply===4)?'':(S.ply+'P'); if(S.yy)yy=S.yy+'년'; }catch(e){ console.error('SUB1208 pnBuild',e); }
+     return p1.call(this,ab,mark,brand,pat,size,ply,yy,qty); };
+   window.pnBuild=pnBuild;
+   var n1=dlvParcelName; dlvParcelName=function(c){ var S=null; try{ S=subOf(c); }catch(e){ S=null; } if(!S)return n1.apply(this,arguments);
+     var prev=SUB.cur, c2=c; try{ c2=subCard(c,S); }catch(e){ c2=c; }
+     SUB.cur=S; try{ return n1.call(this,c2); }catch(e){ console.error('SUB1208 대체 품목명 — 예전 방식으로',e); SUB.cur=prev; return n1.apply(this,arguments); } finally{ SUB.cur=prev; } };
+   window.dlvParcelName=dlvParcelName; };
+ var tries=0, go=function(){ tries++; if(window._pnyOn||tries>60){ try{ inst(); }catch(e){ SUB.err=String(e&&e.message||e); console.error('SUB1208',e); } return; } setTimeout(go,100); };
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){ setTimeout(go,30); }); else setTimeout(go,30);
+ /* 🔁 딱지 — 꼬리에 바뀐 것(→ W340 26년) */
+ var STY='display:inline-block;background:#f3e8ff;color:#6b21a8;border:1px solid #d8b4fe;border-radius:6px;padding:0 5px;font-size:11px;font-weight:800;margin-left:4px;white-space:nowrap';
+ var tailOf=window.subTail=function(t){ var segs=String(t||'').split(' · '), S=null, i;
+   for(i=0;i<segs.length&&!S;i++){ if(segs[i].indexOf('출고지: ')===0)S=parse(segs[i].slice(5)); }
+   if(!S||S.only){ for(i=0;i<segs.length;i++){ var y=segs[i]; if(y.indexOf('출고지: ')===0)continue; var b=null; try{ b=dlvSubParse('> '+y); }catch(e){ b=null; }
+       var n=nameSub(b); if(n){ S=n; break; } } }
+   if(!S)return null; return [S.brand,S.code,S.ply?(S.ply+'P'):'',S.yy?(S.yy+'년'):''].filter(Boolean).join(' '); };
+ var _pbs=window.pnBadgeSub; pnBadgeSub=function(t){ try{ var tail=tailOf(t); if(tail===null)return _pbs.apply(this,arguments); return '<span title="대체출고 — '+esc(t||'')+'" style="'+STY+'">🔁 대체출고'+(tail?' → '+esc(tail):'')+'</span>'; }catch(e){ return _pbs.apply(this,arguments); } };
+ window.pnBadgeSub=pnBadgeSub;
+ /* 🔁 표시 — 택배 줄·택배 카드 말고도(직배송·장착·보류 카드 등) */
+ var subTxt=function(c){ try{ return (typeof pnSubNote==='function')?(pnSubNote(c)||''):''; }catch(e){ return ''; } };
+ if(typeof pmStepTxt==='function'){ var _ps=pmStepTxt; pmStepTxt=function(o){ var h=_ps.apply(this,arguments); try{ if(o&&!o.cancelled&&typeof h==='string'&&h.indexOf('🔁')<0&&pmKind(o)!=='tb'){ var t=subTxt(pmPseudoCard(o)); if(t)h+=pnBadgeSub(t); } }catch(e){} return h; }; }
+ if(typeof otLinkTxt==='function'){ var _ol=otLinkTxt; otLinkTxt=function(o,short){ var h=_ol.apply(this,arguments); try{ if(o&&!o.cancelled&&typeof h==='string'&&h.indexOf('🔁')<0&&o.dtype!=='taekbae'){ var t=subTxt(pmPseudoCard(o)); if(t)h+=pnBadgeSub(t); } }catch(e){} return h; }; }
+ ['dlvCardHtml','dlvSummaryCard'].forEach(function(fn){ if(typeof window[fn]!=='function')return; var _f=window[fn]; window[fn]=function(c){ var h=_f.apply(this,arguments);
+   try{ if(c&&!c.cancelled&&c.tab!=='parcel'&&typeof h==='string'&&h.indexOf('🔁')<0){ var t=subTxt(c); if(t){ var b=pnBadgeSub(t), k=h.indexOf('<span class="recv">'); h=(k>=0)?h.slice(0,k)+b+' '+h.slice(k):h.replace(new RegExp('^(<[^>]+>)'),'$1'+b+' '); } } }catch(e){} return h; }; });
+})();
+/* ▲SUB1208 */
+/* ▼FCD1208 (12/8 호준님 "강제완료 눌렀으면 오늘 날짜로 안 나오게 해 달라고 제발 좀" · 18:2x "강제완료한 줄인 경우에만 살아나지 않게") 사람이 강제 완료한 줄은 시트 맞춤이 처리일을 뒤로(더 늦은 날로) 옮기지 않음 — 오늘 목록에 다시 안 뜸.
+   까닭: 오토하이브 시트 「날짜」 칸이 빈 줄(제주도서운임 — 12/8 정본 시트 원문 886줄 중 빈칸은 이 1줄)은 jhDateNorm이 「오늘」로 읽음 → 시트 맞춤이 돌 때마다 처리일을 그날로 옮김(jhCanRedate 통과) → 12/4 강제 완료한 줄이 12/7·12/8 목록에 다시 뜸(김다영 화면에서 돈 시트 맞춤).
+   강제 완료한 줄 = 주문방·택배방 [⚠ 강제 완료]·[✓ 완료(송장 없이)]로 끝낸 줄 — 끝낸 곳 「완료(주문방)」·「완료(택배방)」 · 일괄 강제 완료(bulk) · 예약 없이 「예약 완료」(장착 줄 강제 완료). 시트가 완료시킨 줄·송장 출력·직배송방·예약 등록·입고방 등록으로 끝난 줄과 미처리 줄은 예전 그대로(시트 날짜를 따라감).
+   앞으로 당기는 것(시트 날짜 칸에 지난 날짜를 적음 — 12/8 18:31 호준님 화면 실제: 운임 줄 날짜 칸 빈칸→2026.11.09 → 처리일 11/9)은 예전처럼 시트를 따라감.
+   이미 옮겨진 줄: 대표 화면에서 하루 한 번, DB 저장 기록(audit)으로 「완료 뒤에 · 앞으로만 · 그날로」 옮겨진 것이 증명되는 강제 완료 줄만 완료 전 처리일로 되돌림 — 줄 기록에 「처리일 되돌림」(이전·이후)을 남김(되돌리기는 처리일 칸에서). */
+(function(){ if(window._fcd1208)return; window._fcd1208=true;
+ var F=window.FCD1208={on:false,fixed:0,fail:0,err:'',cand:null};
+ var kday=function(iso){ if(!iso)return ''; var d=new Date(new Date(iso).getTime()+9*3600*1000); return d.toISOString().slice(0,10); };
+ /* 강제 완료한 줄인지(줄 모양만 보고 판단 · DB 안 읽음) */
+ var forced=F.forced=function(o){ if(!o||o.cancelled||o.status!=='done')return false; var tg=String(o.out_target||''); if(o.out_user==='시트'||/시트/.test(tg))return false;
+   if(tg==='완료(주문방)'||tg==='완료(택배방)')return true;
+   var L=Array.isArray(o.logs)?o.logs:[], gi=-1; for(var i=L.length-1;i>=0;i--){ if(L[i]&&L[i].t===tg){ gi=i; break; } } if(gi<0)return false;
+   if(L[gi].bulk)return true;   /* 일괄 강제 완료(주문방·택배방) */
+   if(tg==='예약 완료'&&!(gi>0&&L[gi-1]&&L[gi-1].t==='예약 등록'))return true;   /* 예약 없이 강제 완료한 장착 줄 */
+   return false; };
+ var inst=function(){ if(typeof jhCanRedate!=='function')return false; if(window.jhCanRedate&&window.jhCanRedate._fcd)return true;
+   var o0=jhCanRedate; var w=function(plat,u,latest){ if(forced(latest)&&String((u&&u._proc)||'')>String((latest&&latest.date_str)||''))return false; return o0.apply(this,arguments); }; w._fcd=true; window.jhCanRedate=w; F.on=true; return true; };
+ if(!inst()){ var n0=0, t0=setInterval(function(){ if(inst()||++n0>60)clearInterval(t0); },100); }
+ /* 이미 옮겨진 강제 완료 줄 찾기(읽기만) */
+ F.scan=async function(){ var out=[];
+   var q=await sb.from('jonghap_orders').select('id,platform,status,date_str,out_at,out_target,reg_user,cancelled').gte('date_str','2026-11-01').eq('status','done').eq('reg_user','시트').limit(5000); if(q.error)throw q.error;
+   var C=(q.data||[]).filter(function(o){ return !o.cancelled&&o.out_at&&!/시트/.test(String(o.out_target||''))&&String(o.date_str)>kday(o.out_at); });
+   for(var i=0;i<C.length&&i<40;i++){ var o=C[i];
+     var r=await sb.from('jonghap_orders').select('id,status,cancelled,out_target,out_user,logs').eq('id',o.id).maybeSingle(); if(r.error||!r.data||!forced(r.data))continue;
+     var a=await sb.from('audit_logs').select('before_val,after_val,at').ilike('target','jonghap_orders#'+o.id+'%').gte('at',o.out_at).order('at',{ascending:true}).limit(200); if(a.error)continue;
+     var ch=[]; (a.data||[]).forEach(function(x){ var b=null, f=null; try{ b=JSON.parse(x.before_val||'null'); }catch(e){} try{ f=JSON.parse(x.after_val||'null'); }catch(e){}
+       var bd=(b&&typeof b==='object')?b.date_str:undefined, fd=(f&&typeof f==='object')?f.date_str:undefined; if(bd!==undefined&&fd!==undefined&&bd!==fd)ch.push({b:String(bd),f:String(fd),day:kday(x.at)}); });
+     if(!ch.length)continue;
+     if(!ch.every(function(c){ return c.f>c.b&&c.f===c.day; }))continue;
+     if(ch[ch.length-1].f!==String(o.date_str))continue;
+     out.push({id:o.id,plat:o.platform,st:o.status,from:String(o.date_str),to:ch[0].b,n:ch.length}); }
+   F.cand=out; return out; };
+ F.fix=async function(list){ var who=(typeof me!=='undefined'&&me&&me.name)||'?', ok=[], bad=[];
+   for(var i=0;i<list.length&&i<20;i++){ var c=list[i];
+     try{ var w=await jhOrdWrite({id:c.id},[{t:'처리일 되돌림',by:who,auto:true,at:new Date().toISOString(),from:c.from,to:c.to,why:'강제 완료한 뒤 시트 맞춤이 처리일을 옮겼던 것(FCD1208)'}],{date_str:c.to},{date_str:c.from,status:c.st},'처리일 되돌림',{quiet:true}); if(w===true)ok.push(c); else bad.push(c); }
+     catch(e){ bad.push(c); } }
+   F.fixed+=ok.length; F.fail+=bad.length;
+   try{ if(ok.length)logAudit('강제 완료 줄 처리일 되돌림',ok.length+'건 — '+ok.map(function(c){ return c.plat+' '+c.from.slice(5)+'→'+c.to.slice(5); }).join(', ')); }catch(e){}
+   try{ if(ok.length&&typeof stkToast==='function')stkToast('강제 완료한 뒤 처리일이 옮겨졌던 주문 '+ok.length+'건을 원래 날짜로 되돌렸어요'); }catch(e){}
+   if(bad.length){ try{ alert('강제 완료한 뒤 처리일이 옮겨진 주문 '+bad.length+'건을 되돌리지 못했어요(그새 바뀜·저장 실패) — 주문방에서 그 줄 처리일을 확인해 주세요'); }catch(e){} }
+   return ok.length; };
+ var tries=0, tm=setInterval(function(){ tries++; if(tries>120){ clearInterval(tm); return; }
+   if(typeof me==='undefined'||!me||typeof ADMIN_NAME==='undefined'||me.name!==ADMIN_NAME||typeof sb==='undefined'||typeof jhOrdWrite!=='function')return;
+   clearInterval(tm); var k='fcd1208b_'+((typeof getTodayISO==='function')?getTodayISO():''); try{ if(localStorage.getItem(k))return; localStorage.setItem(k,'1'); }catch(e){}
+   F.scan().then(function(c){ if(c.length)return F.fix(c); }).catch(function(e){ F.err=String((e&&e.message)||e).slice(0,200); }); },5000);
+})();
+/* ▲FCD1208 */
 function jsrHas(v){ v=String(v||'').trim(); return v==='재고있음'||(/^\d+$/.test(v)&&+v>0); }
 /* ── 할인율 찾기: 한국 = ② 할인율마스터 한국본사전산 줄(M코드 > 사이즈 > 인치·P수·원산지 > 기본/계절/주문시기 · 수량 조건은 설명에만) · 넥센 = 기본DC가 기준 ── */
 function jsrRateOf(it){ if(!it.main2)return null;
