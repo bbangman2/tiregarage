@@ -30276,7 +30276,7 @@ function lzMore(k){ LZ[k]=lzSig(k); if(k==='om')omDrawBody(); else pmDrawBody();
 })();
 /* ▲AUK1202 */
 /* ▼VER1202 (12/2 호준님 "전부 다 테스트에") 지금 화면이 어느 판인지 방 목록 맨 아래에 보이고, 켜 둔 화면보다 새 판이 사이트에 올라오면 알려 줌(10분마다 + 화면으로 돌아올 때 · 파일 머리 정보만 물음) */
-var TG_BUILD='2026-12-10 JSB1210';
+var TG_BUILD='2026-12-10 KKN1210';
 (function(){ if(window._verOn)return; window._verOn=1; var V={base:null,newer:false,busy:false,err:''}; window.TG_VER=V;
   var sigOf=async function(){ if(!/^https?:$/.test(location.protocol))return null; var r=await fetch(location.pathname+'?_v='+Date.now(),{method:'HEAD',cache:'no-store'}); if(!r||!r.ok)throw new Error('사이트 응답 '+(r?r.status:'없음'));
     var e=r.headers.get('etag')||'', l=r.headers.get('content-length')||'', m=r.headers.get('last-modified')||''; return (e||m||l)?(e+'|'+m+'|'+l):null; };
@@ -38992,20 +38992,44 @@ function vrtItemBadge(it){ if(!it||it.id==null)return ''; try{ vrtLazy(); }catch
     try{ exp.rows=await dictRows(exp.name,exp.codes); }catch(e){ exp.rows=[]; exp.dictErr=String(e&&e.message||e).slice(0,80); console.error('LBW1210 사전 줄',e); }
     var dev=ockDev(), v={st:'대기',no:no,d:(w&&w.date_str)||k.date_str||getTodayISO(),at:nowIso(),by:(who()||{}).name||'',dev:dev,file:x.file||'',ftime:x.ftime||'',exp:exp,n:0,hist:hist};
     if(x.orig)v.o=x.orig;   /* LBW1210: 찍은 원본 */
+    try{ v.b=(typeof TG_BUILD!=='undefined')?String(TG_BUILD):''; }catch(e){}   /* LBW1210 12/10 저녁: 찍은 화면 판(옛 화면에서 찍은 것 가리기) */
     try{ if(!exp.name)throw new Error('경동 목록에 이 송장 품목명이 아직 없어요');
       var cr=crop(bmp,box), b64=cr.c.toDataURL('image/jpeg',0.85).split(',')[1];
       var g=await gas({act:'put',no:no,d:v.d,img:b64,memo:'출고 찍기 '+(x.file||'')+' · '+v.by+' · '+dev});
       v.f={id:g.id,name:g.name,size:g.size}; v.loc=cr.loc; v.q=askText(no,exp,cr.loc); }
     catch(e){ v.st='오류'; v.err='사진 못 올림: '+String(e&&e.message||e).slice(0,150); }
     await put(key,v); L.rec[no]=v; L.at[no]=Date.now(); mark(no,v.st==='오류'?'실패: '+v.err:'올림');
+    if(x.orig&&v.o!==x.orig){ try{ await origLink(x); }catch(e){ console.error('LBW1210 원본 잇기',e); } }   /* 원본이 대조보다 늦게 끝난 경우 */
     try{ await logAudit(v.st==='오류'?'라벨 대조 사진 못 올림':'라벨 대조 사진 올림','송장 '+no,'',(v.f?'사진함 '+v.f.name+(v.loc?'':' (송장 자리 못 찾아 사진 통째)'):v.err)+' · 출고 사진 '+(x.file||'')+' · 기기 '+dev+(old&&typeof old==='object'&&old.st==='끝'?' · 다시 찍어 다시 대조(전 결과 '+(old.v||'')+' · '+(old.by||'')+')':'')); }catch(e){} };
+  /* LBW1210 12/10 저녁 호준님 「업로드가 원본으로 안올라온다고 원본업로드를 시켜줘야지」: 찍은 원본은 따로 줄 — 2장씩 동시(그날 첫 장은 혼자 · 사진함 날짜 폴더가 둘 생기지 않게) · 라벨 대조는 원본을 안 기다림 · 끝나면 그 사진 송장 줄(kd_lbl)에 o · 사진 파일을 직접 붙잡아 한 번에 80장 넘게 골라도 안 빠짐 */
+  var OQ=L.oq={q:[],n:0,day:{},st:{}};
+  var oKey=function(x){ return String((x&&x.file)||'')+'|'+String((x&&x.ftime)||''); };
+  var origLink=async function(x){ var o=x.orig; if(!o||typeof o!=='object')return;
+    for(var i=0;i<x.nos.length;i++){ var no=x.nos[i], r=L.rec[no]; if(!r||typeof r!=='object'||(r.o&&r.o.id)||(!o.id&&r.o))continue;
+      var q=await sb.from('settings').select('value').eq('key',PRE+no).maybeSingle(); if(q&&q.error)throw new Error(q.error.message||String(q.error));
+      var v=q&&q.data?q.data.value:null; if(!v||typeof v!=='object'||(v.o&&v.o.id)||(!o.id&&v.o))continue;
+      v.o=o; await put(PRE+no,v); L.rec[no]=v; } };
+  var origPump=function(){ while(OQ.q.length&&OQ.n<(OQ.day[getTodayISO()]?2:1)){ var t=OQ.q.shift(); OQ.n++; OQ.st[oKey(t.x)]='올리는 중';
+      (async function(t){ var o=null;
+        try{ var blob=t.x.fo||await (await fetch(t.x.url)).blob(); o=await origUp(t.x,blob); }catch(e){ o={err:String(e&&e.message||e).slice(0,150)}; console.error('LBW1210 원본 올리기',e); }
+        if(o&&o.id)OQ.day[getTodayISO()]=true; t.x.orig=o; OQ.st[oKey(t.x)]=(o&&o.id)?'올림':'못 올림: '+((o&&o.err)||'');
+        try{ await origLink(t.x); }catch(e){ console.error('LBW1210 원본 잇기',e); }
+        OQ.n--; t.ok(o); try{ ockPaint(); }catch(e){} origPump(); })(t); } };
+  var origAdd=function(x){ x.oP=new Promise(function(ok){ OQ.q.push({x:x,ok:ok}); }); OQ.st[oKey(x)]='기다림'; origPump(); return x.oP; };
+  var keepOf=async function(nos){ var m={}; if(!nos.length)return m;
+    var q=await sb.from('settings').select('key,value').in('key',nos.map(function(n){ return PRE+n; })); if(q&&q.error)throw new Error(q.error.message||String(q.error));
+    (q.data||[]).forEach(function(r){ var old=r.value, no=String(r.key).slice(PRE.length); if(old&&typeof old==='object'&&old.st!=='오류'&&!(old.st==='끝'&&old.v!=='same'&&!old.chk))m[no]=old; }); return m; };
   var job=async function(x){ var c=await cfg(); if(!c.url)return;
     x.nos.forEach(function(n){ mark(n,'올리는 중'); });
     var bmp=null;
-    try{ var blob=await (await fetch(x.url)).blob(); try{ bmp=await createImageBitmap(blob,{imageOrientation:'from-image'}); }catch(e){ bmp=await createImageBitmap(blob); }
-      x.orig=await origUp(x,blob);
-      var boxes={}; try{ boxes=await locateAll(bmp,x.nos); }catch(e){ console.error('LBL1210 송장 자리 찾기',e); }
-      for(var i=0;i<x.nos.length;i++){ try{ await oneNo(x.nos[i],bmp,boxes[x.nos[i]]||null,x); }catch(e){ mark(x.nos[i],'실패: '+String(e&&e.message||e).slice(0,100)); console.error('LBL1210 라벨 대조 사진',x.nos[i],e); } } }
+    try{ var blob=x.fo||await (await fetch(x.url)).blob();
+      var first=!OQ.day[getTodayISO()], oP=origAdd(x); if(first)await oP;   /* 원본은 따로 줄(위) — 그날 첫 장만 기다림 */
+      var keep={}; try{ keep=await keepOf(x.nos); }catch(e){ console.error('LBW1210 기록 미리 읽기',e); }
+      var todo=x.nos.filter(function(n){ if(!keep[n])return true; L.rec[n]=keep[n]; L.at[n]=Date.now(); mark(n,'이미 있음'); return false; });   /* 맞음·대조 중·[확인함]은 다시 대조 안 함 — 같은 사진을 다시 골라도 원본만 올라감 */
+      if(todo.length){ try{ bmp=await createImageBitmap(blob,{imageOrientation:'from-image'}); }catch(e){ bmp=await createImageBitmap(blob); }
+        var boxes={}; try{ boxes=await locateAll(bmp,todo); }catch(e){ console.error('LBL1210 송장 자리 찾기',e); }
+        for(var i=0;i<todo.length;i++){ try{ await oneNo(todo[i],bmp,boxes[todo[i]]||null,x); }catch(e){ mark(todo[i],'실패: '+String(e&&e.message||e).slice(0,100)); console.error('LBL1210 라벨 대조 사진',todo[i],e); } } }
+      if(x.orig){ try{ await origLink(x); }catch(e){ console.error('LBW1210 원본 잇기',e); } } }
     catch(e){ x.nos.forEach(function(n){ mark(n,'실패: '+String(e&&e.message||e).slice(0,100)); }); console.error('LBL1210 사진 열기',e); }
     finally{ try{ if(bmp)bmp.close(); }catch(e){} } };
   var runQ=async function(){ if(L.run)return; L.run=true;
@@ -39013,10 +39037,10 @@ function vrtItemBadge(it){ if(!it||it.id==null)return ''; try{ vrtLazy(); }catch
     finally{ L.run=false; } reRender(); setTimeout(function(){ tick(); },1500); };
   var orc=ockRecord; ockRecord=async function(nos,batch){ var r=await orc.apply(this,arguments);
     try{ (batch||[]).forEach(function(t){ var ns=(t.out||[]).filter(function(o){ return o.st==='new'||o.st==='already'; }).map(function(o){ return o.no; }); if(!ns.length)return;
-        var it=(OCK.res||[]).find(function(y){ return y&&y.url&&y.file===t.file&&y.ftime===t.ftime; }); if(!it)return;
+        var it=(OCK.res||[]).find(function(y){ return y&&(y._f||y._src||y.url)&&y.file===t.file&&y.ftime===t.ftime; }); if(!it)return;
         var kd={}; (t.out||[]).forEach(function(o){ kd[o.no]=o.kd||{}; });
         ns=ns.filter(function(n){ return !L.q.some(function(y){ return y.nos.indexOf(n)>=0; }); }); if(!ns.length)return;
-        L.q.push({url:it.url,file:t.file,ftime:t.ftime,nos:ns,kd:kd}); });
+        L.q.push({url:it.url,fo:it._f||it._src||null,file:t.file,ftime:t.ftime,nos:ns,kd:kd}); });   /* LBW1210: fo = 사진 파일 그대로(목록에서 밀려나 주소가 지워져도 올림) */
       if(L.q.length&&!L.run)cfg().then(function(c){ if(c.url)runQ(); else L.q=[]; },function(e){ L.q=[]; console.error('LBL1210 사진함 주소 읽기',e); }); }
     catch(e){ console.error('LBL1210 줄 세우기',e); }
     return r; };
@@ -39024,7 +39048,7 @@ function vrtItemBadge(it){ if(!it||it.id==null)return ''; try{ vrtLazy(); }catch
   var oih=ockItemHtml; ockItemHtml=function(it){ var h=String(oih.apply(this,arguments)||'');
     try{ var ns=(it&&it.out||[]).map(function(o){ return o.no; }).filter(function(n){ return L.up[n]; }); if(!ns.length)return h;
       var ok=ns.filter(function(n){ return L.up[n]==='올림'||L.up[n]==='이미 있음'; }).length, ing=ns.filter(function(n){ return L.up[n]==='올리는 중'; }).length, bad=ns.filter(function(n){ return /^실패/.test(L.up[n]); });
-      var add='<div style="font-size:12px;margin-top:2px;color:'+(bad.length?'#b91c1c':'#475569')+';font-weight:700">🏷 라벨 대조 사진 '+(ing?'올리는 중 '+ing+' · ':'')+'올림 '+ok+(bad.length?' · ⚠ 못 올림 '+bad.length+' ('+esc(String(L.up[bad[0]]).slice(4,90))+')':'')+'</div>';
+      var add='<div style="font-size:12px;margin-top:2px;color:'+(bad.length?'#b91c1c':'#475569')+';font-weight:700">🏷 라벨 대조 사진 '+(ing?'올리는 중 '+ing+' · ':'')+'올림 '+ok+(bad.length?' · ⚠ 못 올림 '+bad.length+' ('+esc(String(L.up[bad[0]]).slice(4,90))+')':'')+(OQ.st[oKey(it)]?' · 찍은 원본 '+esc(String(OQ.st[oKey(it)]).slice(0,90)):'')+'</div>';
       if(h.slice(-12)==='</div></div>')h=h.slice(0,-12)+add+'</div></div>'; }
     catch(e){ console.error('LBL1210 사진 줄',e); }
     return h; };
@@ -39594,6 +39618,11 @@ window._dlb1210=true;
       숫자를 누르면 그 송장 목록 — N·못 읽음 → [✋ Y 표시] · 라벨 다름·확인 필요 → 까닭 + [📷 사진](사진·찍은 원본·AI가 읽은 값·[확인함]) · 창이 열려 있으면 45초마다 새로 읽음 · [새로 읽기]
       전에 있던 「이번에 찍은 사진」은 「이 폰에서 이번에 찍은 사진」(그 폰에만 · 읽는 중 상태)
    ⑩ 「라벨 다름」·「확인 필요」 송장을 다시 찍으면 다시 대조(LBL1210 안 한 줄 · 전: 「이미 있음」으로 넘어가 다시 찍어도 그대로) — 맞음·대조 중·사람이 [확인함] 누른 것은 그대로 · 전 결과는 hist · 감사 기록에 「다시 찍어 다시 대조」
+   넷째 묶음(12/10 저녁 호준님 「업로드가 원본으로 안올라온다고 원본업로드를 시켜줘야지 … 이게원본이아니자나」 — 12/10 찍은 104건은 전부 17:51까지 옛 화면에서 찍어 원본 0건 · 새 화면 배포 17:56):
+   ⑪ 찍은 원본은 따로 줄 — 2장씩 동시(그날 첫 장은 혼자) · 라벨 대조는 원본을 안 기다림 · 끝나면 그 송장 줄(kd_lbl)에 o (LBL1210 안 줄)
+   ⑫ 같은 사진을 다시 고르면 맞음·대조 중·[확인함]은 다시 대조 안 하고 원본만 올리고 o를 이음 → 옛 화면에서 찍은 사진은 찍은 폰에서 [🖼 사진 고르기]로 다시 고르면 원본이 올라감
+   ⑬ 사진 파일을 직접 붙잡음(한 번에 80장 넘게 골라도 안 빠짐) ⑭ 찍는 창 사진 줄에 「찍은 원본 올림·올리는 중·못 올림」 · kd_lbl에 찍은 화면 판(b)
+   「오늘 현황」에 「찍은 원본(사진함) 올라감 · 못 올림 · 없음」 + 이 폰에서 올리는 중 n장 · 「없음」 목록 = 찍은 사람·폰별 사진 이름 범위(갤러리에서 고르기 쉽게)
    되돌리기: py -I "G:/내 드라이브/클로드_임시작업/20261204_송장확인검토_5abebcfc/출고찍기_OCK1207/lbw1210_적용.py" undo test|prod
 */
 window._lbw1210 = true;
@@ -39605,12 +39634,15 @@ window._lbw1210 = true;
   var E=function(s){ return esc(String(s==null?'':s)); };
   var A=function(s){ return ockAttr(s); };
   var hms=function(t){ var d=new Date(t), p=function(n){ return (n<10?'0':'')+n; }; return isNaN(d)?'':p(d.getHours())+':'+p(d.getMinutes())+':'+p(d.getSeconds()); };
-  var calc=function(T){ var L=window.LBL||{}, rec=L.rec||{}, c={p:[],m:[],n:[],x:[]}, lab={ls:[],ld:[],lc:[],li:[],ln:[],lk:[]}, by={};
+  var calc=function(T){ var L=window.LBL||{}, rec=L.rec||{}, c={p:[],m:[],n:[],x:[]}, lab={ls:[],ld:[],lc:[],li:[],ln:[],lk:[]}, og={oy:[],oe:[],on:[]}, by={};
     (T||[]).forEach(function(r){ var s=window.ocyState(r); if(!s||!c[s])return; c[s].push(r); var no=String(r.waybill_no||''), k=OCK.rec[no];
       if(k&&!k.off){ var b=k.by||'(이름 없음)', e=by[b]||(by[b]={n:0,t0:'',t1:''}), t=String(k.at||''); e.n++; if(t&&(!e.t0||t<e.t0))e.t0=t; if(t&&(!e.t1||t>e.t1))e.t1=t; }
       if(s!=='p')return; var v=rec[no];
+      if(v&&v.o&&v.o.id)og.oy.push(r); else if(v&&v.o&&v.o.err)og.oe.push(r); else og.on.push(r);
       if(!v)lab.ln.push(r); else if(v.chk)lab.lk.push(r); else if(v.st==='오류')lab.lc.push(r); else if(v.st!=='끝')lab.li.push(r); else if(v.v==='different')lab.ld.push(r); else if(v.v==='same')lab.ls.push(r); else lab.lc.push(r); });
-    return {c:c,lab:lab,by:by}; };
+    return {c:c,lab:lab,by:by,og:og}; };
+  var fileOf=function(r){ var no=String(r.waybill_no||''), v=((window.LBL||{}).rec||{})[no], k=OCK.rec[no]; return String((v&&v.file)||(k&&k.file)||''); };
+  var oUp=function(){ var q=(window.LBL||{}).oq; return q?(q.n+q.q.length):0; };
   var chip=function(k,lab,n,col){ var on=S.open===k;
     return '<button data-k="'+k+'" onclick="ocsOpen(this.dataset.k)" style="border:1.5px solid '+(on?col:'#cbd5e1')+';background:'+(on?col:'#fff')+';color:'+(on?'#fff':(n?col:'#94a3b8'))+';border-radius:999px;padding:0 9px;font-size:12.5px;font-weight:800;margin:1px 2px" title="눌러서 이 송장 목록 보기">'+lab+' '+n+'</button>'; };
   var bs='border-radius:6px;padding:1px 8px;font-size:12px;font-weight:800;flex:none;';
@@ -39627,9 +39659,17 @@ window._lbw1210 = true;
     else if(k==='ld'||k==='lc'){ rows=R.lab[k]; head=(k==='ld'?'🏷 라벨 다름 — 라벨이 송장 품목과 다르다고 나온 송장':'🏷 확인 필요 — AI가 못 정했거나 사진을 못 올린 송장')+' · 라벨이 잘 보이게 다시 찍으면 다시 대조해요 · 사진을 보고 맞으면 [📷 사진] → [확인함]';
       ex=function(r){ var v=rec[String(r.waybill_no)], w=v?why(v):''; return (w?' · <b style="color:#9a3412">'+E(w)+'</b>':'')+whoAt(r); }; bt=photoBtn; }
     else if(k==='li'){ rows=R.lab.li; head='대조 중 — AI가 보는 중(서버 길 · 30초마다 2장)'; ex=function(r){ var v=rec[String(r.waybill_no)]||{}; return ' <span style="color:#0369a1">· '+E(v.st||'')+'</span>'+whoAt(r); }; }
-    else if(k==='ln'){ rows=R.lab.ln; head='사진 안 올라옴 — 우리 체크 Y인데 라벨 대조 사진이 사진함에 아직 없음(찍은 폰에서 올리는 중이거나 그 폰 화면이 닫혀 멈춤) · 이 송장을 다시 찍으면 올라가요'; ex=function(r){ var q=OCK.rec[String(r.waybill_no)]||{}; return whoAt(r)+(q.dev?' <span style="color:#64748b">· '+E(String(q.dev).slice(0,40))+'</span>':''); }; }
+    else if(k==='ln'){ rows=R.lab.ln; head='사진 안 올라옴 — 우리 체크 Y인데 라벨 대조 사진이 사진함에 아직 없음(찍은 폰에서 올리는 중이거나 그 폰 화면이 닫혀 멈춤) · 이 송장을 다시 찍거나, 찍은 폰에서 같은 사진을 [🖼 사진 고르기]로 다시 고르면 올라가요'; ex=function(r){ var q=OCK.rec[String(r.waybill_no)]||{}; return (q.file?' <span style="color:#64748b">· '+E(q.file)+'</span>':'')+whoAt(r)+(q.dev?' <span style="color:#64748b">· '+E(String(q.dev).slice(0,40))+'</span>':''); }; }
     else if(k==='lk'){ rows=R.lab.lk; head='확인함 — 사람이 사진을 보고 확인한 송장'; ex=function(r){ var v=rec[String(r.waybill_no)]||{}, c=v.chk||{}; return ' <span style="color:#475569">· '+E(c.by||'')+' '+E(ockHm(c.at))+' '+E(String(c.why||'').slice(0,30))+'</span>'; }; bt=photoBtn; }
     else if(k==='ls'){ rows=R.lab.ls; head='맞음 — 라벨이 송장 품목과 같다고 나온 송장'; ex=whoAt; bt=photoBtn; }
+    else if(k==='oy'){ rows=R.og.oy; head='찍은 원본이 사진함(대표 구글 드라이브 「출고사진함 / 날짜 / 원본_사진이름」)에 올라간 송장 · [📷 사진] → [찍은 원본 보기]'; ex=function(r){ return ' <span style="color:#64748b">· '+E(fileOf(r))+'</span>'+whoAt(r); }; bt=photoBtn; }
+    else if(k==='oe'){ rows=R.og.oe; head='찍은 원본을 못 올린 송장 — 까닭을 보고, 그 사진을 찍은 폰에서 [🖼 사진 고르기(여러 장)]로 같은 사진을 다시 고르면 다시 올려요';
+      ex=function(r){ var v=rec[String(r.waybill_no)]||{}; return ' · <b style="color:#b91c1c">'+E(String((v.o||{}).err||'').slice(0,80))+'</b> <span style="color:#64748b">· '+E(fileOf(r))+'</span>'+whoAt(r); }; }
+    else if(k==='on'){ rows=R.og.on.slice().sort(function(a,b){ return fileOf(a)<fileOf(b)?-1:1; });
+      head='찍은 원본 없음 — 원본 올리기가 없던 옛 화면에서 찍었거나, 아직 올리는 중이거나, 올리던 폰 화면이 닫힘 · <u>그 사진을 찍은 폰</u>에서 메신저를 새로 연 뒤 [📷 출고 찍기] → [🖼 사진 고르기(여러 장)]로 아래 사진들을 다시 고르면 원본이 올라가요(맞음인 송장은 다시 대조 안 하고 원본만 · 다 올라갈 때까지 화면을 켜 두기)';
+      var grp={}; rows.forEach(function(r){ var no=String(r.waybill_no), v=rec[no]||{}, q=OCK.rec[no]||{}, g=String((v.by||q.by||'(이름 없음)'))+' · '+String(v.dev||q.dev||'').replace(/ · 기기표.*$/,''), f=fileOf(r), e=grp[g]||(grp[g]={n:0,f:{},a:'',b:'',x:[]}); e.n++; if(f&&!e.f[f]){ e.f[f]=1; if(/^[0-9]{8}_[0-9]{6}/.test(f)){ if(!e.a||f<e.a)e.a=f; if(!e.b||f>e.b)e.b=f; } else e.x.push(f); } });
+      head+='<div style="font-weight:700;color:#9a3412;margin-top:2px">'+Object.keys(grp).map(function(g){ var e=grp[g]; return E(g)+' — 송장 '+e.n+'건 · 사진 '+Object.keys(e.f).length+'장'+(e.a?' · 찍은 시각 이름 '+E(e.a)+(e.b!==e.a?' ~ '+E(e.b):''):'')+(e.x.length?' · 그 밖의 이름 '+e.x.length+'장('+E(e.x.slice(0,3).join(', '))+(e.x.length>3?' …':'')+')':''); }).join('<br>')+'</div>';
+      ex=function(r){ return ' <span style="color:#9a3412">· '+E(fileOf(r)||'(사진 이름 없음)')+'</span>'+whoAt(r); }; }
     else return '';
     return '<div style="margin:4px 0 2px;border:1px solid #cbd5e1;background:#fff;border-radius:8px;padding:5px 8px"><div style="font-size:12px;font-weight:800;color:#334155;margin-bottom:2px">'+head+' <span style="color:#64748b">('+rows.length+'건)</span></div>'
       +(rows.length?'<div style="max-height:260px;overflow:auto">'+rows.slice(0,300).map(function(r){ return row(r,ex(r),bt(r)); }).join('')+(rows.length>300?'<div>… 외 '+(rows.length-300)+'건</div>':'')+'</div>':'<div style="font-size:12px;color:#64748b">없어요</div>')+'</div>'; };
@@ -39640,10 +39680,13 @@ window._lbw1210 = true;
       +'<div>경동 송장 <b>'+(T||[]).length+'</b> · 우리 체크 '+chip('p','📷 Y',c.p.length,'#0f766e')+chip('m','✋ Y',c.m.length,'#4338ca')+chip('x','N',c.x.length,'#334155')+chip('n','📷 못 읽음',c.n.length,'#9a3412')+'</div>';
     if(labOn)h+='<div>라벨 대조 <span style="font-size:11.5px;color:#64748b">(📷 Y '+c.p.length+'건)</span> '+chip('ls','맞음',lab.ls.length,'#0f766e')+chip('ld','🏷 라벨 다름',lab.ld.length,'#dc2626')+chip('lc','🏷 확인 필요',lab.lc.length,'#9a3412')
       +(lab.li.length?chip('li','대조 중',lab.li.length,'#0369a1'):'')+(lab.ln.length?chip('ln','사진 안 올라옴',lab.ln.length,'#b45309'):'')+(lab.lk.length?chip('lk','확인함',lab.lk.length,'#475569'):'')+'</div>';
+    var og=R.og, up=oUp();
+    if(labOn)h+='<div>찍은 원본(사진함) '+chip('oy','올라감',og.oy.length,'#0f766e')+(og.oe.length?chip('oe','못 올림',og.oe.length,'#dc2626'):'')+chip('on','없음',og.on.length,'#b45309')
+      +(up?' <b style="color:#0369a1;font-size:12.5px">이 폰에서 원본 올리는 중 '+up+'장 — 다 올라갈 때까지 이 화면을 켜 두세요</b>':'')+'</div>';
     var bys=Object.keys(R.by); if(bys.length)h+='<div style="font-size:12.5px;color:#334155">찍은 사람: '+bys.map(function(b){ var e=R.by[b]; return '<b>'+E(b)+'</b> '+e.n+'건('+E(ockHm(e.t0))+'~'+E(ockHm(e.t1))+')'; }).join(' · ')+'</div>';
     [['우리 체크',OCK.err],['못 읽음 기록',window.OCY.err],['라벨 대조 결과',L.err],['새로 읽기',S.err]].forEach(function(x){ if(x[1])h+='<div style="font-size:12px;color:#b91c1c;font-weight:800">⚠ '+x[0]+'를 못 읽었어요 — 숫자가 틀릴 수 있어요: '+E(String(x[1]).slice(0,120))+'</div>'; });
     if(S.open)h+=listHtml(R);
-    h+='<div style="font-size:11.5px;color:#64748b;margin-top:2px">누구나 이어서 찍을 수 있어요 — N 송장을 찍으면 Y가 되고, 「라벨 다름·확인 필요」 송장을 라벨이 보이게 다시 찍으면 다시 대조해요. 경동 목록은 5분마다 들어와요.</div></div>';
+    h+='<div style="font-size:11.5px;color:#64748b;margin-top:2px">누구나 이어서 찍을 수 있어요 — N 송장을 찍으면 Y가 되고, 「라벨 다름·확인 필요」 송장을 라벨이 보이게 다시 찍으면 다시 대조해요. 찍은 원본이 없으면 그 사진을 찍은 폰에서 같은 사진을 다시 고르면 올라가요. 경동 목록은 5분마다 들어와요.</div></div>';
     var mb=''; try{ if(typeof window.ocyMissBanner==='function')mb=String(window.ocyMissBanner()||''); }catch(e){ mb='<div style="font-size:12px;color:#b91c1c;font-weight:800">⚠ 못 읽은 사진 띠 그리기 오류: '+E(String(e&&e.message||e).slice(0,100))+'</div>'; }
     return h+mb; };
   var opa=ockPaint; ockPaint=function(){ var r=opa.apply(this,arguments);
@@ -39726,6 +39769,162 @@ function jsbBtnOpen(){ try{ var bs=document.querySelectorAll('button[onclick^="j
   if(typeof jsrRender==='function'){ var _r=jsrRender; jsrRender=function(){ var x=_r.apply(this,arguments); jsbBtnOpen(); setTimeout(jsbBtnOpen,0); return x; }; }
 })();
 /* ▲JSB1210 */
+/* ▼JNR1210 (12/10 호준님 「근데이렇게 하나가 로그인이 자꾸풀리는상황은 왜발생하는거지 이것도 수정이가능해?」 → 「만들어」)
+   전산재고방 위 상태 줄: 수집기가 상태 확인에 답을 못 하면(25초 넘김 · 서버 오류 · 연결 실패) 전에는 「연결 안 됨」 + [🔑 ○○ 로그인]이 떠서 로그인이 풀린 것처럼 보였고, 저절로 다시 묻지도 않아서 방을 다시 열 때까지 그대로였음(12/10 썬베이 — 실제 로그인은 11/17부터 그대로)
+   · 답을 못 하면 「응답 없음」(수집기가 오류로 답하면 「수집기 오류」) + [⏳ ○○ n초 뒤 다시 확인] — 1분마다 저절로 그 전산만 다시 확인(최대 10번 · 전산재고방이 화면에 보일 때만) · 누르면 바로 확인(다시 10번)
+   · [🔑 ○○ 로그인]은 수집기가 「로그인 풀림」이라고 답할 때(「끊김」)만 — 원래 그대로 · 알약을 눌러 여는 작은 창도 그대로
+   · 응답 없음 · 수집기 오류 · 로그인 풀림이 생길 때와 다시 연결될 때(몇 분 만에 · 몇 번 만에) 이력에 「🏭 전산 연결」로 한 줄씩(원래 쓰던 logAudit)
+   새 저장 칸 · DB 표 바뀜 없음 · 빼기: python -I patch_1202zg_blk.py JNR1210 (이 덩어리 파일) undo test */
+var JNR1210={ep:{},last:{},auto:{},noans:{},tk:null,MAX:10,GAP:60000};
+function jnrNm(s){ try{ return JSR_SRC[s].short||JSR_SRC[s].name||s; }catch(e){ return s; } }
+function jnrVis(){ var r=document.getElementById('jsr-root'); return !!(r&&r.offsetParent!==null&&document.visibilityState==='visible'); }
+function jnrLog(s,before,after){ try{ if(typeof logAudit==='function')logAudit('🏭 전산 연결',(JSR_SRC[s]&&JSR_SRC[s].name)||s,before,after); }catch(e){} }
+function jnrLeft(s){ var ep=JNR1210.ep[s]; if(!ep||!ep.next)return -1; return Math.max(0,Math.ceil((ep.next-Date.now())/1000)); }
+function jnrCdText(s){ var nm=jnrNm(s); if(JSR.chk[s])return '⏳ '+nm+' 다시 확인 중…'; var n=jnrLeft(s); if(n<0)return '↻ '+nm+' 다시 확인'; return '⏳ '+nm+' '+n+'초 뒤 다시 확인'; }
+function jnrPaint(){ try{ var cs=document.querySelectorAll('.jnr-cd'); for(var i=0;i<cs.length;i++){ var s=cs[i].getAttribute('data-s'), t=jnrCdText(s); if(cs[i].textContent!==t)cs[i].textContent=t; } }catch(e){} }
+function jnrTick(){ var any=false, now=Date.now();
+  Object.keys(JNR1210.ep).forEach(function(s){ var ep=JNR1210.ep[s]; if(!ep||!ep.next)return; any=true;
+    if(now>=ep.next&&!JSR.chk[s]&&JSR.urls[s]&&jnrVis()){ ep.next=0; ep.tries++; JNR1210.auto[s]=true; jsrDiag(s).catch(function(e){ console.error('전산 연결 다시 확인',e); }); } });
+  jnrPaint();
+  if(!any&&JNR1210.tk){ clearInterval(JNR1210.tk); JNR1210.tk=null; } }
+function jnrAfter(L){ var now=Date.now();
+  L.forEach(function(s){ var d=JSR.diag[s], auto=!!JNR1210.auto[s]; JNR1210.auto[s]=false; if(!d)return;
+    var st=!d.ok?'down':(jsrOn(s)?'on':'off'), prev=JNR1210.last[s]; JNR1210.last[s]=st;
+    var kind=JNR1210.noans[s]?'응답 없음':'수집기 오류', why=String(d.error||d.why||'').slice(0,200);
+    if(st==='down'){ var ep=JNR1210.ep[s];
+      if(!ep){ ep=JNR1210.ep[s]={start:now,tries:0,next:0,kind:kind}; jnrLog(s,prev||'',kind+' — '+why); }
+      else if(!auto)ep.tries=0;
+      ep.kind=kind;
+      if(ep.tries<JNR1210.MAX)ep.next=now+JNR1210.GAP; else { ep.next=0; if(auto)jnrLog(s,kind,'저절로 다시 확인 '+JNR1210.MAX+'번 해도 '+kind+' — 멈춤(누르면 다시)'); }
+      if(!JNR1210.tk)JNR1210.tk=setInterval(jnrTick,1000); }
+    else { var e0=JNR1210.ep[s];
+      if(e0){ delete JNR1210.ep[s]; var sec=Math.max(1,Math.round((now-e0.start)/1000)), dur=(sec<60)?(sec+'초'):(Math.round(sec/60)+'분'); jnrLog(s,e0.kind,'다시 연결됨 — '+dur+' 만에 · 저절로 다시 확인 '+e0.tries+'번'+(st==='off'?' · 그런데 로그인 풀림(수집기 답)':'')); }
+      else if(st==='off'&&prev!=='off')jnrLog(s,prev||'','로그인 풀림(수집기 답) — '+why); } }); }
+(function(){ if(window._jnrOn)return; window._jnrOn=true;
+  if(typeof jsrCall==='function'){ var _c=jsrCall; jsrCall=async function(src,params,sec){ var a=params&&params.act;
+      try{ var j=await _c.apply(this,arguments); if(a==='status'||a==='diag')delete JNR1210.noans[src]; return j; }
+      catch(e){ if(a==='status'||a==='diag')JNR1210.noans[src]=String((e&&e.message)||e); throw e; } }; }
+  if(typeof jsrDiag==='function'){ var _d=jsrDiag; jsrDiag=async function(src){ var L=(src?[src]:JSR_ORDER).filter(function(s){ return !!JSR.urls[s]; });
+      try{ return await _d.apply(this,arguments); } finally{ try{ jnrAfter(L); }catch(e){ console.error('전산 연결 기록',e); } jnrPaint(); } }; }
+  if(typeof juiPill==='function'){ var _p=juiPill; juiPill=function(s){ var h=_p(s);
+      try{ if(juiState(s)!=='down')return h;
+        var lab=JNR1210.noans[s]?'응답 없음':'수집기 오류'; h=h.replace('<small>연결 안 됨</small>','<small>'+lab+'</small>');
+        var i=h.indexOf('<button class="jui-login"'); if(i>=0)h=h.slice(0,i);
+        var d=JSR.diag[s]||{}, tt=lab+' — '+String(d.error||'').slice(0,120)+' · 로그인이 풀린 게 아니라 수집기가 잠깐 답을 못 하는 것 · 1분마다 저절로 다시 확인(최대 '+JNR1210.MAX+'번) · 누르면 지금 확인';
+        h+='<button class="jui-login jnr" data-s="'+s+'" data-k="check" onclick="juiDo(this.dataset.k,this.dataset.s)" title="'+esc(tt)+'"'+(JSR.chk[s]?' disabled':'')+'><span class="jnr-cd" data-s="'+s+'">'+esc(jnrCdText(s))+'</span></button>'; }
+      catch(e){ console.error('전산 연결 표시',e); }
+      return h; }; }
+  try{ if(!document.getElementById('jnr-css')){ var st=document.createElement('style'); st.id='jnr-css'; st.textContent='.jui-login.jnr{background:#fef3c7;color:#92400e;box-shadow:inset 0 0 0 1px #f59e0b}.jui-login.jnr[disabled]{opacity:.75;cursor:default}'; document.head.appendChild(st); } }catch(e){}
+  document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='visible'&&JNR1210.tk)jnrTick(); });
+})();
+/* ▲JNR1210 */
+/* ▼KKN1210 (12/10 호준님 「2시부터 카톡대조 더블체크할수있게 2시에한번 2시반에한번 3시에한번 메신저에 공지로 크게띄워줘 입고방의 어디서 카톡대조가 가능한지 표시해주고」 · 「정본에바로」 → 같은 저녁 「띄우는거 내가누구한태띄울수있는지 결정할수있게해줘 월~금만 뜨면돼」)
+   월~금 14:00 · 14:30 · 15:00 — 메신저 화면 가운데 큰 공지(그 시각부터 다음 시각 전까지 · 15:30 뒤엔 안 뜸 · 토·일은 안 뜸 · 메신저를 늦게 켜도 그 시간대면 뜸 · 기기마다 [확인]이나 [가기]를 누르면 그 시각 것은 다시 안 뜸)
+   · 받는 사람: [⚙️ 관리자 수정] → 🔐 권한 관리 → 권한표의 「카톡 대조 알림」 칸(원래 권한표 — 명단 고치는 곳은 그 표 하나) · ★ 한 명도 안 켜면 입고방이 보이는 사람 모두, 한 명이라도 켜면 켠 사람과 대표만(권한표 「실물 확인」 칸과 같은 규칙) · 태블릿 손님 계정은 안 뜸
+     명단은 settings 'kkn_notice_users'(이름 배열 — 거래처방·백업 명단과 같은 꼴) · 공지 시각마다 한 번 새로 읽음 · 못 읽으면 그 기기가 마지막으로 읽은 명단으로(그것도 없으면 모두) + 공지 아래 「받는 사람 명단을 못 읽어 일단 띄웠어요」 · 권한표는 이 명단을 못 읽으면 안 열림(빈 명단 저장 막기 — 원래 권한표와 같은 원칙)
+   · 공지 안: 어디서 하는지(입고방 맨 위 왼쪽 [💬 카톡 대조] 단추) · 오늘 카톡 대조 현황(거래처마다 n줄 중 아직 n줄 / ✔ — 원래 [💬 카톡 대조] 단추와 같은 셈 kkoStatLoad) · 대표에겐 [⚙ 받는 사람 고르기](권한표를 열고 그 칸을 노랗게)
+   · [💬 입고방 카톡 대조로 가기] → 입고방을 열고 그 단추를 깜빡이며 「👆 여기서 카톡 대조」(12초) · 그 시간(14:00~15:30)엔 받는 사람 화면의 그 단추 둘레가 노랗게 깜빡임
+   · 누른 것은 이력 「📢 카톡 대조 알림」 · 명단 바꾼 것은 원래 권한표 기록 「🔐권한변경」(둘 다 원래 logAudit)
+   「봤음」은 그 기기 안 기억(localStorage)만 · 현황을 못 읽으면 공지에 「못 읽었어요」(원래 단추의 ⚠ 표시는 안 건드림) · 빼기: python -I patch_1202zg_blk.py KKN1210 (이 덩어리 파일) undo test|prod */
+var KKN1210={slots:['14:00','14:30','15:00'],end:'15:30',days:[1,2,3,4,5],tk:null,show:'',err:'',users:[],uFor:'',uBusy:false,uErr:'',KEY:'kkn_notice_users',LT:15000,now:function(){ return new Date(); }};
+function kknP2(n){ return (n<10?'0':'')+n; }
+function kknHM(d){ return kknP2(d.getHours())+':'+kknP2(d.getMinutes()); }
+function kknDay(d){ return d.getFullYear()+'-'+kknP2(d.getMonth()+1)+'-'+kknP2(d.getDate()); }
+function kknSlot(){ var d=KKN1210.now(); if(KKN1210.days.indexOf(d.getDay())<0)return ''; var hm=kknHM(d), S=KKN1210.slots, cur=''; for(var i=0;i<S.length;i++){ if(hm>=S[i])cur=S[i]; } return (cur&&hm<KKN1210.end)?cur:''; }
+function kknKey(slot){ return 'kkn_seen_'+kknDay(KKN1210.now())+'_'+slot; }
+function kknSeen(slot){ try{ return localStorage.getItem(kknKey(slot))==='1'; }catch(e){ return false; } }
+function kknMark(slot){ try{ localStorage.setItem(kknKey(slot),'1'); }catch(e){} }
+function kknUsersPut(v){ var arr=KKN1210.users; arr.length=0; (Array.isArray(v)?v:[]).forEach(function(n){ n=String(n==null?'':n).trim(); if(n&&arr.indexOf(n)<0)arr.push(n); }); return arr; }
+async function kknLoadUsers(){ var r=await sb.from('settings').select('value').eq('key',KKN1210.KEY).maybeSingle(); if(r&&r.error)throw new Error(r.error.message||'명단 읽기 실패');
+  kknUsersPut(r&&r.data?r.data.value:[]); try{ localStorage.setItem('kkn_users_cache',JSON.stringify(KKN1210.users)); }catch(e){} return KKN1210.users; }
+async function kknSaveUsers(){ var r=await sb.from('settings').upsert({key:KKN1210.KEY,value:KKN1210.users.slice(),updated_at:new Date().toISOString()},{onConflict:'key'}); if(r&&r.error)throw new Error(r.error.message||'저장 실패');
+  try{ localStorage.setItem('kkn_users_cache',JSON.stringify(KKN1210.users)); }catch(e){} }
+function kknUsersFromCache(){ try{ var v=JSON.parse(localStorage.getItem('kkn_users_cache')||'null'); if(Array.isArray(v))kknUsersPut(v); }catch(e){} }
+function kknLoadUsersT(){ return Promise.race([kknLoadUsers(),new Promise(function(_r,j){ setTimeout(function(){ j(new Error(Math.round(KKN1210.LT/1000)+'초 안에 답이 없어요')); },KKN1210.LT); })]); }
+function kknCan(){ try{ if(!me)return false; if(typeof tabletIsMe==='function'&&tabletIsMe())return false; if(!(rooms||[]).some(function(x){ return x.name==='입고방'; }))return false;
+    var U=KKN1210.users; return !U.length||me.name===ADMIN_NAME||U.indexOf(me.name)>=0; }catch(e){ return false; } }
+function kknStatTxt(){ if(KKN1210.err)return '오늘 현황을 못 읽었어요 — 입고방에서 [💬 카톡 대조]를 눌러 확인해 주세요'; var K=(typeof KKO!=='undefined')?KKO:null, S=K?K.stat:null; if(!S)return '오늘 현황 읽는 중…'; if(!S.length)return '오늘 입고방에 카톡 거래처 줄이 아직 없어요'; return S.map(function(x){ return x.n+' '+x.lines+'줄'+(x.pend?' 중 아직 '+x.pend+'줄':' ✔'); }).join('  ·  '); }
+function kknStatPaint(){ var e=document.getElementById('kkn-stat'); if(e)e.textContent='오늘 현황: '+kknStatTxt(); }
+function kknClose(){ var o=document.getElementById('kkn-ov'); if(o&&o.parentNode)o.parentNode.removeChild(o); KKN1210.show=''; }
+function kknShow(slot){ if(document.getElementById('kkn-ov'))return; KKN1210.show=slot;
+  var ov=document.createElement('div'); ov.id='kkn-ov';
+  ov.innerHTML='<div class="kkn-card" role="dialog" aria-modal="true"><div class="kkn-bar">📢 공지 · '+esc(slot)+'</div>'
+    +'<div class="kkn-t">💬 카톡 대조 더블체크 시간이에요</div>'
+    +'<div class="kkn-s">거래처 카톡방의 마지막 주문 글을 입고방 줄과 한 번 더 맞춰 봐 주세요.</div>'
+    +'<div class="kkn-where"><b>어디서?</b> 입고방 → 맨 위 왼쪽 <span class="kkn-chip">💬 카톡 대조</span> 단추</div>'
+    +'<div class="kkn-stat" id="kkn-stat"></div>'
+    +'<div class="kkn-btns"><button class="kkn-go" onclick="kknGo()">💬 입고방 카톡 대조로 가기</button><button class="kkn-ok" onclick="kknOk()">확인</button></div>'
+    +'<div class="kkn-foot">월~금 '+esc(KKN1210.slots.join(' · '))+'에 떠요'
+    +(KKN1210.uErr?' · <b class="kkn-uerr">받는 사람 명단을 못 읽어 일단 띄웠어요</b>':'')
+    +((me&&me.name===ADMIN_NAME)?' <button class="kkn-pick" onclick="kknPickUsers()">⚙ 받는 사람 고르기</button>':'')+'</div></div>';
+  document.body.appendChild(ov); kknStatPaint();
+  KKN1210.err=''; var bad=function(e){ KKN1210.err=String((e&&e.message)||e||'?'); console.error('카톡 대조 알림 — 오늘 현황 읽기',e); kknStatPaint(); };
+  try{ if(typeof kkoStatLoad!=='function')throw new Error('카톡 대조(KKO1203)가 없어요'); kkoStatLoad().then(function(){ KKN1210.err=''; kknStatPaint(); },bad); }catch(e){ bad(e); } }
+function kknOk(){ var s=KKN1210.show; kknMark(s); kknClose(); try{ logAudit('📢 카톡 대조 알림',s+' 공지','','확인'); }catch(e){} }
+async function kknGo(){ var s=KKN1210.show; kknMark(s); kknClose(); try{ logAudit('📢 카톡 대조 알림',s+' 공지','','입고방 카톡 대조로 감'); }catch(e){}
+  try{ var room=(rooms||[]).filter(function(x){ return x.name==='입고방'; })[0]; if(room&&!(curRoom&&curRoom.id===room.id))await selectRoom(room); }catch(e){ console.error('카톡 대조 알림 — 입고방 열기',e); }
+  kknPoint(); }
+function kknPermFlash(){ var ths=document.querySelectorAll('#perm-matrix th'), th=null; for(var i=0;i<ths.length;i++){ if(ths[i].textContent.trim()==='카톡 대조 알림')th=ths[i]; } if(!th)return false;
+  try{ th.scrollIntoView({block:'center',inline:'center'}); }catch(e){} th.style.outline='3px solid #f59e0b'; th.style.background='#fef3c7'; setTimeout(function(){ th.style.outline=''; th.style.background=''; },8000); return true; }
+async function kknPickUsers(){ var s=KKN1210.show; if(s)kknMark(s); kknClose(); try{ logAudit('📢 카톡 대조 알림',(s||'')+' 공지','','받는 사람 고르기로 감'); }catch(e){}
+  try{ openAdmin(); var w=document.getElementById('perm-matrix-wrap'); if(w&&w.style.display==='none')await permMatrixToggle(); kknPermFlash(); }
+  catch(e){ console.error('카톡 대조 알림 — 받는 사람 고르기',e); alert('권한표를 못 열었어요: '+((e&&e.message)||e)+String.fromCharCode(10)+'[⚙️ 관리자 수정] → 🔐 권한 관리 → 권한표의 「카톡 대조 알림」 칸에서 고를 수 있어요'); } }
+function kknPoint(){ var t0=Date.now();
+  (function wait(){ var b=document.getElementById('kko-btn');
+    if(!b||!b.offsetParent){ if(Date.now()-t0<10000){ setTimeout(wait,250); return; } try{ stkToast('입고방 맨 위 [💬 카톡 대조] 단추를 못 찾았어요 — 입고방 맨 위 왼쪽을 봐 주세요'); }catch(e){} return; }
+    try{ b.scrollIntoView({block:'center',inline:'center'}); }catch(e){}
+    b.classList.add('kkn-point'); var old=document.getElementById('kkn-tip'); if(old&&old.parentNode)old.parentNode.removeChild(old);
+    var tip=document.createElement('div'); tip.id='kkn-tip'; tip.textContent='👆 여기서 카톡 대조'; document.body.appendChild(tip);
+    var place=function(){ var r=b.getBoundingClientRect(); tip.style.left=Math.max(6,Math.min(window.innerWidth-tip.offsetWidth-6,r.left))+'px'; tip.style.top=(r.bottom+8)+'px'; };
+    place(); var pt=setInterval(place,300);
+    setTimeout(function(){ clearInterval(pt); b.classList.remove('kkn-point'); if(tip.parentNode)tip.parentNode.removeChild(tip); },12000); })(); }
+function kknTick(){ try{ var s=kknSlot(), b=document.getElementById('kko-btn');
+    if(s&&me){ var key=kknDay(KKN1210.now())+'_'+s;   /* 공지 시각마다 받는 사람 명단을 한 번 새로 읽고 나서 정함 */
+      if(KKN1210.uFor!==key){ if(!KKN1210.uBusy){ KKN1210.uBusy=true;
+          kknLoadUsersT().then(function(){ KKN1210.uErr=''; },function(e){ KKN1210.uErr=String((e&&e.message)||e||'?'); console.error('카톡 대조 알림 — 받는 사람 명단 읽기',e); kknUsersFromCache(); })
+            .then(function(){ KKN1210.uFor=key; KKN1210.uBusy=false; kknTick(); }); }
+        return; } }
+    var on=!!(s&&kknCan());
+    if(b){ if(on)b.classList.add('kkn-hot'); else b.classList.remove('kkn-hot'); }
+    if(KKN1210.show&&(KKN1210.show!==s||kknSeen(KKN1210.show)||!on))kknClose();
+    if(on&&!kknSeen(s)&&!document.getElementById('kkn-ov'))kknShow(s);
+  }catch(e){ console.error('카톡 대조 알림',e); } }
+(function(){ if(window._kknOn)return; window._kknOn=true;
+  try{ if(!document.getElementById('kkn-css')){ var st=document.createElement('style'); st.id='kkn-css';
+    st.textContent='#kkn-ov{position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(15,23,42,.55);z-index:99990;display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box}'
+      +'.kkn-card{background:#fff;border-radius:18px;max-width:560px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,.35);overflow:hidden;font-family:inherit}'
+      +'.kkn-bar{background:#facc15;color:#422006;font-weight:900;font-size:14px;padding:10px 18px}'
+      +'.kkn-card div{word-break:keep-all;overflow-wrap:anywhere}'
+      +'.kkn-t{font-size:26px;font-weight:900;color:#0f172a;padding:18px 22px 6px;line-height:1.3}'
+      +'.kkn-s{font-size:16px;color:#334155;padding:0 22px 12px;line-height:1.5}'
+      +'.kkn-where{margin:0 22px 12px;padding:12px 14px;background:#f1f5f9;border-radius:12px;font-size:16px;color:#0f172a;line-height:1.7}'
+      +'.kkn-chip{display:inline-block;background:#fff;border:2px solid #f59e0b;border-radius:999px;padding:1px 10px;font-weight:900}'
+      +'.kkn-stat{margin:0 22px 14px;font-size:14px;color:#475569;line-height:1.5}'
+      +'.kkn-btns{display:flex;gap:10px;padding:0 22px 16px;flex-wrap:wrap}'
+      +'.kkn-btns button{flex:1 1 200px;min-height:48px;border-radius:12px;font-size:17px;font-weight:900;cursor:pointer;font-family:inherit;border:0}'
+      +'.kkn-go{background:#16a34a;color:#fff}.kkn-ok{background:#e2e8f0;color:#0f172a}'
+      +'.kkn-foot{font-size:12px;color:#94a3b8;padding:0 22px 14px;line-height:2}'
+      +'.kkn-uerr{color:#b45309}'
+      +'.kkn-pick{border:1px solid #cbd5e1;background:#fff;color:#334155;border-radius:8px;padding:2px 9px;font-size:12px;font-weight:800;cursor:pointer;font-family:inherit}'
+      +'#kko-btn.kkn-hot{animation:kknHot 1.6s ease-in-out infinite;box-shadow:0 0 0 3px #facc15}'
+      +'#kko-btn.kkn-point{animation:kknPt .7s ease-in-out infinite;box-shadow:0 0 0 5px #f59e0b}'
+      +'@keyframes kknHot{0%,100%{box-shadow:0 0 0 2px #facc15}50%{box-shadow:0 0 0 6px rgba(250,204,21,.35)}}'
+      +'@keyframes kknPt{0%,100%{box-shadow:0 0 0 3px #f59e0b}50%{box-shadow:0 0 0 9px rgba(245,158,11,.25)}}'
+      +'#kkn-tip{position:fixed;z-index:99991;background:#f59e0b;color:#1c1917;font-weight:900;font-size:15px;padding:6px 12px;border-radius:10px;box-shadow:0 6px 18px rgba(0,0,0,.25);pointer-events:none}';
+    document.head.appendChild(st); } }catch(e){}
+  /* 권한표에 「카톡 대조 알림」 칸 — 원래 권한표(PERM_DEFS)에 한 칸 더함 · 칸을 켜고 끄는 것·기록은 원래 permMatrixSet 그대로 */
+  try{ if(typeof PERM_DEFS!=='undefined'&&Array.isArray(PERM_DEFS)&&!PERM_DEFS.some(function(p){ return p.key==='kkn'; }))
+    PERM_DEFS.push({key:'kkn', label:'카톡 대조 알림', hint:'월~금 14:00 · 14:30 · 15:00 「💬 카톡 대조 더블체크」 큰 공지를 받을 사람. ★ 한 명도 안 켜면 입고방이 보이는 사람 모두, 한 명이라도 켜면 켠 사람과 대표만 (태블릿 손님 계정은 안 뜸)', list:function(){ return KKN1210.users; }, save:function(){ return kknSaveUsers(); }, color:'#ca8a04'}); }catch(e){ console.error('카톡 대조 알림 — 권한표 칸',e); }
+  /* 권한표를 펼칠 때 이 명단도 새로 읽음 — 못 읽으면 표를 안 엶(빈 명단을 저장해 명단이 날아가는 것 막기 · 원래 권한표와 같은 원칙) */
+  try{ if(typeof permMatrixToggle==='function'&&!permMatrixToggle._kkn){ var _pmt=permMatrixToggle;
+    permMatrixToggle=async function(){ var w=document.getElementById('perm-matrix-wrap');
+      if(w&&w.style.display==='none'&&me&&me.name===ADMIN_NAME){ try{ await kknLoadUsersT(); }catch(e){ console.error('카톡 대조 알림 — 권한표 명단 읽기',e); alert('권한 명단을 못 읽었어요 — 잠시 뒤 다시 열어 주세요'+String.fromCharCode(10)+'카톡 대조 알림: '+((e&&e.message)||e)); return; } }
+      return _pmt.apply(this,arguments); };
+    permMatrixToggle._kkn=true; } }catch(e){ console.error('카톡 대조 알림 — 권한표 열기',e); }
+  KKN1210.tk=setInterval(kknTick,15000); setTimeout(kknTick,3000);
+  document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='visible')kknTick(); });
+})();
+/* ▲KKN1210 */
 function jsrHas(v){ v=String(v||'').trim(); return v==='재고있음'||(/^\d+$/.test(v)&&+v>0); }
 /* ── 할인율 찾기: 한국 = ② 할인율마스터 한국본사전산 줄(M코드 > 사이즈 > 인치·P수·원산지 > 기본/계절/주문시기 · 수량 조건은 설명에만) · 넥센 = 기본DC가 기준 ── */
 function jsrRateOf(it){ if(!it.main2)return null;
