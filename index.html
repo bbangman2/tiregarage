@@ -30276,7 +30276,7 @@ function lzMore(k){ LZ[k]=lzSig(k); if(k==='om')omDrawBody(); else pmDrawBody();
 })();
 /* ▲AUK1202 */
 /* ▼VER1202 (12/2 호준님 "전부 다 테스트에") 지금 화면이 어느 판인지 방 목록 맨 아래에 보이고, 켜 둔 화면보다 새 판이 사이트에 올라오면 알려 줌(10분마다 + 화면으로 돌아올 때 · 파일 머리 정보만 물음) */
-var TG_BUILD='2026-12-10 LBL1210';
+var TG_BUILD='2026-12-10 KVW1209';
 (function(){ if(window._verOn)return; window._verOn=1; var V={base:null,newer:false,busy:false,err:''}; window.TG_VER=V;
   var sigOf=async function(){ if(!/^https?:$/.test(location.protocol))return null; var r=await fetch(location.pathname+'?_v='+Date.now(),{method:'HEAD',cache:'no-store'}); if(!r||!r.ok)throw new Error('사이트 응답 '+(r?r.status:'없음'));
     var e=r.headers.get('etag')||'', l=r.headers.get('content-length')||'', m=r.headers.get('last-modified')||''; return (e||m||l)?(e+'|'+m+'|'+l):null; };
@@ -37970,6 +37970,311 @@ function vrtItemBadge(it){ if(!it||it.id==null)return ''; try{ vrtLazy(); }catch
  install();
 })();
 /* ▲KRR1209 */
+/* ▼KVW1209 (12/9 · 테스트) 경동택배방 [▦ 보기] — 경동 거래처 웹 「발송자료조회」와 같은 순서·같은 다루기의 표
+   호준님 12/9 「내가 메신저종합방 폴더에 이미지 두개를 넣어놨어 헤더때문인데 경동에서 접속해서볼때 이거 우리회사 담당직원이 가장보기편한 헤더순서라고하더라고
+   이렇게 나올수있게 우리경동택배방에서도 보기버튼 작게하나만들어서 이런식으로 나오게해줘 물론 우리 출고찍기가 성공하게된다면 거래처 YN대신에 출고찍기YN이 되겠지
+   / 경동사이트에서 정렬하고 이런기능까지 전부다 동일하게 표로보는느낌으로해서 기간이런것도 경동사이트처럼할수있게」
+   · 열 순서 = 호준님 캡처 2장(메신저종합방 KakaoTalk_20261209_182126862.jpg · _01.jpg): 거래처 체크 · No · 발송접수일 · 발송접수시간 · 운송장번호 · 도착지 · 도착지전화번호 · 받는분 · 받는분전화번호
+     · 받는분우편번호 · 받는분주소 · 받는분상세주소 · 품목명 · 배송구분 · 포장상태 · 수량 · 운임구분 · 결…(사진에서 잘림 — 「결제방법」으로 짐작, 머리에 ? 표시)
+   · 다루기 = 경동 웹 표(Wijmo)와 같은 방식: 머리 글자 누르면 정렬(▲ 오름 → ▼ 내림 → 해제) · 깔때기 = 값 골라 거르기(엑셀처럼) · 핀 = 열 고정(왼쪽에 붙어 옆으로 밀어도 보임)
+     · 머리 오른쪽 끝 끌기 = 폭 · 머리 끌어 놓기 = 순서 · [열 고르기] = 노출 항목(전체 + 열마다) · 맨 왼쪽 체크칸
+   · 기간 = 경동 웹처럼 시작일 ~ 종료일(처음 오늘 ~ 오늘 · 2020-01-01 ~ 오늘 · 종료일이 시작일보다 빠르면 경동과 같은 알림) + 기간 단추 + 상태 + 검색어 → [조회]
+   · 자료 = 경동 송장표 kd_waybills(경동택배방이 sbKd로 읽는 것 · 수집기가 5분마다 채움 · 읽기만) · 칸에 없는 값은 raw(경동이 준 원본)에서 · 경동에서 지워진 송장은 상태에서 「삭제됨」을 골라야 보임
+   · 「거래처 체크」 열 값은 kvwYn() 한 곳에서만 가져옴 — 지금은 경동 ONG 거래처 체크(raw.moProdScanYn). 출고 찍기가 성공하면 kvwYn 안과 KVW_YN.label 두 곳만 바꾸면 「출고찍기 YN」
+   · DB에 쓰는 것: 감사 기록 「경동 표 보기」(조회할 때 한 줄)뿐 · 열 배치(순서·폭·고정·숨김)는 이 기기 브라우저에만(localStorage kvw_layout_v1)
+   되돌리기: python -I patch_1202zg_blk.py KVW1209 kvw1209_block.js undo test */
+(function(){ if(window._kvw1209)return; window._kvw1209=true;
+  if(typeof kdPeriodHtml!=='function'||typeof sbFetchAll!=='function'){ console.error('KVW1209: 경동택배방 함수(kdPeriodHtml·sbFetchAll)를 못 찾아 [보기] 단추를 안 붙임'); return; }
+  /* ── 「거래처 체크」 열: 값을 가져오는 곳은 여기 한 곳 ──
+     지금: 경동 ONG 「거래처 체크」(raw.moProdScanYn — 읽을 때 ong 칸으로 받음)
+     출고 찍기가 성공해 바꿀 때: 아래 kvwYn 안을 출고 찍기 기록(설정 kd_ock:송장번호 · 취소 안 된 것 = Y)으로 바꾸고 KVW_YN.label 을 '출고찍기 YN'으로 — 다른 곳은 안 건드려도 됨 */
+  var KVW_YN=window.KVW_YN={label:'거래처 체크'};
+  function kvwYn(r){ return String(r.ong==null?'':r.ong).trim().toUpperCase(); }
+  var SEL_COLS='waybill_no,reg_dt,date_str,status,arrive_branch,recv_name,recv_tel,recv_zip,prod_name,qty,pay_type,memo,sender_name,ong:raw->>moProdScanYn,arvl_tel:raw->>branArvlTelno,addr1:raw->>rvCustAddr,addr2:raw->>rvCustDaddr,deli_opt:raw->>deliOptionNm,wrap:raw->>wrapStatus,pay_m:raw->>payMethod,deli_pay:raw->>deliPay';
+  function fv(f){ return function(r){ var v=r[f]; return v==null?'':String(v); }; }
+  var COLS=[
+    {k:'yn', h:function(){ return KVW_YN.label; }, w:128, v:kvwYn},
+    {k:'no', h:'No', w:76, v:function(r){ return String(r._no); }, num:1},
+    {k:'d', h:'발송접수일', w:128, v:fv('date_str')},
+    {k:'t', h:'발송접수시간', w:140, v:function(r){ return String(r.reg_dt||'').split('T').join(' ').slice(11,19); }},
+    {k:'wb', h:'운송장번호', w:152, v:fv('waybill_no')},
+    {k:'arv', h:'도착지', w:160, v:fv('arrive_branch')},
+    {k:'arvt', h:'도착지전화번호', w:150, v:fv('arvl_tel')},
+    {k:'rn', h:'받는분', w:140, v:fv('recv_name')},
+    {k:'rt', h:'받는분전화번호', w:150, v:fv('recv_tel')},
+    {k:'rz', h:'받는분우편번호', w:150, v:fv('recv_zip')},
+    {k:'ra', h:'받는분주소', w:250, v:fv('addr1')},
+    {k:'rd', h:'받는분상세주소', w:190, v:fv('addr2')},
+    {k:'pn', h:'품목명', w:330, v:fv('prod_name')},
+    {k:'dop', h:'배송구분', w:104, v:fv('deli_opt')},
+    {k:'wr', h:'포장상태', w:104, v:fv('wrap')},
+    {k:'q', h:'수량', w:82, v:fv('qty'), num:1},
+    {k:'pt', h:'운임구분', w:104, v:fv('pay_type')},
+    {k:'pm', h:'결제방법?', w:116, v:fv('pay_m'), tip:'호준님 캡처에서 「결…」까지만 보여 이 열 이름은 짐작이에요(경동 값 payMethod — 예: 신용)'},
+    /* 처음엔 숨김 — [열 고르기]에서 켬 */
+    {k:'st', h:'상태', w:84, v:fv('status'), hide:1, tip:'경동 상태(prodStatusNm)'},
+    {k:'dp', h:'배송운임', w:104, v:fv('deli_pay'), num:1, hide:1, tip:'경동 값 deliPay'},
+    {k:'memo', h:'메모', w:200, v:fv('memo'), hide:1},
+    {k:'sn', h:'보내는분', w:124, v:fv('sender_name'), hide:1}
+  ];
+  var CK={}; COLS.forEach(function(c){ CK[c.k]=c; });
+  var RH=34, CKW=40, LSKEY='kvw_layout_v1';
+  var S={rows:[], V:[], seq:0, busy:false, from:'', to:'', pkey:'today', st:'', q:'', sort:null, F:{}, sel:{}, lay:null, a:-1, b:-1, pop:null, loadedAt:null, err:''};
+  window.KVW=S; S.dv=function(r,k){ return dv(r,k); };   /* 시험·확인용 */
+  function H(t){ return String(t==null?'':t).split('&').join('&amp;').split('<').join('&lt;').split('>').join('&gt;').split('"').join('&quot;'); }
+  function hd(c){ return typeof c.h==='function'?c.h():c.h; }
+  function today(){ return (typeof getTodayISO==='function')?getTodayISO():new Date().toISOString().slice(0,10); }
+  function addDay(d,n){ var x=new Date(d+'T00:00:00Z'); x.setUTCDate(x.getUTCDate()+n); return x.toISOString().slice(0,10); }
+  function addMon(d,n){ var x=new Date(d+'T00:00:00Z'); x.setUTCMonth(x.getUTCMonth()+n); return x.toISOString().slice(0,10); }
+  /* ── 열 배치(이 기기에만) ── */
+  function layDefault(){ var o={ord:[],fz:1,w:{},hide:{}}; COLS.forEach(function(c){ o.ord.push(c.k); if(c.hide)o.hide[c.k]=1; }); return o; }
+  function layLoad(){ var o=null; try{ o=JSON.parse(localStorage.getItem(LSKEY)||'null'); }catch(e){ o=null; }
+    var d=layDefault(); if(!o||!Array.isArray(o.ord))return d;
+    var ord=o.ord.filter(function(k,i){ return CK[k]&&o.ord.indexOf(k)===i; }); COLS.forEach(function(c){ if(ord.indexOf(c.k)<0){ ord.push(c.k); if(c.hide)(o.hide=o.hide||{})[c.k]=1; } });
+    var fz=parseInt(o.fz,10); if(!(fz>=0&&fz<=ord.length))fz=1;
+    return {ord:ord,fz:fz,w:(o.w&&typeof o.w==='object')?o.w:{},hide:(o.hide&&typeof o.hide==='object')?o.hide:{}}; }
+  function laySave(){ try{ localStorage.setItem(LSKEY,JSON.stringify(S.lay)); }catch(e){} }
+  function wOf(k){ var w=parseInt((S.lay.w||{})[k],10); return (w>=40&&w<=900)?w:CK[k].w; }
+  function shown(){ return S.lay.ord.filter(function(k){ return !S.lay.hide[k]; }); }   /* 보이는 열(차례대로) */
+  function fzShown(){ var n=0; S.lay.ord.slice(0,S.lay.fz).forEach(function(k){ if(!S.lay.hide[k])n++; }); return n; }
+  /* ── 화면 틀 ── */
+  function css(){ if(document.getElementById('kvw-css'))return; var st=document.createElement('style'); st.id='kvw-css';
+    st.textContent=[
+      '#kvw-ov{position:fixed;inset:0;z-index:100200;background:#fff;display:flex;flex-direction:column;font-size:12.5px;color:#111}',
+      '#kvw-ov .kvw-top{padding:8px 10px 6px;border-bottom:1px solid #e0e0e0;display:flex;flex-wrap:wrap;gap:6px;align-items:center;background:#fafafa}',
+      '#kvw-ov .kvw-ttl{font-weight:800;font-size:14px;margin-right:6px}',
+      '#kvw-ov .kvw-lb{font-weight:700;color:#475569;font-size:12px}',
+      '#kvw-ov input[type=date],#kvw-ov select,#kvw-ov .kvw-q{height:30px;border:1px solid #cbd5e1;border-radius:4px;padding:0 6px;font-size:12.5px;background:#fff;color:#111}',
+      '#kvw-ov .kvw-q{width:190px}',
+      '#kvw-ov button{height:30px;border:1px solid #cbd5e1;background:#fff;border-radius:4px;padding:0 9px;font-size:12px;font-weight:700;cursor:pointer;color:#334155}',
+      '#kvw-ov button.on{background:#1e3a8a;border-color:#1e3a8a;color:#fff}',
+      '#kvw-ov button.kvw-go{background:#dc2626;border-color:#dc2626;color:#fff;min-width:64px}',
+      '#kvw-ov button.kvw-x{margin-left:auto;font-size:13px}',
+      '#kvw-ov .kvw-info{padding:4px 10px;font-size:12px;color:#475569;border-bottom:1px solid #eee;display:flex;gap:10px;flex-wrap:wrap;align-items:center}',
+      '#kvw-ov .kvw-info b{color:#111}',
+      '#kvw-wrap{flex:1;overflow:auto;position:relative;-webkit-overflow-scrolling:touch}',
+      '#kvw-tb{border-collapse:separate;border-spacing:0;table-layout:fixed}',
+      '#kvw-tb th,#kvw-tb td{border-right:1px solid #e6e6e6;border-bottom:1px solid #e6e6e6;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:500;padding:0 6px;box-sizing:border-box}',
+      '#kvw-tb td{height:'+RH+'px;line-height:'+(RH-1)+'px;background:#fff}',
+      '#kvw-tb thead th{position:sticky;top:0;z-index:3;background:#f6f6f6;height:38px;border-bottom:1px solid #e0e0e0;border-right:1px solid #e0e0e0;user-select:none;-webkit-user-select:none}',
+      '#kvw-tb .kvw-fz{position:sticky;z-index:2;background:#f8f7f4}',
+      '#kvw-tb thead th.kvw-fz{z-index:4;background:#eeede9}',
+      '#kvw-tb .kvw-fzl{border-right:2px solid #cfcac0}',
+      '#kvw-tb tr.on td{background:#e8f0fe}',
+      '#kvw-tb tr.on td.kvw-fz{background:#dfe8fb}',
+      '#kvw-tb th .kvw-hw{display:flex;align-items:center;gap:2px;justify-content:center;height:100%}',
+      '#kvw-tb th .kvw-hd{flex:1;overflow:hidden;text-overflow:ellipsis;cursor:pointer;font-weight:700;color:#222}',
+      '#kvw-tb th .kvw-ar{color:#1e3a8a;font-size:11px;margin-left:2px}',
+      '#kvw-tb th .kvw-ic{display:inline-flex;align-items:center;justify-content:center;width:16px;height:22px;cursor:pointer;color:#b8b8b8;flex:none}',
+      '#kvw-tb th .kvw-ic.on{color:#111}',
+      '#kvw-tb th .kvw-ic.fon{color:#2563eb}',
+      '#kvw-tb th .kvw-rs{position:absolute;right:-3px;top:0;width:7px;height:100%;cursor:col-resize;z-index:5;touch-action:none}',
+      '#kvw-tb th.kvw-drop{box-shadow:inset 3px 0 0 #2563eb}',
+      '#kvw-tb th.kvw-dropr{box-shadow:inset -3px 0 0 #2563eb}',
+      '#kvw-tb .kvw-ck{width:'+CKW+'px;left:0}',
+      '#kvw-ov .kvw-pop{position:absolute;z-index:100210;background:#fff;border:1px solid #cbd5e1;border-radius:6px;box-shadow:0 8px 24px rgba(0,0,0,.18);padding:8px;width:250px;max-width:calc(100vw - 16px);font-size:12.5px}',
+      '#kvw-ov .kvw-pop .kvw-pl{max-height:260px;overflow:auto;border:1px solid #eee;border-radius:4px;margin:6px 0;padding:2px 4px}',
+      '#kvw-ov .kvw-pop label{display:flex;gap:6px;align-items:center;padding:3px 2px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+      '#kvw-ov .kvw-pop .kvw-pq{width:100%;height:28px;border:1px solid #cbd5e1;border-radius:4px;padding:0 6px;box-sizing:border-box}',
+      '#kvw-ov .kvw-pop .kvw-pb{display:flex;gap:6px;justify-content:flex-end}',
+      '#kvw-ov .kvw-msg{text-align:center;color:#64748b;padding:30px 10px}',
+      '@media (max-width:700px){#kvw-ov .kvw-q{width:130px}#kvw-ov .kvw-ttl{width:100%}#kvw-ov{font-size:12px}}'
+    ].join(String.fromCharCode(10)); document.head.appendChild(st); }
+  var PER=[['today','오늘'],['yest','어제'],['w1','1주일'],['m1','1개월'],['m3','3개월']];
+  function perRange(k){ var t=today(); if(k==='yest')return [addDay(t,-1),addDay(t,-1)]; if(k==='w1')return [addDay(t,-7),t]; if(k==='m1')return [addMon(t,-1),t]; if(k==='m3')return [addMon(t,-3),t]; return [t,t]; }
+  function topHtml(){ var t=today();
+    return '<div class="kvw-top"><span class="kvw-ttl">🚛 경동 발송자료 보기</span>'+
+      '<span class="kvw-lb">기간</span><input type="date" id="kvw-from" min="2020-01-01" max="'+t+'" value="'+H(S.from)+'"><span>~</span><input type="date" id="kvw-to" min="2020-01-01" max="'+t+'" value="'+H(S.to)+'">'+
+      PER.map(function(p){ return '<button data-per="'+p[0]+'" class="'+(S.pkey===p[0]?'on':'')+'">'+p[1]+'</button>'; }).join('')+
+      '<span class="kvw-lb" style="margin-left:6px">상태</span><select id="kvw-st"></select>'+
+      '<input class="kvw-q" id="kvw-q" placeholder="검색어 (모든 칸)" value="'+H(S.q)+'">'+
+      '<button class="kvw-go" data-act="go">조회</button>'+
+      '<button data-act="cols" title="보이는 열 고르기 (경동 「노출 항목」)">열 고르기</button>'+
+      '<button data-act="reset" title="열 순서·폭·고정·숨김·정렬·거르기를 처음(호준님 캡처 순서)으로">기본 배치로</button>'+
+      '<button class="kvw-x" data-act="close">✕ 닫기</button></div>'+
+      '<div class="kvw-info" id="kvw-info"></div>'; }
+  function build(){ css(); var ov=document.getElementById('kvw-ov'); if(ov)return ov;
+    ov=document.createElement('div'); ov.id='kvw-ov';
+    ov.innerHTML=topHtml()+'<div id="kvw-wrap"><table id="kvw-tb"><colgroup id="kvw-cg"></colgroup><thead id="kvw-th"></thead><tbody id="kvw-bd"></tbody></table></div>';
+    document.body.appendChild(ov); wire(ov); return ov; }
+  /* ── 거르기·정렬 ── */
+  function dv(r,k){ var d=r._d; if(!d){ d=r._d={}; } if(!(k in d)){ var x=CK[k].v(r); d[k]=x==null?'':String(x); } return d[k]; }
+  function baseRows(){ var st=S.st; return S.rows.filter(function(r){ var s=String(r.status||''); if(st==='')return s!=='삭제됨'; if(st==='*')return true; return s===st; }); }
+  function hayOf(r){ if(r._hay==null)r._hay=COLS.map(function(c){ return dv(r,c.k); }).join(' '); return r._hay; }
+  function qHit(r){ var q=S.q.trim(); if(!q)return true; var h=hayOf(r); if(typeof tgSearchHit==='function'){ try{ return tgSearchHit(h,q); }catch(e){} } return h.toLowerCase().indexOf(q.toLowerCase())>=0; }
+  function passF(r,skip){ for(var k in S.F){ if(k===skip||!S.F[k])continue; if(!S.F[k][dv(r,k)])return false; } return true; }
+  var COLL=(window.Intl&&Intl.Collator)?new Intl.Collator('ko',{numeric:true}):null;
+  function cmp(a,b){ return COLL?COLL.compare(a,b):(a<b?-1:a>b?1:0); }
+  function apply(){ var L=baseRows().filter(function(r){ return qHit(r)&&passF(r,null); });
+    if(S.sort){ var k=S.sort.k, dir=S.sort.dir, num=CK[k]&&CK[k].num;
+      L.sort(function(x,y){ var a=dv(x,k), b=dv(y,k), c;
+        if(num){ var na=a===''?-Infinity:Number(a), nb=b===''?-Infinity:Number(b); c=na<nb?-1:na>nb?1:0; } else c=cmp(a,b);
+        if(!c)c=x._no-y._no; return dir==='desc'?-c:c; }); }
+    S.V=L; }
+  /* ── 그리기 ── */
+  function leftOf(){ var m={}, x=CKW; shown().slice(0,fzShown()).forEach(function(k){ m[k]=x; x+=wOf(k); }); return m; }
+  var SV_PIN='<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M15 3l6 6-2 1-3 3 1 5-2 2-4-4-5 5-1-1 5-5-4-4 2-2 5 1 3-3z"/></svg>';
+  var SV_FLT='<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M3 7h18M6 12h12M9 17h6"/></svg>';
+  function head(){ var ks=shown(), fz=fzShown(), L=leftOf(), all=S.V.length&&S.V.every(function(r){ return S.sel[r.waybill_no]; });
+    var tw=CKW; ks.forEach(function(k){ tw+=wOf(k); }); var tb=document.getElementById('kvw-tb'); if(tb)tb.style.width=tw+'px';
+    document.getElementById('kvw-cg').innerHTML='<col style="width:'+CKW+'px">'+ks.map(function(k){ return '<col style="width:'+wOf(k)+'px">'; }).join('');
+    document.getElementById('kvw-th').innerHTML='<tr><th class="kvw-ck kvw-fz'+(fz?'':' kvw-fzl')+'"><input type="checkbox" data-ckall="1" '+(all?'checked':'')+' title="보이는 줄 모두 고르기"></th>'+ks.map(function(k,i){ var c=CK[k], isF=i<fz;
+      var ar=(S.sort&&S.sort.k===k)?'<span class="kvw-ar">'+(S.sort.dir==='asc'?'▲':'▼')+'</span>':'';
+      return '<th data-k="'+k+'" draggable="true" class="'+(isF?'kvw-fz':'')+(isF&&i===fz-1?' kvw-fzl':'')+'" style="position:sticky;'+(isF?'left:'+L[k]+'px;':'')+'" title="'+H(c.tip||'')+'"><div class="kvw-hw"><span class="kvw-hd" data-sort="'+k+'">'+H(hd(c))+ar+'</span>'+
+        '<span class="kvw-ic'+(isF?' on':'')+'" data-pin="'+k+'" title="'+(isF?'고정 풀기':'이 열 고정')+'">'+SV_PIN+'</span>'+
+        '<span class="kvw-ic'+(S.F[k]?' fon':'')+'" data-flt="'+k+'" title="값으로 거르기">'+SV_FLT+'</span></div><span class="kvw-rs" data-rs="'+k+'"></span></th>'; }).join('')+'</tr>';
+    S.a=-1; S.b=-1; }
+  function rowHtml(r,ks,fz,L){ var on=!!S.sel[r.waybill_no];
+    return '<tr class="'+(on?'on':'')+'" data-wb="'+H(r.waybill_no)+'"><td class="kvw-ck kvw-fz'+(fz?'':' kvw-fzl')+'"><input type="checkbox" data-ck="'+H(r.waybill_no)+'" '+(on?'checked':'')+'></td>'+
+      ks.map(function(k,i){ var v=dv(r,k), isF=i<fz; return '<td'+(isF?' class="kvw-fz'+(i===fz-1?' kvw-fzl':'')+'" style="left:'+L[k]+'px"':'')+(v.length>8?' title="'+H(v)+'"':'')+'>'+H(v)+'</td>'; }).join('')+'</tr>'; }
+  function body(force){ var w=document.getElementById('kvw-wrap'), bd=document.getElementById('kvw-bd'); if(!w||!bd)return;
+    var n=S.V.length, st=w.scrollTop, ch=w.clientHeight||600, a=Math.max(0,Math.floor(st/RH)-20), b=Math.min(n,a+Math.ceil(ch/RH)+40);
+    if(!force&&a===S.a&&b===S.b)return; S.a=a; S.b=b;
+    var ks=shown(), fz=fzShown(), L=leftOf(), cs=ks.length+1, h='';
+    if(a>0)h+='<tr style="height:'+(a*RH)+'px"><td colspan="'+cs+'" style="padding:0;border:0;height:'+(a*RH)+'px"></td></tr>';
+    for(var i=a;i<b;i++)h+=rowHtml(S.V[i],ks,fz,L);
+    if(b<n)h+='<tr style="height:'+((n-b)*RH)+'px"><td colspan="'+cs+'" style="padding:0;border:0;height:'+((n-b)*RH)+'px"></td></tr>';
+    bd.innerHTML=h; }
+  function info(){ var el=document.getElementById('kvw-info'); if(!el)return;
+    var nsel=Object.keys(S.sel).length, fN=Object.keys(S.F).filter(function(k){ return S.F[k]; }).length, base=baseRows().length, del=S.rows.filter(function(r){ return r.status==='삭제됨'; }).length;
+    if(S.busy){ el.innerHTML='불러오는 중… <b>'+H(S.from)+' ~ '+H(S.to)+'</b>'; return; }
+    if(S.err){ el.innerHTML='<span style="color:#b91c1c;font-weight:700">불러오기 실패: '+H(S.err)+'</span> — [조회]를 다시 눌러 주세요'; return; }
+    el.innerHTML='<span>총 <b>'+base.toLocaleString()+'</b>건</span>'+(S.V.length!==base?'<span>걸러서 <b>'+S.V.length.toLocaleString()+'</b>건</span>':'')+(nsel?'<span>선택 <b>'+nsel+'</b>건</span>':'')+
+      (fN?'<span>거르기 '+fN+'열 <button data-act="fclr" style="height:22px;padding:0 6px">거르기 모두 풀기</button></span>':'')+
+      (del&&S.st===''?'<span style="color:#94a3b8">경동에서 지워진 송장 '+del+'건은 뺐음(상태에서 「삭제됨」)</span>':'')+
+      '<span style="color:#94a3b8;margin-left:auto">경동 송장표(5분마다 수집) · 읽기만'+(S.loadedAt?' · '+H(S.loadedAt)+' 읽음':'')+'</span>'; }
+  function stSel(){ var el=document.getElementById('kvw-st'); if(!el)return; var c={}; S.rows.forEach(function(r){ var s=String(r.status||'(상태 없음)'); c[s]=(c[s]||0)+1; });
+    var keys=Object.keys(c).sort(cmp), live=S.rows.filter(function(r){ return r.status!=='삭제됨'; }).length;
+    var h='<option value="">전체 ('+live+')</option>'+keys.map(function(k){ return '<option value="'+H(k)+'">'+H(k)+' ('+c[k]+')</option>'; }).join('')+(c['삭제됨']?'<option value="*">삭제됨 포함 모두 ('+S.rows.length+')</option>':'');
+    el.innerHTML=h; el.value=S.st; if(el.value!==S.st){ S.st=''; el.value=''; } }
+  function draw(){ apply(); head(); body(true); info(); }
+  /* ── 읽기 ── */
+  async function load(){ var f=document.getElementById('kvw-from'), t=document.getElementById('kvw-to'); var from=f?f.value:S.from, to=t?t.value:S.to, td=today();
+    if(!from||!to){ alert('시작일과 종료일을 골라 주세요'); return; }
+    if(to<from){ alert('종료날짜가 시작날짜보다 빠를 수 없습니다.'); return; }
+    if(to>td||from>td){ alert('오늘 뒤 날짜는 고를 수 없어요'); return; }
+    if(from<'2020-01-01'){ alert('2020-01-01부터 고를 수 있어요'); return; }
+    S.from=from; S.to=to; var seq=++S.seq; S.busy=true; S.err=''; info();
+    var bd=document.getElementById('kvw-bd'); if(bd)bd.innerHTML='<tr><td colspan="'+(shown().length+1)+'" class="kvw-msg" style="height:80px">불러오는 중…</td></tr>';
+    var t0=Date.now(), got=null;
+    try{ var K=(typeof sbKd!=='undefined'&&sbKd)?sbKd:sb;
+      got=await sbFetchAll(function(){ return K.from('kd_waybills').select(SEL_COLS).gte('date_str',from).lte('date_str',to).order('reg_dt',{ascending:false}).order('waybill_no',{ascending:true}); }); }
+    catch(e){ if(seq!==S.seq)return; S.busy=false; S.err=String(e&&e.message||e); S.rows=[]; S.V=[]; head(); body(true); info(); console.error('KVW1209 읽기',e); return; }
+    if(seq!==S.seq)return;
+    var nn=0; (got||[]).forEach(function(r){ if(r.status!=='삭제됨')r._no=++nn; }); (got||[]).forEach(function(r){ if(r.status==='삭제됨')r._no=++nn; });   /* No = 경동 웹처럼 지워진 송장 빼고 1부터 · 지워진 것은 그 뒤 번호 */
+    S.rows=got||[]; S.busy=false; S.sel={}; S.ms=Date.now()-t0;
+    try{ S.loadedAt=(typeof kstFmt==='function')?kstFmt(new Date().toISOString()):new Date().toLocaleTimeString(); }catch(e){ S.loadedAt=''; }
+    stSel(); var w=document.getElementById('kvw-wrap'); if(w)w.scrollTop=0; draw();
+    try{ if(typeof logAudit==='function')logAudit('경동 표 보기',from+' ~ '+to+' · '+S.rows.length+'건 (KVW1209)'); }catch(e){} }
+  /* ── 깔때기(값 거르기) 창 ── */
+  function popClose(){ var p=document.getElementById('kvw-pop'); if(p)p.remove(); S.pop=null; }
+  function popOpen(k,anchor){ popClose(); var ov=document.getElementById('kvw-ov'); if(!ov)return;
+    var cnt={}; baseRows().forEach(function(r){ if(!qHit(r)||!passF(r,k))return; var v=dv(r,k); cnt[v]=(cnt[v]||0)+1; });
+    var vals=Object.keys(cnt); var num=CK[k].num; vals.sort(function(a,b){ if(num){ var x=a===''?-Infinity:Number(a), y=b===''?-Infinity:Number(b); return x-y; } return cmp(a,b); });
+    var cur=S.F[k], chk={}; vals.forEach(function(v){ chk[v]=cur?!!cur[v]:true; });
+    S.pop={k:k,vals:vals,cnt:cnt,chk:chk,q:''};
+    var p=document.createElement('div'); p.className='kvw-pop'; p.id='kvw-pop';
+    p.innerHTML='<div style="font-weight:800;margin-bottom:4px">'+H(hd(CK[k]))+' — 값으로 거르기</div><input class="kvw-pq" id="kvw-pq" placeholder="값 찾기"><label style="border-bottom:1px solid #eee"><input type="checkbox" id="kvw-pall"> (모두 선택)</label><div class="kvw-pl" id="kvw-pl"></div>'+
+      '<div class="kvw-pb"><button data-pop="clr">지우기</button><button data-pop="cancel">취소</button><button data-pop="ok" class="on">적용</button></div>';
+    ov.appendChild(p);
+    var r=anchor.getBoundingClientRect(), ow=ov.getBoundingClientRect(); var left=Math.max(6,Math.min(r.left-ow.left-200,ow.width-262)); p.style.left=left+'px'; p.style.top=(r.bottom-ow.top+4)+'px';
+    popList(); var q=document.getElementById('kvw-pq'); if(q&&window.innerWidth>700)q.focus(); }
+  function popVisible(){ var P=S.pop, q=P.q.trim().toLowerCase(); return q?P.vals.filter(function(v){ return v.toLowerCase().indexOf(q)>=0; }):P.vals; }
+  function popList(){ var P=S.pop; if(!P)return; var L=popVisible(), MAX=1000, h='';
+    L.slice(0,MAX).forEach(function(v,i){ h+='<label><input type="checkbox" data-pv="'+i+'" '+(P.chk[v]?'checked':'')+'> <span style="overflow:hidden;text-overflow:ellipsis">'+(v===''?'<i style="color:#94a3b8">(빈칸)</i>':H(v))+'</span><span style="color:#94a3b8;margin-left:auto">'+P.cnt[v]+'</span></label>'; });
+    if(L.length>MAX)h+='<div style="color:#94a3b8;padding:4px">'+(L.length-MAX)+'개 더 있음 — 위 칸에 글자를 넣어 좁혀 주세요</div>';
+    if(!L.length)h='<div style="color:#94a3b8;padding:6px">맞는 값 없음</div>';
+    P.cur=L; var pl=document.getElementById('kvw-pl'); if(pl)pl.innerHTML=h; var pa=document.getElementById('kvw-pall'); if(pa)pa.checked=L.length>0&&L.every(function(v){ return P.chk[v]; }); }
+  function popOk(){ var P=S.pop; if(!P)return; var all=P.vals.every(function(v){ return P.chk[v]; });
+    if(all)delete S.F[P.k]; else { var m={}; P.vals.forEach(function(v){ if(P.chk[v])m[v]=1; }); S.F[P.k]=m; }
+    popClose(); draw(); }
+  /* ── 열 고르기 창 ── */
+  function colsOpen(anchor){ popClose(); var ov=document.getElementById('kvw-ov'); if(!ov)return;
+    var p=document.createElement('div'); p.className='kvw-pop'; p.id='kvw-pop'; S.pop={cols:1};
+    var allOn=S.lay.ord.every(function(k){ return !S.lay.hide[k]; });
+    p.innerHTML='<div style="font-weight:800;margin-bottom:4px">보이는 열 고르기</div><label style="border-bottom:1px solid #eee"><input type="checkbox" data-colall="1" '+(allOn?'checked':'')+'> 전체</label><div class="kvw-pl">'+
+      S.lay.ord.map(function(k){ return '<label><input type="checkbox" data-col="'+k+'" '+(S.lay.hide[k]?'':'checked')+'> '+H(hd(CK[k]))+'</label>'; }).join('')+'</div><div class="kvw-pb"><button data-pop="cancel" class="on">닫기</button></div>';
+    ov.appendChild(p); var r=anchor.getBoundingClientRect(), ow=ov.getBoundingClientRect(); p.style.left=Math.max(6,Math.min(r.left-ow.left,ow.width-262))+'px'; p.style.top=(r.bottom-ow.top+4)+'px'; }
+  /* ── 열 고정·순서 ── */
+  function pin(k){ var o=S.lay.ord, i=o.indexOf(k); if(i<0)return; o.splice(i,1);
+    if(i<S.lay.fz){ S.lay.fz--; o.splice(S.lay.fz,0,k); } else { o.splice(S.lay.fz,0,k); S.lay.fz++; }
+    laySave(); draw(); }
+  function moveCol(k,tk,after){ if(k===tk)return; var o=S.lay.ord, i=o.indexOf(k), j=o.indexOf(tk); if(i<0||j<0)return;
+    var fromF=i<S.lay.fz, toF=j<S.lay.fz; if(after)j++;
+    o.splice(i,1); if(j>i)j--; o.splice(j,0,k);
+    if(fromF&&!toF)S.lay.fz--; else if(!fromF&&toF)S.lay.fz++;
+    S.lay.fz=Math.max(0,Math.min(o.length,S.lay.fz)); laySave(); draw(); }
+  /* ── 누르기·끌기 ── */
+  function wire(ov){
+    ov.addEventListener('click',function(ev){ var t=ev.target; if(!t||!t.closest)return;
+      var b;
+      if((b=t.closest('[data-per]'))){ var k=b.getAttribute('data-per'), rg=perRange(k); S.pkey=k; document.getElementById('kvw-from').value=rg[0]; document.getElementById('kvw-to').value=rg[1];
+        Array.prototype.forEach.call(ov.querySelectorAll('[data-per]'),function(x){ x.classList.toggle('on',x===b); }); return; }   /* 경동 웹처럼 날짜만 바꿈 → [조회] */
+      if((b=t.closest('[data-act]'))){ var a=b.getAttribute('data-act');
+        if(a==='close'){ kvwClose(); return; }
+        if(a==='go'){ load(); return; }
+        if(a==='cols'){ if(S.pop&&S.pop.cols){ popClose(); return; } colsOpen(b); ev.stopPropagation(); return; }
+        if(a==='reset'){ if(!confirm('열 순서·폭·고정·숨김과 정렬·거르기를 처음 배치(호준님 캡처 순서)로 되돌릴까요?'))return; S.lay=layDefault(); laySave(); S.sort=null; S.F={}; popClose(); draw(); return; }
+        if(a==='fclr'){ S.F={}; draw(); return; } }
+      if((b=t.closest('[data-pop]'))){ var pa=b.getAttribute('data-pop');
+        if(pa==='ok')popOk(); else if(pa==='clr'){ if(S.pop&&S.pop.k){ delete S.F[S.pop.k]; } popClose(); draw(); } else popClose(); return; }
+      if(t.closest('#kvw-pop'))return;
+      if((b=t.closest('[data-pin]'))){ popClose(); pin(b.getAttribute('data-pin')); return; }
+      if((b=t.closest('[data-flt]'))){ var fk=b.getAttribute('data-flt'); if(S.pop&&S.pop.k===fk){ popClose(); return; } popOpen(fk,b); return; }
+      if((b=t.closest('[data-sort]'))){ popClose(); var sk=b.getAttribute('data-sort');
+        if(!S.sort||S.sort.k!==sk)S.sort={k:sk,dir:'asc'}; else if(S.sort.dir==='asc')S.sort.dir='desc'; else S.sort=null;
+        draw(); return; }
+      if(S.pop)popClose(); });
+    ov.addEventListener('change',function(ev){ var t=ev.target; if(!t)return;
+      if(t.id==='kvw-st'){ S.st=t.value; draw(); return; }
+      if(t.id==='kvw-from'||t.id==='kvw-to'){ S.pkey=''; Array.prototype.forEach.call(ov.querySelectorAll('[data-per]'),function(x){ x.classList.remove('on'); }); return; }
+      if(t.getAttribute('data-ckall')){ if(t.checked)S.V.forEach(function(r){ S.sel[r.waybill_no]=1; }); else S.sel={}; body(true); info(); return; }
+      var ck=t.getAttribute('data-ck'); if(ck!=null){ if(t.checked)S.sel[ck]=1; else delete S.sel[ck]; var tr=t.closest('tr'); if(tr)tr.classList.toggle('on',t.checked); info();
+        var ca=ov.querySelector('[data-ckall]'); if(ca)ca.checked=S.V.length>0&&S.V.every(function(r){ return S.sel[r.waybill_no]; }); return; }
+      var pv=t.getAttribute('data-pv'); if(pv!=null&&S.pop&&S.pop.cur){ S.pop.chk[S.pop.cur[+pv]]=t.checked; var pa=document.getElementById('kvw-pall'); if(pa)pa.checked=S.pop.cur.every(function(v){ return S.pop.chk[v]; }); return; }
+      if(t.id==='kvw-pall'&&S.pop&&S.pop.cur){ S.pop.cur.forEach(function(v){ S.pop.chk[v]=t.checked; }); popList(); return; }
+      var col=t.getAttribute('data-col'); if(col!=null){ if(t.checked)delete S.lay.hide[col]; else S.lay.hide[col]=1; if(!shown().length){ delete S.lay.hide[col]; t.checked=true; alert('열이 하나는 있어야 해요'); return; } laySave(); draw(); return; }
+      if(t.getAttribute('data-colall')){ S.lay.ord.forEach(function(k){ if(t.checked)delete S.lay.hide[k]; else if(k!=='wb')S.lay.hide[k]=1; }); laySave(); draw();
+        Array.prototype.forEach.call(ov.querySelectorAll('[data-col]'),function(x){ x.checked=!S.lay.hide[x.getAttribute('data-col')]; }); return; } });
+    var qT=null; ov.addEventListener('input',function(ev){ var t=ev.target; if(!t)return;
+      if(t.id==='kvw-q'){ clearTimeout(qT); qT=setTimeout(function(){ S.q=t.value; S.a=-1; apply(); body(true); info(); },250); return; }
+      if(t.id==='kvw-pq'&&S.pop){ S.pop.q=t.value; popList(); } });
+    ov.addEventListener('keydown',function(ev){ if(ev.key==='Enter'){ var t=ev.target; if(t&&(t.id==='kvw-q'||t.id==='kvw-from'||t.id==='kvw-to')){ if(t.id==='kvw-q'){ clearTimeout(qT); S.q=t.value; } load(); } else if(t&&t.id==='kvw-pq')popOk(); } });
+    var w=ov.querySelector('#kvw-wrap'), raf=0; w.addEventListener('scroll',function(){ if(raf)return; raf=requestAnimationFrame(function(){ raf=0; body(false); }); });
+    window.addEventListener('resize',function(){ if(document.getElementById('kvw-ov')&&document.getElementById('kvw-ov').style.display!=='none')body(true); });
+    /* 폭 끌기 */
+    var RS=null;
+    ov.addEventListener('pointerdown',function(ev){ var t=ev.target; if(!t||!t.getAttribute)return; var k=t.getAttribute('data-rs'); if(!k)return; ev.preventDefault(); ev.stopPropagation();
+      RS={k:k,x:ev.clientX,w:wOf(k)}; try{ t.setPointerCapture(ev.pointerId); }catch(e){} });
+    ov.addEventListener('pointermove',function(ev){ if(!RS)return; var nw=Math.max(40,Math.min(900,RS.w+ev.clientX-RS.x)); S.lay.w[RS.k]=nw;
+      var ks=shown(), i=ks.indexOf(RS.k), cols=document.querySelectorAll('#kvw-cg col'); if(i>=0&&cols[i+1])cols[i+1].style.width=nw+'px';
+      var tw=CKW; ks.forEach(function(k){ tw+=wOf(k); }); var tb=document.getElementById('kvw-tb'); if(tb)tb.style.width=tw+'px'; });
+    var rsEnd=function(){ if(!RS)return; RS=null; laySave(); head(); body(true); };
+    ov.addEventListener('pointerup',rsEnd); ov.addEventListener('pointercancel',rsEnd);
+    /* 머리 끌어 순서 바꾸기 */
+    var DG=null;
+    ov.addEventListener('dragstart',function(ev){ var th=ev.target&&ev.target.closest&&ev.target.closest('th[data-k]'); if(RS){ ev.preventDefault(); return; } if(!th)return; DG=th.getAttribute('data-k'); try{ ev.dataTransfer.effectAllowed='move'; ev.dataTransfer.setData('text/plain',DG); }catch(e){} popClose(); });
+    ov.addEventListener('dragover',function(ev){ if(!DG)return; var th=ev.target&&ev.target.closest&&ev.target.closest('th[data-k]'); Array.prototype.forEach.call(ov.querySelectorAll('th.kvw-drop,th.kvw-dropr'),function(x){ x.classList.remove('kvw-drop','kvw-dropr'); });
+      if(!th)return; ev.preventDefault(); var r=th.getBoundingClientRect(); th.classList.add(ev.clientX>r.left+r.width/2?'kvw-dropr':'kvw-drop'); });
+    ov.addEventListener('drop',function(ev){ if(!DG)return; ev.preventDefault(); var th=ev.target&&ev.target.closest&&ev.target.closest('th[data-k]'), k=DG; DG=null;
+      Array.prototype.forEach.call(ov.querySelectorAll('th.kvw-drop,th.kvw-dropr'),function(x){ x.classList.remove('kvw-drop','kvw-dropr'); });
+      if(!th)return; var r=th.getBoundingClientRect(); moveCol(k,th.getAttribute('data-k'),ev.clientX>r.left+r.width/2); });
+    ov.addEventListener('dragend',function(){ DG=null; Array.prototype.forEach.call(ov.querySelectorAll('th.kvw-drop,th.kvw-dropr'),function(x){ x.classList.remove('kvw-drop','kvw-dropr'); }); });
+  }
+  function onKey(ev){ if(ev.key==='Escape'){ if(S.pop){ popClose(); return; } kvwClose(); } }
+  function kvwClose(){ popClose(); var ov=document.getElementById('kvw-ov'); if(ov)ov.style.display='none'; document.removeEventListener('keydown',onKey); }
+  window.kvwOpen=function(){ if(!S.lay)S.lay=layLoad(); var first=!document.getElementById('kvw-ov'); if(first){ var rg=perRange('today'); S.from=rg[0]; S.to=rg[1]; S.pkey='today'; }
+    var ov=build(); ov.style.display='flex'; document.removeEventListener('keydown',onKey); document.addEventListener('keydown',onKey);
+    var t=today(); ['kvw-from','kvw-to'].forEach(function(id){ var e=document.getElementById(id); if(e)e.max=t; });
+    if(first)load(); else { head(); body(true); info(); } };
+  window.kvwClose=kvwClose;
+  /* 경동택배방 기간 단추 줄에 작은 [▦ 보기] */
+  var oph=kdPeriodHtml; kdPeriodHtml=function(){ var h=oph.apply(this,arguments);
+    try{ var B='<button onclick="kvwOpen()" title="경동 거래처 웹 「발송자료조회」와 같은 열 순서의 표로 보기 — 정렬·거르기·열 고정·기간 (KVW1209)" style="font-size:11.5px;padding:3px 8px;border-color:#94a3b8;color:#1e293b">▦ 보기</button>', sp='<span style="flex:1"></span>', i=String(h).indexOf(sp);
+      h=(i>=0)?(h.slice(0,i)+B+h.slice(i)):(h+B); }catch(e){ console.error('KVW1209 단추',e); }
+    return h; };
+})();
+/* ▲KVW1209 */
 /* ▼OCU1209 출고 찍기 고침 (12/9 밤 호준님 "zbar? 내장하는쪽으로가고" · "출고찍기버튼이 너무아래있는거같아서 모바일기준으로 좀더 상단에둘필요가있어"
    · "사진을 그때그때찍어도 저장이안되는거같은데 저장도되게해야해자동으로" · "그때그때안찍고 한번에 읽게하는기능을활용하는게낫겠어 한번에 10장씩" · "정본에바로")
    ① 바코드 읽기 프로그램 zbar(zbar-wasm 0.11.0 — 원래 cdn.jsdelivr.net에서 받던 것과 같은 파일, sha256 370235c06042afcc…)를 메신저 안에 넣어 둠
