@@ -30276,7 +30276,7 @@ function lzMore(k){ LZ[k]=lzSig(k); if(k==='om')omDrawBody(); else pmDrawBody();
 })();
 /* ▲AUK1202 */
 /* ▼VER1202 (12/2 호준님 "전부 다 테스트에") 지금 화면이 어느 판인지 방 목록 맨 아래에 보이고, 켜 둔 화면보다 새 판이 사이트에 올라오면 알려 줌(10분마다 + 화면으로 돌아올 때 · 파일 머리 정보만 물음) */
-var TG_BUILD='2026-12-10 KVW1209';
+var TG_BUILD='2026-12-10 LBS1210';
 (function(){ if(window._verOn)return; window._verOn=1; var V={base:null,newer:false,busy:false,err:''}; window.TG_VER=V;
   var sigOf=async function(){ if(!/^https?:$/.test(location.protocol))return null; var r=await fetch(location.pathname+'?_v='+Date.now(),{method:'HEAD',cache:'no-store'}); if(!r||!r.ok)throw new Error('사이트 응답 '+(r?r.status:'없음'));
     var e=r.headers.get('etag')||'', l=r.headers.get('content-length')||'', m=r.headers.get('last-modified')||''; return (e||m||l)?(e+'|'+m+'|'+l):null; };
@@ -38662,6 +38662,137 @@ function vrtItemBadge(it){ if(!it||it.id==null)return ''; try{ vrtLazy(); }catch
     return ost.call(this,s); };
 })();
 /* ▲OCP1210 */
+/* ▼NXH1210 (12/10 · 테스트) 넥센 주문 창을 한국타이어 전산 주문 창과 같은 틀·같은 단추로 — 호준님 12/10 「이거 버튼맞추라고 과정도맞추라고 버튼위치나 이름 색상이런거 잘맞추라고」(한국·넥센 주문 창 사진 두 장)
+   한국 창(jsrOrdPaint · HKO1112)과 같은 순서·같은 이름·같은 색. 모양(CSS)은 한국 창 것(jsr-ord-css)을 그대로 가져와 넥센 창 이름표만 바꿔 씀 — 한국 창 모양을 고치면 넥센 창도 같이 바뀜.
+     머리 한 줄: [🛒 넥센타이어 전산] [🛒 주문 · 🎯 목표 부족분 · 📋 주문현황 · 📜 주문 기록] [🟢 주문 가능] … [🔒 주문 잠그기(대표만)] [닫기]
+     🛒 주문 탭: 담은 표(상품 · 공장도 · 수량 · 합계 · 🗑 + 합계 줄) → 넥센 주문 조건(주문 종류·배송 유형·배송요청일·전화 — 넥센에만 있는 칸) → [메모][비우기][🔍 미리보기 (넥센에서 다시 확인)] + 안내 한 줄
+       → 미리보기(파란 테 「미리보기 — 넥센에서 방금 읽은 값」 · 표 + 합계 줄 · 막힘/주의/잠김 알림 · 「주문하는 사람」 + 빨간 [✅ 이 내용으로 주문 넣기]) → 결과(초록 테 · [↩ 잘못 넣었으면 바로 취소]).
+     잠그기: [🔒 주문 잠그기] → 아래 칸(설명 · 잠금 비밀번호 · [잠그기] · [취소]) — 한국과 같음. 처리 중에도 [닫기] 됨(한국 12/4 OCL1204와 같음 · 하던 일은 뒤에서 마저 함).
+     메모·전화·방문자 칸은 칠 때 창을 다시 그리지 않음(한국 비고 칸과 같음 — 치다가 바로 단추를 눌러도 한 번에 눌림). 미리보기 뒤에 바뀌면 넣기 때 「담은 내용이 미리보기와 달라졌어요 — 미리보기를 다시 눌러 주세요」(한국과 같은 글).
+   그대로인 것: 넥센에 보내는 요청·막는 조건·확인 글·기록·입고방 등록 — 단추는 기존 함수를 그대로 부름(nxrPrep · nxrGo(NXT nxtGo) · nxrLock · nxrStep/nxrSet/nxrDel/nxrClear · nxrHdr · nxtSt · nxtTodoGo/Drop · nxcFromOrder · nxtTab).
+     🎯·📋·📜 탭 안 내용도 그대로(nxtTgHtml · nxoPaint · nxtHistHtml) — 틀(머리 줄·창 폭)만 한국과 같게.
+   손댄 것: 창이 열려 있을 때 nxrPaint를 이 그리기로 바꿈(닫혀 있으면 아무것도 안 함) · NXB1209(단추 자리 옮기기)는 이걸로 대신함(그 덩어리는 그대로 두지만 그리기에 안 끼어듦).
+     그리다 오류가 나면 옛 그리기(NXB1209까지)로 그리고 창 위에 빨간 글. 되돌리기: 이 덩어리를 빼면 끝(DB·설정 안 씀). */
+(function(){ if(window._nxh1210)return; window._nxh1210=true;
+ var NXH=window.NXH1210={on:false,n:0,err:'',base:null,kind:'',lockUi:false,tries:0};
+ var E=function(s){ return esc(s==null?'':String(s)); };
+ var W=function(n){ return (+n||0).toLocaleString(); };
+ var NL=String.fromCharCode(10);
+ /* 모양: 한국 창 CSS(#jsr-ord …)를 읽어 넥센 창(#nxr-ov.nxh …)으로 — 틀(창·상자·제목·탭)은 창 전체에, 나머지(표·단추·알림 칸)는 .nxh-c 안에만(🎯·📋 탭 표 색은 안 건드림) */
+ var cssOk=function(){ if(document.getElementById('nxh-css'))return true; var src=document.getElementById('jsr-ord-css'); if(!src||!src.textContent)return false; var out=[];
+   String(src.textContent).split('}').forEach(function(r){ var i=r.indexOf('{'); if(i<0)return; var S=r.slice(0,i).split(',').map(function(x){ return x.trim(); }).filter(function(x){ return x.indexOf('#jsr-ord')===0; }).map(function(x){ var rest=x.slice(8); if(!rest)return '#nxr-ov.nxh'; if(rest.indexOf(' .box')===0||rest.indexOf(' h3')===0||rest.indexOf(' .jsr-seg2')===0)return '#nxr-ov.nxh'+rest; return '#nxr-ov.nxh .nxh-c'+rest; }); if(S.length)out.push(S.join(',')+r.slice(i)+'}'); });
+   if(out.length<10)return false;
+   var st=document.createElement('style'); st.id='nxh-css';
+   st.textContent=out.join('')+'#nxr-ov.nxh .jsr-seg2{max-width:100%;overflow-x:auto;overflow-y:hidden}#nxr-ov.nxh .jsr-seg2 b{white-space:nowrap}'
+     +'#nxr-ov.nxh .nxh-opt{display:flex;gap:6px 12px;align-items:center;flex-wrap:wrap;margin-top:10px;padding:8px 10px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc;font-size:12.5px;color:#334155}'
+     +'#nxr-ov.nxh .nxh-opt label{display:inline-flex;gap:4px;align-items:center;white-space:nowrap}#nxr-ov.nxh .nxh-opt select,#nxr-ov.nxh .nxh-opt input{height:32px;border:1px solid #cbd5e1;border-radius:8px;padding:0 8px;font-size:13px;font-family:inherit;background:#fff}'
+     +'@media (max-width:520px){#nxr-ov.nxh .jsr-seg2 b{padding:6px 8px;font-size:12px}}';
+   document.head.appendChild(st); return true; };
+ var adm=function(){ return (typeof jsrOrdAdmin==='function')?jsrOrdAdmin():!!(me&&me.name===ADMIN_NAME); };
+ var nameOf=function(c){ var p=String(c.pat||'').trim(), s=String(c.size||'').trim(); if(p||s)return ('넥센 '+p+' '+s).split('  ').join(' ').trim(); return String(c.nm||c.code||''); };
+ var plyOf=function(c){ var n=jsrOrdPlyN(c.ply)||(c.tg?jsrOrdPlyN(c.tg.ply):0); if(!n)n=jsrOrdPlyOfName(c.full||c.nm||''); return n; };
+ var sigOf=function(){ var H=NXR.hdr||{}; return JSON.stringify([(NXR.cart||[]).map(function(c){ return [c.code,c.qty]; }),H.orderType||'',H.vsbed||'',H.deliveryType||'',H.deliveryReqDt||'',H.visitorPhoneNo||'',H.visitor||'',H.memo||'']); };
+ /* 머리 한 줄 — 한국 jsrOrdPaint 첫 줄과 같은 꼴 · 주문 가능 딱지는 한국 함수(jsrOrdStHtml) 그대로 */
+ var hdrHtml=function(pin){ var ST=NXR.st||null, busy=!!NXR.busy;
+   var st=String(jsrOrdStHtml(ST)).split('수집기 스크립트의 HKO.ON이 false').join('넥센 수집기의 주문 스위치가 꺼져 있음');
+   return '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><h3>🛒 넥센타이어 전산</h3>'+nxtTabsHtml()+st+'<span style="flex:1"></span>'
+     +(adm()?'<button class="jsr-btn" style="height:30px'+(ST&&ST.locked?';border-color:#16a34a;color:#15803d':';border-color:#fca5a5;color:#b91c1c')+'" '+(busy?'disabled ':'')+'onclick="nxhLockUi()">'+(ST&&ST.locked?'🔓 잠금 풀기':'🔒 주문 잠그기')+'</button>':'')
+     +'<button class="jsr-btn" onclick="nxrClose()">닫기</button></div>'+lockHtml(pin); };
+ /* 잠그기 칸 — 한국 jsrOrdLockHtml과 같은 꼴 · 누르면 기존 nxrLock(넥센 수집기 nxOrderLock) */
+ var lockHtml=function(pin){ if(!NXH.lockUi||!adm())return ''; var ST=NXR.st||{}, toLock=!ST.locked, busy=!!NXR.busy, a=(toLock?'true':'false');
+   return '<div class="nxh-c"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px;border:1.5px solid '+(toLock?'#fca5a5':'#86efac')+';border-radius:10px;padding:8px 10px;background:'+(toLock?'#fef2f2':'#f0fdf4')+'"><b style="font-size:13px;color:'+(toLock?'#b91c1c':'#15803d')+'">'+(toLock?'🔒 주문 잠그기 — 잠그면 풀 때까지 아무도 주문을 못 넣어요':'🔓 잠금 풀기 — 풀면 로그인한 사람은 누구나 주문할 수 있어요')+'</b>'
+     +'<input id="nxr-pin" type="password" autocomplete="new-password" placeholder="잠금 비밀번호" value="'+E(pin)+'" '+(busy?'disabled ':'')+'onkeydown="if(event.key===&quot;Enter&quot;)nxhLockGo('+a+')" style="width:150px;height:34px;border:1px solid #cbd5e1;border-radius:8px;padding:0 8px;font-size:13px">'
+     +'<button class="jsr-btn pri" style="height:34px" '+(busy?'disabled ':'')+'onclick="nxhLockGo('+a+')">'+(NXH.kind==='lock'?'⏳ 처리 중…':(toLock?'잠그기':'풀기'))+'</button><button class="jsr-btn" style="height:34px" '+(busy?'disabled ':'')+'onclick="nxhLockUi()">취소</button>'
+     +(ST.pinSet===false?'<span class="note blk">넥센 수집기에 잠금 비밀번호가 아직 없어요 — 수집기 스크립트에서 잠금 비밀번호를 정하고 새 버전으로 배포해야 잠글 수 있어요</span>':'')+'</div></div>'; };
+ /* 넥센에만 있는 주문 조건 — 원래 창 위쪽에 있던 칸을 그대로(같은 nxrHdr) · 메모는 아래 줄(한국 비고 자리) */
+ var optHtml=function(){ var H=NXR.hdr||{}, dis=NXR.busy?' disabled':'', need=(H.orderType==='ZD11'||H.orderType==='ZDOT'||H.deliveryType==='V');
+   return '<div class="nxh-opt"><b style="color:#0f172a">넥센 주문 조건</b>'
+     +'<label>주문 종류 <select onchange="nxrHdr(&quot;orderType&quot;,this.value)"'+dis+'>'+nxrOpt(NXR_TYPES,H.orderType)+'</select></label>'
+     +(H.orderType==='ZDOT'?'<label>RDC <select onchange="nxrHdr(&quot;vsbed&quot;,this.value)"'+dis+'><option value="">고르기</option>'+nxrOpt(NXR_RDCS,H.vsbed)+'</select></label>':'')
+     +'<label>배송 유형 <select onchange="nxrHdr(&quot;deliveryType&quot;,this.value)"'+dis+'>'+nxrOpt([['N',H.orderType==='ZDOT'?'택배':'일반'],['V','지정일 출고(방문)']],H.deliveryType)+'</select></label>'
+     +'<label>배송요청일 <input type="date" value="'+E(H.deliveryReqDt)+'" onchange="nxrHdr(&quot;deliveryReqDt&quot;,this.value)"'+dis+'></label>'
+     +'<label>전화(휴대폰)'+(need?'<b style="color:#b91c1c">*</b>':'')+' <input id="nxh-phone" style="width:130px" value="'+E(H.visitorPhoneNo)+'" placeholder="휴대폰 번호" oninput="nxhIn(&quot;visitorPhoneNo&quot;,this.value)"'+dis+'></label>'
+     +(H.deliveryType==='V'?'<label>방문자<b style="color:#b91c1c">*</b> <input id="nxh-visitor" style="width:90px" value="'+E(H.visitor)+'" oninput="nxhIn(&quot;visitor&quot;,this.value)"'+dis+'></label>':'')+'</div>'; };
+ /* 🛒 주문 탭 — 한국 jsrOrdPaint 장바구니·미리보기·결과와 같은 차례·같은 글·같은 단추 */
+ var cartHtml=function(){ var P=NXR.prep, R=NXR.res, busy=!!NXR.busy, dis=busy?'disabled ':'', H=NXR.hdr||{}, h='';
+   var TD=(typeof nxtTodoGet==='function')?nxtTodoGet():null;
+   if(TD)h+='<div class="er" style="white-space:normal">⚠ 넥센 주문('+E(nxtKeyTxt(TD.key))+')의 입고방 줄('+TD.lines.length+'개)을 아직 못 만들었어요. <button class="jsr-btn" style="height:30px;margin-left:6px" '+dis+'onclick="nxtTodoGo()">📦 입고방 줄 만들기</button> <button class="jsr-btn" style="height:30px" '+dis+'onclick="nxtTodoDrop()">필요 없음(지우기)</button><div style="font-weight:400;font-size:11.5px;margin-top:4px">'+TD.lines.map(function(x){ return E(x.code)+' ×'+x.qty; }).join(' · ')+(TD.why?' · 이유: '+E(TD.why):'')+' — 이미 만들어진 줄은 건너뜁니다.</div></div>';
+   if(!NXR.cart.length&&!R)h+='<div style="padding:18px 4px;color:#64748b">담은 상품이 없어요. 전산재고방에서 넥센 상품의 <b>[🛒 넥센 담기]</b>를 누르세요.</div>';
+   if(NXR.cart.length){ var q=0, a=0; NXR.cart.forEach(function(c){ q+=c.qty; a+=c.qty*(c.lp||0); });
+     h+='<table><tr><th>상품</th><th class="n">공장도</th><th style="text-align:center">수량</th><th class="n">합계</th><th></th></tr>'+NXR.cart.map(function(c){ var cd=E(c.code);
+       return '<tr><td><b>'+E(nameOf(c))+'</b>'+jsrOrdPlyB(plyOf(c))+'<div style="font-size:11px;color:#64748b">제품코드 '+cd+(c.tg?' · <span style="color:#7c3aed;font-weight:800">🎯 목표 부족분 · '+E((c.tg.dk&&c.tg.dk!=='-')?c.tg.dk+'년':'연식 없음')+'</span>':'')+'</div>'
+         +'<label class="nxh-st" style="font-size:11px;color:#0f766e;font-weight:700;white-space:nowrap" title="주문이 들어가면 입고방에 재고용 줄(출처 넥센 · 용도 재고 n)을 자동으로 만듭니다. 손님 주문 때문에 사는 것이면 끄세요(시트에서 자동 등록됨)"><input type="checkbox" '+((c.st||c.tg)?'checked ':'')+((c.tg||busy)?'disabled ':'')+'data-c="'+cd+'" onchange="nxtSt(this.dataset.c,this.checked)"> 재고용 — 주문되면 입고방에 줄 등록</label></td>'
+         +'<td class="n">'+(c.lp?W(c.lp):'—')+'</td><td style="text-align:center;white-space:nowrap"><button class="qb" '+dis+'data-c="'+cd+'" onclick="nxrStep(this.dataset.c,-1)">−</button> <input class="qi" inputmode="numeric" value="'+c.qty+'" '+dis+'data-c="'+cd+'" onchange="nxrSet(this.dataset.c,this.value)"> <button class="qb" '+dis+'data-c="'+cd+'" onclick="nxrStep(this.dataset.c,1)">＋</button></td>'
+         +'<td class="n"><b>'+W(c.qty*(c.lp||0))+'</b></td><td><button class="qb" title="빼기" '+dis+'data-c="'+cd+'" onclick="nxrDel(this.dataset.c)">🗑</button></td></tr>'; }).join('')
+       +'<tr><td colspan="2" style="text-align:right;font-weight:800">합계</td><td style="text-align:center;font-weight:900">'+q+'개</td><td class="n" style="font-weight:900">'+W(a)+'</td><td></td></tr></table>'
+       +optHtml()
+       +'<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px"><input id="nxr-memo" maxlength="132" placeholder="메모(넥센 주문의 메모 칸에 들어감, 비워도 됨)" value="'+E(H.memo)+'" '+dis+'oninput="nxhIn(&quot;memo&quot;,this.value)" style="flex:1;min-width:200px;height:36px;border:1px solid #cbd5e1;border-radius:8px;padding:0 10px;font-size:13px"><button class="jsr-btn" '+dis+'onclick="nxrClear()">비우기</button><button class="jsr-btn pri" style="height:38px" '+dis+'onclick="nxrPrep()">'+(NXH.kind==='prep'?'⏳ 넥센에서 확인하는 중…':'🔍 미리보기 (넥센에서 다시 확인)')+'</button></div>'
+       +'<div style="font-size:11.5px;color:#64748b;margin-top:4px">위 가격·이름은 담을 때 값이에요. 미리보기를 누르면 넥센에서 지금 값으로 다시 읽어 옵니다. 미리보기만으로는 주문이 나가지 않아요.</div>'; }
+   if(P&&NXR.cart.length){ var bl=P.block||[], wn=P.warn||[], blocked=!!bl.length, lk=!!P.locked;
+     h+='<div class="pv"><b style="color:#1d4ed8">미리보기 — 넥센에서 방금 읽은 값</b> <span style="font-size:11px;color:#64748b">('+(P.tokenMin||5)+'분 안에 주문해야 해요)</span>'
+       +'<div style="margin-top:4px">주문 종류 <b>'+E(P.typeNm)+'</b> · 배송요청일 '+E((P.head&&P.head.deliveryReqDt)||'')+(P.credit!=null?' · 여신잔액 <b>'+W(P.credit)+'</b>원':' · 여신잔액 못 읽음')+(P.sim?' · 넥센 검증 <b style="color:'+(P.sim.ok?'#047857':'#b91c1c')+'">'+(P.sim.ok?'통과':'거절')+'</b>'+(P.sim.msg?' '+E(P.sim.msg):''):'')+'</div>'
+       +'<table><tr><th>상품(넥센 이름)</th><th class="n">공장도</th><th class="n">수량</th><th class="n">합계</th><th class="n">재고(이 종류)</th><th class="n">D+1</th><th class="n">D+2</th><th class="n">할인가</th></tr>'+(P.lines||[]).map(function(x){ var nm=String(x.full||x.nm||''), sh=(+x.stock||0)<(+x.qty||0);
+         return '<tr><td>'+E(nm||'(못 찾음)')+jsrOrdPlyB(jsrOrdPlyOfName(nm))+'<div style="font-size:11px;color:#64748b">'+E(x.code)+'</div></td><td class="n">'+W(x.unitPrice)+'</td><td class="n"><b>'+x.qty+'</b></td><td class="n">'+W((+x.unitPrice||0)*(+x.qty||0))+'</td><td class="n'+(sh?' blk':'')+'"'+(sh?' style="font-weight:800"':'')+'>'+E(x.stock)+'</td><td class="n">'+E(x.d1)+'</td><td class="n">'+E(x.d2)+'</td><td class="n">'+(x.dcPrice?W(x.dcPrice):'—')+'</td></tr>'; }).join('')
+       +'<tr><td style="text-align:right;font-weight:800" colspan="2">합계</td><td class="n" style="font-weight:900">'+P.totalQty+'</td><td class="n" style="font-weight:900">'+W(P.amount)+'</td><td colspan="4"></td></tr></table>'
+       +(blocked?'<div class="er" style="margin-top:8px">주문할 수 없어요: '+bl.map(E).join(' / ')+'</div>':'')
+       +(wn.length?'<div class="note" style="margin-top:6px">⚠ '+wn.map(E).join(' · ')+'</div>':'')
+       +(P.dup?'<div class="note blk" style="margin-top:6px">⚠ 같은 내용의 주문이 방금 들어갔어요 — 또 넣으면 수집기가 막습니다</div>':'')
+       +(P.on===false?'<div class="note" style="margin-top:6px">ℹ 수집기의 주문 스위치가 꺼져 있어요 — [주문 넣기]를 눌러도 넥센에는 아무것도 안 보내요</div>':'')
+       +(lk?'<div class="er" style="margin-top:8px">🔒 대표가 주문을 잠가 두었어요 — 풀기 전에는 주문이 나가지 않습니다</div>':'')
+       +'<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px"><span style="font-size:12px;color:#475569">주문하는 사람: <b>'+E((me&&me.name)||'')+'</b> (기록에 남아요)</span>'
+       +(NXR.force?'<button class="go" '+(busy?'disabled ':'')+'onclick="nxrGo(true)">'+(NXH.kind==='go'?'⏳ 주문 넣는 중… 기다려 주세요':'그래도 넣기')+'</button>'
+         :'<button class="go" '+((busy||blocked||lk||!P.token)?'disabled ':'')+'onclick="nxrGo(false)">'+(NXH.kind==='go'?'⏳ 주문 넣는 중… 기다려 주세요':'✅ 이 내용으로 주문 넣기')+'</button>')+'</div></div>'; }
+   if(R){ if(R.ok&&R.sent){ h+='<div class="ok"><b style="color:#15803d;font-size:15px">✅ 넥센 주문이 들어갔어요'+(R.msg?' — '+E(R.msg):'')+'</b>'
+       +((R.res&&R.res.length)?'<div style="margin-top:4px">'+R.res.map(function(x){ return E(x.code)+' 주문 '+E(x.orderQty)+'개 · 잔량 '+E(x.remainQty)+' · '+W(x.orderPrice)+'원'; }).join(' · ')+'</div>':'')
+       +((typeof nxtInbResHtml==='function')?nxtInbResHtml(R):'')
+       +'<div style="margin-top:4px;font-size:11.5px;color:#64748b">잘못 넣었으면 아래 [↩ 잘못 넣었으면 바로 취소] 또는 [📋 주문현황] 줄의 [🚫 취소]로 취소할 수 있어요(넥센 진행상태 30 이하·재고부족일 때만 · 「취소요청확정」을 눌러야 나가요). 수정은 넥센 사이트 [주문조회 및 수정]에서.</div>'
+       +((typeof nxcFromOrder==='function')?'<div class="hkc-undo" style="margin-top:8px"><button class="jsr-btn" style="height:32px;border-color:#fca5a5;color:#b91c1c;font-weight:800" '+dis+'onclick="nxcFromOrder()">↩ 잘못 넣었으면 바로 취소</button> <span style="font-size:11.5px;color:#64748b">넥센 주문현황(최근 7일)을 새로 읽어 열어요 — 그 주문 줄의 [취소]</span></div>':'')+'</div>'; }
+     else if(R.ok&&R.dry)h+='<div class="er">주문 스위치가 꺼져 있어요 — 넥센에는 아무것도 안 보냈어요.'+(R.msg?NL+'🧪 '+E(R.msg):'')+'</div>';
+     else if(!(NXR.err&&NXR.err===String(R.error||R.msg||'')))h+='<div class="er">'+(R.unknown?'⚠ ':'⛔ ')+E(R.error||R.msg||'주문 실패')+(R.unknown?' — 넥센 주문현황에서 들어갔는지 꼭 확인하세요':'')+'</div>'; }
+   if(NXR.err)h+='<div class="er">'+E(NXR.err)+'</div>';
+   return h; };
+ /* 창 그리기 — 틀은 한국 창과 같음(.box 폭: 주문 720 · 🎯·📜 980 · 📋 1320) */
+ var paint=function(){ if(!cssOk())throw new Error('한국 주문 창 모양(jsr-ord-css)을 못 찾음');
+   if(NXR.tab==='log')NXR.tab='hist'; var t=NXR.tab; if(t!=='cart'&&t!=='tgt'&&t!=='list'&&t!=='hist')t=NXR.tab='cart';
+   var o=document.getElementById('nxr-ov'), keep=null, pin=(document.getElementById('nxr-pin')||{}).value||'';
+   if(o&&t==='list'){ var k0=o.querySelector('#nxo-ov'); if(k0){ keep=k0; k0.parentNode.removeChild(k0); } }
+   if(!o){ o=document.createElement('div'); o.id='nxr-ov'; document.body.appendChild(o); }
+   o.className='nxh'; if(o.getAttribute('style'))o.removeAttribute('style');
+   var mw=(t==='list')?'1320px':((t==='tgt'||t==='hist')?'980px':'720px');
+   var h='<div class="box" style="max-width:'+mw+'">'+hdrHtml(pin);
+   if(t==='cart'){ o.innerHTML=h+'<div class="nxh-c">'+cartHtml()+'</div></div>'; return; }
+   o.innerHTML=h+'<div class="nxh-body" style="margin-top:10px"></div></div>'; var body=o.querySelector('.nxh-body');
+   if(t==='tgt'){ body.innerHTML=nxtTgHtml(); return; }
+   if(t==='hist'){ body.innerHTML=nxtHistHtml(); return; }
+   [].forEach.call(document.querySelectorAll('#nxo-ov'),function(x){ if(!(x.closest&&x.closest('#nxr-ov')))x.parentNode.removeChild(x); });
+   if(keep){ body.appendChild(keep); return; }
+   var em=document.createElement('div'); em.id='nxo-ov'; body.appendChild(em); nxoPaint(); };
+ var nxhPaint=function(){ if(typeof NXR==='undefined'||!NXR.open)return;
+   try{ paint(); NXH.n++; NXH.err=''; }
+   catch(err){ NXH.err=String((err&&err.message)||err); console.error('NXH1210 넥센 주문 창',err);
+     var o=document.getElementById('nxr-ov'); if(o)o.remove(); var r=NXH.base.apply(this,arguments);
+     try{ var bx=document.getElementById('nxr-ov'); bx=bx&&bx.firstElementChild; if(bx&&!bx.querySelector('.nxh-err')){ var d=document.createElement('div'); d.className='nxh-err'; d.style.cssText='margin:0 16px 10px;color:#b91c1c;font-weight:800;font-size:12px'; d.textContent='⚠ 한국 창 모양으로 그리기 오류(옛 모양으로 보여 드림 · 누르면 하는 일은 같음): '+NXH.err; bx.insertBefore(d,bx.firstChild); } }catch(e2){}
+     return r; } };
+ nxhPaint._nxb=true;   /* NXB1209가 늦게 깔려도 이 그리기를 다시 감싸지 않게(그 덩어리는 nxrPaint._nxb를 보고 건너뜀) */
+ /* 칸에 칠 때: 값만 적어 둠(다시 그리지 않음 — 한국 비고 칸과 같음) */
+ window.nxhIn=function(k,v){ if(NXR.busy)return; NXR.hdr[k]=String(v==null?'':v).slice(0,k==='memo'?132:40); nxrSave(); };
+ window.nxhLockUi=function(){ if(!adm()){ alert('대표만'); return; } if(NXR.busy)return; NXH.lockUi=!NXH.lockUi; nxrPaint(); var e=document.getElementById('nxr-pin'); if(e){ try{ e.focus(); }catch(x){} } };
+ window.nxhLockGo=async function(lockIt){ if(NXR.busy)return; NXH.kind='lock'; try{ await nxrLock(lockIt); } finally{ NXH.kind=''; }
+   var S=NXR.st||{}; if(!S.err&&!!S.locked===!!lockIt){ NXH.lockUi=false; NXR.prep=null; } nxrPaint();
+   if(NXH.lockUi){ var e2=document.getElementById('nxr-pin'); if(e2){ e2.value=''; try{ e2.focus(); }catch(x2){} } } };
+ var wrapFns=function(){
+   if(!nxrPrep._nxh){ var p0=nxrPrep, wp=async function(){ var s0=sigOf(); NXH.kind='prep'; try{ return await p0.apply(this,arguments); } finally{ NXH.kind=''; if(NXR.prep&&!NXR.prep._nxhSig)NXR.prep._nxhSig=s0; try{ nxrPaint(); }catch(x){} } }; wp._nxh=true; wp._nxb=nxrPrep._nxb; nxrPrep=wp; window.nxrPrep=wp; }
+   if(!nxrGo._nxh){ var g0=nxrGo, wg=async function(force){ var P=NXR.prep; if(!NXR.busy&&P&&P._nxhSig&&P._nxhSig!==sigOf()){ NXR.prep=null; NXR.force=false; nxrPaint(); alert('담은 내용이 미리보기와 달라졌어요 — 미리보기를 다시 눌러 주세요'); return; }
+       NXH.kind='go'; try{ return await g0.apply(this,arguments); } finally{ NXH.kind=''; try{ nxrPaint(); }catch(x){} } }; wg._nxh=true; wg._nxb=nxrGo._nxb; nxrGo=wg; window.nxrGo=wg; }
+   if(!nxrClose._nxh){ var c0=nxrClose, wc=function(){ if(NXR.busy){ stkToast('하던 일은 뒤에서 마저 해요 — 다시 열면 결과가 보여요'); NXR.open=false; NXH.lockUi=false; var o=document.getElementById('nxr-ov'); if(o)o.remove(); return; } NXH.lockUi=false; return c0.apply(this,arguments); }; wc._nxh=true; nxrClose=wc; window.nxrClose=wc; } };
+ var install=function(){ if(typeof nxrPaint!=='function'||!window._nxtOn||typeof jsrOrdStHtml!=='function'||typeof nxtTabsHtml!=='function')return false;
+   if(window._nxb1209&&window.NXB1209&&!NXB1209.on&&!NXB1209.err)return false;   /* NXB1209가 먼저 깔린 뒤에(그 감싸기를 옛 그리기로 둠) */
+   if(nxrPaint===nxhPaint)return true;
+   NXH.base=nxrPaint; nxrPaint=nxhPaint; window.nxrPaint=nxhPaint; wrapFns(); NXH.on=true; try{ if(NXR.open)nxrPaint(); }catch(e){} return true; };
+ var tick=function(){ if(install())return; if(++NXH.tries<200)setTimeout(tick,250); else { NXH.err='설치 못 함 — NXT1205(넥센 주문 4탭)·HKO1112(한국 주문 창)가 먼저 있어야 해요'; console.error('NXH1210 '+NXH.err); } };
+ setTimeout(tick,0);
+})();
+/* ▲NXH1210 */
 /* ▼LBL1210 출고 사진 라벨 대조 (12/10 호준님 「클로드세션으로해결하고 응답없으면 그때메신저서버로부르기」 「일단만들어봐」
    · 「송장을 등록하면 송장번호와 그 내용들이 우리메신저에 전부다 확인이된단말이지 … 그걸미리알고 대조하는형식으로」
    · 「제대로나간건 내비두고 다른거 그리고확인이필요한거 이두가지만 표시 … 칩도」 · 「AI가 식별하기위한 이미지들이 서버에 저장 … 안하고싶고 다른곳에」)
@@ -38884,6 +39015,210 @@ function vrtItemBadge(it){ if(!it||it.id==null)return ''; try{ vrtLazy(); }catch
   window.lblTick=tick;
 })();
 /* ▲LBL1210 */
+/* ▼OCQ1210 출고 찍기 단추 둘 — [📷 직접 찍기] · [🖼 여러 장 업로드] · 읽는 동안에도 계속 찍기 (12/10 호준님 "출고찍기가 여러장한번에 업로드도 가능하게해줘 기존에가능했던것처럼 / 10장씩버튼 / 한장씩버튼 이렇게가아니고 / 직접찍기버튼 / 여러장업로드버튼 / 이렇게두개를해주고
+   / 직접찍기버튼으로 그냥 찍으면서 10장모이면 그때 읽고 찍는건 찍는거대로 계속따로갈수있게 영향없이 / 그리고 틀린거있으면 다시찍을수있게 목록보고 할수도있고 / 난처음만들었던 기존의 UI를 기준으로 말한거야 / 컴퓨터에서도 업로드한번에 여러장해서 확인하는것도 가능하게하는거고")
+   ① 찍는 창 단추 = 처음(OCK1207) 모양·차례: [📷 직접 찍기](진한 초록 · 앞) · [🖼 여러 장 업로드](테두리 · 뒤) — 읽는 중에도 흐려지지 않고 눌림(전에는 읽는 동안 안 눌림)
+      단추가 여는 파일 칸은 화면 밖에 늘 있는 것(ocq-cam · ocq-pick · ocq-redo) — 읽으면서 창을 다시 그려도 카메라에서 돌아온 사진이 안 사라지게
+   ② 직접 찍기: 찍은 사진은 「모은 사진」에 쌓임(폰 저장은 OCU1209 그대로) → 10장이 되면 그 10장을 읽음 · 읽는 동안 찍은 것은 다음 차례
+      10장이 안 되면 [지금 읽기] · 창을 닫으면 모은 사진을 바로 읽기 시작(창을 닫아도 계속 읽음)
+   ③ 여러 장 업로드(폰·컴퓨터): 고른 사진을 바로 읽음 — 몇 장이든 10장씩 차례로 · 읽는 중에 더 올려도 줄 서서 이어서 읽음
+   ④ 목록: 모은 사진(읽기 전)은 작은 사진 + [✕ 빼기] · 읽은 뒤 송장을 못 읽은 사진·기록 실패한 사진에 [📷 다시 찍기] → 다시 찍은 사진은 바로 읽고
+      원래 사진에 「다시 찍음 → 결과」 · 원래 사진의 「못 읽은 출고 사진」 기록은 OCY1210 [처리함]과 같은 길로 뗌(다시 찍은 사진도 못 읽으면 그 사진이 새로 띠에 남음)
+   ⑤ 감사 기록: 읽기 시작(몇 장 · 찍은/올린/다시 찍은 수 · 왜 시작했나) · 빼기 · 다시 찍기 결과 — 읽기·기록·못 읽음 기록은 원래(OCY1210·OCP1210) 그대로
+   읽는 일은 OCY1210 의 ockFiles 를 그대로 부름(10장씩 넘겨 줌) — 이 덩어리는 차례만 세움 · 다른 덩어리 글자는 안 건드림
+   되돌리기: python -I patch_1202zg_blk.py OCQ1210 ocq1210_block.js undo test|prod (덩어리 파일 = 클로드_임시작업 20261204_송장확인검토_5abebcfc 출고찍기_OCK1207) */
+(function(){ if(window._ocq1210)return; window._ocq1210=true;
+  var NEED=['ockFiles','ockPick','ockPaint','ockItemHtml','ockClose','ockAttr','ockDev','ockWhen'];
+  var lack=NEED.filter(function(n){ return typeof window[n]!=='function'; });
+  if(lack.length||typeof OCK==='undefined'){ console.error('OCQ1210: 출고 찍기 함수를 못 찾아 아무것도 안 바꿈 — '+(lack.join(',')||'OCK')); return; }
+  var Q=window.OCQ={q:[],cur:null,run:false,n:0,err:'',arm:'',src:'',rid:''};
+  var N=10, seq=0;
+  var who=function(){ return (typeof me!=='undefined'&&me)?me:null; };
+  var sleep=function(ms){ return new Promise(function(r){ setTimeout(r,ms); }); };
+  var aud=function(a,b,c,d){ try{ if(typeof logAudit==='function')Promise.resolve(logAudit(a,b,c,d)).catch(function(){}); }catch(e){} };
+  var nm=function(f){ return String((f&&f.name)||'(이름 없음)'); };
+  var findRes=function(id){ return (OCK.res||[]).find(function(x){ return x&&x._id===id; })||null; };
+  /* ① 늘 있는 파일 칸 */
+  var mk=function(id,cap,mul){ var x=document.getElementById(id); if(x)return x; if(!document.body)return null;
+    x=document.createElement('input'); x.type='file'; x.accept='image/*'; x.id=id; if(cap)x.setAttribute('capture','environment'); if(mul)x.multiple=true; x.style.display='none';
+    x.addEventListener('change',function(){ try{ ockPick(x); }catch(e){ console.error('OCQ1210 사진 받기',e); } }); document.body.appendChild(x); return x; };
+  var ensure=function(){ mk('ocq-cam',true,false); mk('ocq-pick',false,true); mk('ocq-redo',true,false); };
+  ensure();
+  window.ocqArm=function(id){ Q.arm=String(id||''); };
+  /* 어느 단추로 들어온 사진인지 — 원래 ockPick(OCU1209 폰 저장 포함)을 그대로 부르고, 그 안에서 불리는 ockFiles 가 이 값을 봄 */
+  var opk=ockPick; ockPick=function(el){ var src='pick', rid='';
+    try{ var id=String((el&&el.id)||''); if(id==='ocq-redo'){ rid=Q.arm; Q.arm=''; src=rid?'redo':'pick'; } else if(el&&el.hasAttribute&&el.hasAttribute('capture'))src='cam'; }catch(e){}
+    Q.src=src; Q.rid=rid;
+    var U=window.OCU, keep=(U&&Array.isArray(U.save))?U.save.slice():[], kErr=U?U.saveErr:'';   /* OCU1209는 찍을 때마다 폰 저장 목록·저장 실패 글을 비움 — 모아 읽으니 앞 사진 것이 지워지지 않게 이어 붙임 */
+    try{ return opk.apply(this,arguments); }
+    finally{ Q.src=''; Q.rid=''; try{ if(U){ if(keep.length)U.save=keep.concat(U.save||[]); if(kErr&&U.saveErr!==kErr)U.saveErr=U.saveErr?kErr+' / '+U.saveErr:kErr; } }catch(e){} } };
+  /* 10장 묶음 표시 — 모은 사진이 10장 되면 그 10장은 읽을 차례로 */
+  var mark=function(){ var c=Q.q.filter(function(e){ return e.src==='cam'&&!e.go&&!e.hold; }); while(c.length>=N){ c.splice(0,N).forEach(function(e){ e.go=true; e.why='10장 모임'; }); } };
+  var take=function(){ mark(); var t=[]; for(var i=0;i<Q.q.length&&t.length<N;i++){ var e=Q.q[i]; if(!e.hold&&(e.src!=='cam'||e.go))t.push(e); } return t; };
+  var base=ockFiles;
+  ockFiles=async function(files){ files=Array.prototype.slice.call(files||[]); if(!files.length)return;
+    var src=Q.src||'pick', rid=Q.rid||''; Q.src=''; Q.rid='';
+    if(!who()){ alert('로그인한 뒤에 쓸 수 있어요'); return; }
+    files.forEach(function(f,i){ var e={id:'q'+Date.now().toString(36)+'-'+(++seq),f:f,src:(i===0||src!=='redo')?src:'pick',redo:(i===0?rid:''),at:Date.now(),url:'',go:false,hold:false,why:src==='redo'?'다시 찍기':(src==='cam'?'':'업로드')};
+      try{ e.url=URL.createObjectURL(f); }catch(x){} Q.q.push(e); });
+    if(rid){ var old=findRes(rid); if(old)old.redo={st:'wait',at:new Date().toISOString(),by:(who()||{}).name||''}; }
+    mark(); ockPaint(); top(); return pump(); };
+  /* 차례대로 읽기 — 한 번에 한 묶음(10장까지)만 · 읽는 일은 원래 ockFiles */
+  var pump=async function(){ if(Q.run)return; var t=take(); top(); if(!t.length)return;
+    if(OCK.busy){ setTimeout(pump,1500); return; }
+    Q.run=true; Q.cur=t; Q.q=Q.q.filter(function(e){ return t.indexOf(e)<0; }); Q.n++; Q.err='';
+    var before=(OCK.res||[]).slice(), why={}, nc=0, np=0, nr=0;
+    t.forEach(function(e){ if(e.why)why[e.why]=1; if(e.src==='cam')nc++; else if(e.src==='redo')nr++; else np++; });
+    aud('출고 사진 읽기 시작','사진 '+t.length+'장','','찍은 '+nc+' · 올린 '+np+' · 다시 찍은 '+nr+' · '+(Object.keys(why).join('·')||'-')+' · 다음 차례 '+Q.q.length+'장 · 기기 '+ockDev()+' (OCQ1210)');
+    ockPaint(); top();
+    try{ await base(t.map(function(e){ return e.f; })); }
+    catch(e){ Q.err=String(e&&e.message||e); console.error('OCQ1210 읽기',e); }
+    try{ var fresh=(OCK.res||[]).filter(function(x){ return before.indexOf(x)<0; }).reverse();
+      if(!fresh.length){ t.forEach(function(e){ e.hold=true; e.go=false; }); Q.q=t.concat(Q.q); Q.err=Q.err||'사진 읽기를 시작 못 했어요 — [지금 읽기]를 눌러 다시 해 주세요'; }
+      else for(var i=0;i<t.length;i++){ var e=t[i], it=fresh[i]||null;
+        if(!it||it.file!==nm(e.f))it=fresh.find(function(x){ return x.file===nm(e.f); })||null;
+        if(e.redo){ try{ await redoDone(e,it); }catch(x){ console.error('OCQ1210 다시 찍기 결과',x); } }
+        if(e.url){ try{ URL.revokeObjectURL(e.url); }catch(x){} } } }
+    catch(e){ console.error('OCQ1210 읽은 뒤',e); }
+    finally{ Q.run=false; Q.cur=null; }
+    ockPaint(); top(); setTimeout(pump,0); };
+  /* ④ 다시 찍은 사진의 결과 → 원래 사진 줄 · 원래 사진의 「못 읽은 출고 사진」 기록 떼기(OCY1210 [처리함] 그대로 부름) */
+  var redoDone=async function(e,it){ var old=findRes(e.redo), ok=!!(it&&(it.nos||[]).length), now=new Date().toISOString();
+    var txt=!it?'다시 찍음 → ⚠ 결과를 못 찾음':(ok?'다시 찍음 → ✓ 송장 끝 '+it.nos.map(function(n){ return String(n).slice(-4); }).join(', '):(it.err?'다시 찍음 → ⚠ '+String(it.err).slice(0,60):'다시 찍음 → 또 못 읽음(새 사진 줄에서 다시)'));
+    var r={st:ok?'ok':'bad',txt:txt,at:now,by:(who()||{}).name||'',file:it?it.file:''};
+    if(old&&old.miss&&typeof window.ocyMissDone==='function'){ for(var k=0;k<40&&window.OCY&&window.OCY.busy;k++)await sleep(250);
+      try{ await window.ocyMissDone(old.miss); }catch(x){}
+      var gone=false; try{ var q=await sb.from('settings').select('value').eq('key',old.miss).maybeSingle(); gone=!!(q&&!q.error&&q.data&&q.data.value&&q.data.value.done); }catch(x){}
+      if(gone)r.off=true; else r.err='「못 읽은 출고 사진」 띠에서 못 뗐어요 — 경동택배방 맨 위 띠의 [처리함]으로 떼 주세요'; }
+    if(old)old.redo=r;
+    aud('출고 사진 다시 찍음','사진 '+(old?old.file:'(목록에서 빠짐)'),old?(old.err?'⚠ '+String(old.err).slice(0,60):'송장 못 읽음'):'',txt+' · 새 사진 '+r.file+(r.off?' · 못 읽은 사진 띠에서 뗌':'')+(r.err?' · ⚠ 띠에서 못 뗌':'')+' · 기기 '+ockDev()); };
+  /* 단추 손잡이 */
+  window.ocqNow=function(){ var n=0; Q.q.forEach(function(e){ if(e.hold||(e.src==='cam'&&!e.go)){ e.go=true; e.hold=false; e.why='지금 읽기'; n++; } }); ockPaint(); top(); pump(); return n; };
+  window.ocqDrop=function(id){ var e=Q.q.find(function(x){ return x.id===id; }); if(!e)return;
+    if(!confirm('이 사진을 빼고 읽지 않을까요?'+String.fromCharCode(10)+'('+nm(e.f)+' · 폰에 저장된 사진은 그대로예요)'))return;
+    Q.q=Q.q.filter(function(x){ return x!==e; }); if(e.url){ try{ URL.revokeObjectURL(e.url); }catch(x){} }
+    aud('출고 사진 뺌(읽기 전)','사진 '+nm(e.f),'',(e.src==='cam'?'직접 찍은 사진':'올린 사진')+' · 기기 '+ockDev()+' (OCQ1210)'); ockPaint(); top(); };
+  var ocl=ockClose; ockClose=function(){ var r=ocl.apply(this,arguments);
+    try{ var w=Q.q.filter(function(e){ return e.src==='cam'&&!e.go&&!e.hold; }); if(w.length){ w.forEach(function(e){ e.go=true; e.why='창 닫음'; });
+        if(typeof stkToast==='function')stkToast('모은 사진 '+w.length+'장 읽기 시작 — 창을 닫아도 계속 읽어요'); pump(); } }
+    catch(e){ console.error('OCQ1210 창 닫기',e); }
+    return r; };
+  /* 경동택배방 맨 위 [📷 출고 찍기] 옆에 읽는 중·기다리는 수 */
+  var top=function(){ try{ var t=document.getElementById('ocu-top'); if(!t)return; var s=document.getElementById('ocq-top'), cur=Q.cur?Q.cur.length:0, n=Q.q.length;
+      var tx=(cur?'🔍 출고 사진 읽는 중 '+cur+'장':'')+(n?(cur?' · ':'')+'기다리는 사진 '+n+'장':'');
+      if(!tx){ if(s&&s.parentNode)s.parentNode.removeChild(s); return; }
+      if(!s){ s=document.createElement('span'); s.id='ocq-top'; s.style.cssText='font-size:12px;color:#0369a1;font-weight:800'; t.appendChild(s); } s.textContent=tx; }catch(e){} };
+  /* ①④ 찍는 창 그리기 */
+  var CAM_ST='flex:1;min-width:140px;text-align:center;background:#0f766e;color:#fff;border-radius:10px;padding:12px 8px;font-weight:900;font-size:16px;cursor:pointer';
+  var PICK_ST='flex:1;min-width:140px;text-align:center;background:#fff;color:#0f766e;border:2px solid #0f766e;border-radius:10px;padding:10px 8px;font-weight:900;font-size:15px;cursor:pointer';
+  var panel=function(){ var wait=Q.q.filter(function(e){ return e.src==='cam'&&!e.go&&!e.hold; }), hold=Q.q.filter(function(e){ return e.hold; }), line=Q.q.length-wait.length-hold.length, cur=Q.cur?Q.cur.length:0;
+    var h='<div id="ocq-panel" style="border:1px solid #cbd5e1;background:#f8fafc;border-radius:10px;padding:7px 9px;margin-bottom:8px;font-size:13px;line-height:1.5">';
+    if(!Q.q.length&&!cur)h+='<span style="color:#64748b;font-size:12px">📷 직접 찍기 — 찍은 사진을 모아 두고 <b>10장</b>이 되면 읽어요(읽는 동안에도 계속 찍을 수 있어요) · 🖼 여러 장 업로드 — 고른 사진을 바로 읽어요(10장씩 차례로)</span>';
+    else{ if(cur||line)h+='<div style="color:#0369a1;font-weight:800">'+(cur?'🔍 읽는 중 '+cur+'장':'')+(line?(cur?' · ':'')+'다음 차례 '+line+'장':'')+'</div>';
+      if(wait.length)h+='<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><b style="color:#0f766e">📷 모은 사진 '+wait.length+'장</b><span style="color:#64748b;font-size:12px">'+(N-wait.length)+'장 더 찍으면 읽어요</span><button onclick="ocqNow()" style="border:1.5px solid #0f766e;background:#fff;color:#0f766e;border-radius:8px;padding:2px 10px;font-weight:800;font-size:13px">지금 읽기('+wait.length+'장)</button></div>';
+      if(hold.length)h+='<div style="color:#b91c1c;font-weight:800">⚠ 못 읽고 멈춘 사진 '+hold.length+'장 <button onclick="ocqNow()" style="border:1.5px solid #b91c1c;background:#fff;color:#b91c1c;border-radius:8px;padding:2px 10px;font-weight:800;font-size:13px">지금 읽기</button></div>';
+      if(Q.q.length)h+='<div>'+Q.q.map(function(e){ return '<span style="position:relative;display:inline-block;margin:6px 6px 0 0">'+(e.url?'<img src="'+ockAttr(e.url)+'" alt="" style="width:48px;height:48px;object-fit:cover;border-radius:6px;border:2px solid '+(e.src==='cam'&&!e.go?'#cbd5e1':'#0369a1')+'">':'<span style="display:inline-block;width:48px;height:48px;border-radius:6px;background:#e2e8f0"></span>')
+          +'<button data-id="'+ockAttr(e.id)+'" onclick="ocqDrop(this.dataset.id)" title="빼기 — 읽지 않음" style="position:absolute;top:-7px;right:-7px;width:20px;height:20px;border-radius:50%;border:1px solid #fecaca;background:#fff;color:#b91c1c;font-size:11px;line-height:16px;padding:0">✕</button></span>'; }).join('')+'</div>'; }
+    if(Q.err)h+='<div style="color:#b91c1c;font-weight:800;font-size:12.5px">⚠ '+esc(Q.err)+'</div>';
+    return h+'</div>'; };
+  var opa=ockPaint; ockPaint=function(){ var r=opa.apply(this,arguments);
+    try{ ensure(); top(); var ov=document.getElementById('ock-ov'); if(!ov||ov.style.display==='none')return r;
+      var any=ov.querySelector('input[onchange="ockPick(this)"]'), box=any&&any.parentNode?any.parentNode.parentNode:null;
+      if(box&&!box.getAttribute('data-ocq')){ box.setAttribute('data-ocq','1');
+        box.innerHTML='<label for="ocq-cam" style="'+CAM_ST+'" title="찍을 때마다 모아 두고 10장이 되면 읽어요 — 읽는 동안에도 계속 찍을 수 있어요 (OCQ1210)">📷 직접 찍기</label>'
+          +'<label for="ocq-pick" style="'+PICK_ST+'" title="고른 사진을 바로 읽어요 — 몇 장이든 10장씩 차례로 · 폰·컴퓨터 (OCQ1210)">🖼 여러 장 업로드</label>';
+        var p=document.createElement('div'); p.innerHTML=panel(); if(box.parentNode)box.parentNode.insertBefore(p.firstChild,box.nextSibling); } }
+    catch(e){ console.error('OCQ1210 찍는 창',e); }
+    return r; };
+  var RB='display:inline-block;border:1.5px solid #0f766e;background:#f0fdfa;color:#0f766e;border-radius:8px;padding:3px 10px;font-size:13px;font-weight:800;cursor:pointer;margin-top:4px';
+  var canRedo=function(it){ if(!it||!it._id||it.link||it.redo)return false; if(it.err)return true; if(it.fine==='wait'||it.fine==='run')return false; return !(it.nos||[]).length||it.fine==='err'; };
+  var oih=ockItemHtml; ockItemHtml=function(it){ var h=String(oih.apply(this,arguments)||'');
+    try{ var add='';
+      if(it&&it.redo){ var r=it.redo; add='<div style="font-size:12.5px;margin-top:3px;font-weight:800;color:'+(r.st==='ok'?'#0f766e':(r.st==='wait'?'#64748b':'#b45309'))+'">📷 '+esc(r.st==='wait'?'다시 찍은 사진 — 읽을 차례 기다리는 중':r.txt)+(r.st!=='wait'&&r.by?' <span style="font-weight:400;color:#64748b">· '+esc(r.by)+' '+esc(ockWhen(r.at))+'</span>':'')+'</div>'
+          +(r.err?'<div style="font-size:12px;color:#b91c1c;font-weight:800">⚠ '+esc(r.err)+'</div>':''); }
+      else if(canRedo(it))add='<div><label for="ocq-redo" data-id="'+ockAttr(it._id)+'" onclick="ocqArm(this.dataset.id)" style="'+RB+'" title="이 사진을 다시 찍어 바로 읽어요 — 원래 사진 줄에 「다시 찍음 → 결과」가 남아요 (OCQ1210)">📷 다시 찍기</label></div>';
+      if(add&&h.slice(-12)==='</div></div>')h=h.slice(0,-12)+add+'</div></div>'; }
+    catch(e){ console.error('OCQ1210 사진 줄',e); }
+    return h; };
+})();
+/* ▲OCQ1210 */
+/* ▼KVY1210 경동택배방 [▦ 보기] 표 첫 칸 = 사진 체크 Y/N (12/10 호준님 "경동택배방에서 보기버튼누르면 경동발송자료보기화면으로 보이는데 여기서 거래처체크말야 이제 이걸 사진체크로해서 Y N표시가 나올수있게도 가능한건지 왜냐면 경동프로그램을 사용안하면 거래처체크는 반영이안될테니까")
+   · 표(KVW1209) 첫 칸 이름 「거래처 체크」 → 「사진 체크」 · 값 = 우리 체크(출고 찍기) — 경동택배방 줄 딱지와 같은 판정(OCY1210 ocyState)
+     Y = 사진에서 송장을 읽음 · Y(사람) = 사람이 ✋ Y · N(못 읽음) = 찍었는데 못 읽어 사람이 이 송장이라고 고름 · N = 사진 안 찍음 · 빈칸 = 셈 밖(12/10 전 송장·지워진 송장)
+   · 우리 체크 기록을 못 읽었으면 칸에 「⚠ 못 읽음」(경동 값으로 바꿔 보이지 않음) · 「못 읽음」 기록만 못 읽었으면 N 대신 「N(?)」
+   · 경동 거래처 체크(ONG) 값은 이 표에서 빠짐 — 경동택배방 「경동 체크」 칩·딱지에는 그대로
+   · 표를 읽을 때 원래 붙는 우리 체크 합치기(ockMerge)에서 별칭 ong(이 표만 씀)일 때만 값을 바꿈 — KVW1209 덩어리 글자는 안 건드림(KVW1209 머리 글 「kvwYn 안과 KVW_YN.label」 자리)
+   되돌리기: python -I patch_1202zg_blk.py KVY1210 kvy1210_block.js undo test|prod (덩어리 파일 = 클로드_임시작업 20261204_송장확인검토_5abebcfc 출고찍기_OCK1207) */
+(function(){ if(window._kvy1210)return; window._kvy1210=true;
+  if(typeof ockMerge!=='function'||typeof window.ocyState!=='function'||!window.KVW_YN){ console.error('KVY1210: 보기 표(KVW1209)·출고 찍기(OCY1210)를 못 찾아 아무것도 안 바꿈'); return; }
+  window.KVW_YN.label='사진 체크';
+  var val=function(r){ if(!('_ong' in r))return '⚠ 못 읽음'; var s=window.ocyState(r);
+    if(s==='p')return 'Y'; if(s==='m')return 'Y(사람)'; if(s==='n')return 'N(못 읽음)'; if(s==='x')return (window.OCY&&window.OCY.err)?'N(?)':'N'; return ''; };
+  var om=ockMerge; ockMerge=async function(res,alias){ var out=await om.apply(this,arguments);
+    try{ if(alias==='ong')((out&&out.data)||[]).forEach(function(r){ if(!r||!r.waybill_no)return; r.ong_kd=('_ong' in r)?r._ong:r.ong; r.ong=val(r); }); }
+    catch(e){ console.error('KVY1210 사진 체크 칸',e); }
+    return out; };
+})();
+/* ▲KVY1210 */
+/* ▼KCH1210 — 경동택배방 칩 줄 줄이기 (호준님 12/10 「칩줄이는거 1+2가 적절해보이긴하는데 / 상태는 그대로 두고 / 판매처 출력한사람 이거두개만 니말대로하면 좋겠는데 / 정본에바로」)
+   · 「판매처」·「출력한 사람」 두 묶음만 단추 하나씩 [판매처 ▾] [출력한 사람 ▾] 으로 접음 → 누르면 그 묶음 칩이 단추 바로 아래 한 줄에 펼쳐짐(한 번에 한 묶음 · 다시 누르면 접힘)
+   · 펼친 칸에서도 0건 칩과 점선 칩(스팜·11번가·전화)은 안 보임 — 단, 고른 칩은 0건·점선이어도 늘 보임(고른 것을 못 푸는 일 없게) · 스팜·11번가·전화는 찾기 칸에 글자로 치면 전처럼 걸러짐
+   · 묶음 안에서 고른 게 있으면 그 단추가 고른 칩과 같은 진한 초록(✓) + 「고른 것 n」 — 접혀 있어도 무엇이 걸려 있는지 보임
+   · 상태 · 경동 체크 · 꼭 볼 것 · 우리 체크 · 라벨 대조 칩, 칩을 눌렀을 때 거르는 동작(kdSetChip · KD_CHIPS)은 그대로 — kdRender가 다 그린 칩 줄을 맨 마지막에 다시 묶기만 함(다른 덩어리 글은 안 고침) */
+(function(){
+  if(typeof kdRender!=='function')return;
+  var K=window.KCH1210={open:'',names:['판매처','출력한 사람'],key:{'판매처':"kdSetChip('ch'",'출력한 사람':"kdSetChip('pr'"}};
+  try{ var st=document.createElement('style'); st.id='kch1210-css';
+    st.textContent='#kd-chips button.kch-g{border-color:#64748b;color:#1e293b;background:#fff}'
+      +'#kd-chips button.kch-g.kch-open{border-color:#0f766e;background:#f0fdfa;color:#0f766e}'
+      +'#kd-chips .kch-panel{flex-basis:100%;display:flex;gap:5px;flex-wrap:wrap;background:#f8fafc;border:1px dashed #94a3b8;border-radius:9px;padding:6px;box-sizing:border-box}'
+      +'#kd-chips .kch-none{font-size:12px;color:#94a3b8;font-weight:700;padding:2px 4px}';
+    document.head.appendChild(st); }catch(e){}
+  function tx(x){ return String(x.textContent||'').trim(); }
+  function zero(b){ return /(^| )0$/.test(tx(b)); }
+  function dash(b){ return /dashed/.test(b.getAttribute('style')||''); }
+  function tidy(){
+    var ce=document.getElementById('kd-chips'); if(!ce)return;
+    var kids=Array.prototype.slice.call(ce.children), found=[];
+    kids.forEach(function(x,i){ if(x.tagName!=='SPAN')return; var nm=tx(x); if(K.names.indexOf(nm)<0)return; var bs=[];
+      for(var j=i+1;j<kids.length&&kids[j].tagName==='BUTTON'&&String(kids[j].getAttribute('onclick')||'').indexOf(K.key[nm])===0;j++)bs.push(kids[j]);
+      found.push({nm:nm,lab:x,bs:bs}); });
+    if(!found.length)return;
+    if(K.open&&!found.some(function(g){ return g.nm===K.open; }))K.open='';
+    var last=null, panel=null;
+    found.forEach(function(g){
+      var onN=g.bs.filter(function(b){ return b.classList.contains('on'); }).length, op=(K.open===g.nm);
+      var gb=document.createElement('button'); gb.type='button'; gb.className='kch-g'+(onN?' on':'')+(op?' kch-open':''); gb.setAttribute('data-kchg',g.nm);
+      gb.textContent=g.nm+(onN?' · 고른 것 '+onN:'')+' '+(op?'▴':'▾');
+      gb.title=op?'접기':(g.nm+' 칩 펼치기 — 0건 칩·점선 칩은 빼고 보여요');
+      gb.onclick=function(){ var n=this.getAttribute('data-kchg'); K.open=(K.open===n)?'':n; kdRender(); };
+      ce.insertBefore(gb,g.lab); g.lab.parentNode.removeChild(g.lab); last=gb;
+      if(op){ panel=document.createElement('div'); panel.className='kch-panel'; panel.setAttribute('data-kchp',g.nm); }
+      g.bs.forEach(function(b){ if(op&&(b.classList.contains('on')||(!zero(b)&&!dash(b))))panel.appendChild(b); else b.parentNode.removeChild(b); });
+      if(op&&!panel.children.length){ var no=document.createElement('span'); no.className='kch-none'; no.textContent='이 기간엔 '+g.nm+' 칩이 없어요 (0건)'; panel.appendChild(no); }
+    });
+    if(panel&&last)ce.insertBefore(panel,last.nextSibling);
+  }
+  var o=kdRender; kdRender=function(){ var r=o.apply(this,arguments); try{ tidy(); }catch(e){ console.error('KCH1210 칩 묶기',e); } return r; };
+})();
+/* ▲KCH1210 */
+/* ▼LBS1210 라벨 대조 — 서버 길만 (12/10 호준님 「서버 길만」 · 「서버길만하는데 만약에 일꾼이 필요한상황이발생할수있으니까 그건 완벽하게 준비해놔 바로 장착할수있게」 「비상시를 대비하겠다는거야」)
+   · 평소: 출고 사진 대조는 서버 길(앱스 스크립트 → AI · Ultra 크레딧)이 맡음 → 경동택배방 맨 위 「이 컴퓨터 클로드 일꾼이 응답이 없어요 — 서버로 넘겨 대조해요」 띠는 안 보임(직원이 할 일 없음)
+   · 서버 길이 실패하고 기다리는 송장이 있을 때만 빨간 띠: 「라벨 대조가 멈췄어요 — 서버 길 실패(까닭) · 기다리는 송장 n건 · 5분마다 다시 · 계속되면 대표님께(비상: 라벨 대조 일꾼 켜기)」
+   · 비상으로 일꾼을 켜면 메신저가 알아서 일꾼에게 넘김(LBL1210 그대로 — 일꾼 「살아 있음」이 2분 안이면 서버 길 안 씀 · 정본 고칠 것 없음) → 그때는 빨간 띠도 안 보임 · 일꾼 경고 줄(열쇠 만료 등)은 그대로
+   · LBL1210 덩어리 글은 안 건드림 — kdxTop을 맨 바깥에서 감싸, 안쪽을 부르는 동안만 LBL.wait를 0으로 둬 옛 띠가 안 그려지게(끝나면 그대로 돌려놓음)
+   되돌리기: python -I patch_1202zg_blk.py LBS1210 lbs1210_block.js undo test|prod (덩어리 파일 = 클로드_임시작업 20261204_송장확인검토_5abebcfc 출고찍기_OCK1207) */
+(function(){ if(window._lbs1210)return; window._lbs1210=true;
+  if(!window.LBL||!window._lbl1210||typeof kdxTop!=='function'||typeof esc!=='function'){ console.error('LBS1210: 라벨 대조(LBL1210)를 못 찾아 아무것도 안 바꿈'); return; }
+  var L=window.LBL;
+  var bar=function(){ var a=L.alive, dead=!a||Date.now()-Date.parse(a.at||0)>120000;
+    if(!L.cfg||!L.cfg.url||!dead||!L.wait||!L.srvErr)return '';
+    return '<div style="border:1.5px solid #fca5a5;background:#fef2f2;border-radius:11px;padding:7px 10px;margin-bottom:8px;font-size:12.5px;color:#7f1d1d;line-height:1.55"><b>⚠ 라벨 대조가 멈췄어요 — 서버 길 실패: '+esc(String(L.srvErr).slice(0,120))+'</b><div>기다리는 송장 '+L.wait+'건 · 5분마다 다시 해 봐요. 계속되면 대표님께 알려 주세요(비상: 라벨 대조 일꾼 켜기).</div></div>'; };
+  var otp=kdxTop; kdxTop=function(live){ var w=L.wait, b='';
+    try{ b=bar(); }catch(e){ console.error('LBS1210 맨 위',e); }
+    L.wait=0; try{ return b+otp.apply(this,arguments); } finally{ L.wait=w; } };
+})();
+/* ▲LBS1210 */
 function jsrHas(v){ v=String(v||'').trim(); return v==='재고있음'||(/^\d+$/.test(v)&&+v>0); }
 /* ── 할인율 찾기: 한국 = ② 할인율마스터 한국본사전산 줄(M코드 > 사이즈 > 인치·P수·원산지 > 기본/계절/주문시기 · 수량 조건은 설명에만) · 넥센 = 기본DC가 기준 ── */
 function jsrRateOf(it){ if(!it.main2)return null;
