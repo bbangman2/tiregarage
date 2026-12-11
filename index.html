@@ -38976,10 +38976,19 @@ function vrtItemBadge(it){ if(!it||it.id==null)return ''; try{ vrtLazy(); }catch
   /* ── ① 찍힌 사진 → 잘라 올리고 대기 줄 ── */
   /* LBW1210 12/10 호준님 「원본으로 찍은상태로 보유가되어야지」 — 찍은 사진 파일 그대로 사진마다 한 번 사진함 같은 날짜 폴더에 「원본_사진이름」 · 송장 줄마다 o:{id,name,size} · 못 올리면 o:{err} 남기고 대조는 계속 */
   var b64of=function(blob){ return new Promise(function(ok,no){ var r=new FileReader(); r.onload=function(){ ok(String(r.result||'').split(',')[1]||''); }; r.onerror=function(){ no(r.error||new Error('사진 파일 읽기 실패')); }; r.readAsDataURL(blob); }); };
+  /* LBF1210 큰 원본(12/11 호준님 「25MB 넘는 원본도」 → 「네, 고쳐」): 20MB 넘는 원본은 8MB 조각으로 — 사진함(OBG1211)이 구글 드라이브 이어 올리기로 원본 한 파일로 붙임 */
+  var bigUp=async function(x,blob,nm,by,dev){ var CH=8*1024*1024, n=Math.ceil(blob.size/CH), k=oKey(x);
+    var b=await gas({act:'obeg',d:x.d||getTodayISO(),file:nm,mime:blob.type||'image/jpeg',size:blob.size,memo:'출고 찍기 원본 '+(x.file||'')+' · '+by+' · '+dev});
+    if(b.id)return b;   /* 같은 이름·크기 원본이 이미 사진함에 있음 */
+    var r=null, st=0, i=0; while(st<blob.size){ i++; OQ.st[k]='올리는 중 — 큰 원본 조각 '+i+'/'+n; try{ ockPaint(); }catch(e){}
+      var part=blob.slice(st,Math.min(blob.size,st+CH)), tr=0;
+      while(true){ try{ r=await gas({act:'opart',up:b.up,start:st,img:await b64of(part)}); break; }catch(e){ if(++tr>=3)throw e; await new Promise(function(ok){ setTimeout(ok,3000*tr); }); } }
+      if(r&&r.id)break; var nx=Number(r&&r.next); if(!(nx>st))throw new Error('사진함이 조각을 덜 받았어요('+st+'→'+(r&&r.next)+')'); st=nx; }
+    if(!r||!r.id)throw new Error('조각을 다 보냈는데 사진함이 파일을 못 만들었어요'); return r; };
   var origUp=async function(x,blob,quiet){ var dev=ockDev(), by=x.by||(who()||{}).name||'', o, nm=String(x.file||'');
     if(!/[0-9]{6,}/.test(nm.replace(/[^0-9A-Za-z_.-]/g,''))){ var tt=new Date(Date.parse(x.ftime||'')||Date.now()), p2=function(n){ return (n<10?'0':'')+n; }; nm=tt.getFullYear()+p2(tt.getMonth()+1)+p2(tt.getDate())+'_'+p2(tt.getHours())+p2(tt.getMinutes())+p2(tt.getSeconds())+'_'+nm; }   /* LBF1210: 이름에 숫자가 없으면(아이폰 image.jpg·한글 이름) 찍은 시각을 앞에 */
-    try{ if(!blob||!blob.size)throw new Error('사진 파일이 비어 있어요'); if(blob.size>25*1024*1024)throw new Error('사진이 너무 커요('+Math.round(blob.size/1048576)+'MB)');
-      var g=await gas({act:'orig',d:x.d||getTodayISO(),file:nm,mime:blob.type||'image/jpeg',img:await b64of(blob),memo:'출고 찍기 원본 '+(x.file||'')+' · '+by+' · '+dev});
+    try{ if(!blob||!blob.size)throw new Error('사진 파일이 비어 있어요'); if(blob.size>150*1024*1024)throw new Error('사진이 너무 커요('+Math.round(blob.size/1048576)+'MB · 150MB까지)');
+      var g=blob.size>20*1024*1024?await bigUp(x,blob,nm,by,dev):await gas({act:'orig',d:x.d||getTodayISO(),file:nm,mime:blob.type||'image/jpeg',img:await b64of(blob),memo:'출고 찍기 원본 '+(x.file||'')+' · '+by+' · '+dev});
       o={id:g.id,name:g.name,size:g.size}; }
     catch(e){ var m=String(e&&e.message||e); o={err:(m.indexOf('모르는 요청')>=0?'사진함 프로그램이 옛 판이라 원본을 못 받아요(앱스 스크립트 새 판 배포 필요)':m).slice(0,150)}; console.error('LBW1210 원본 올리기',e); }
     if(quiet&&!o.id)return o;   /* LBF1210: 다시 해 볼 실패는 기록 안 함(마지막 실패만) */
@@ -39031,7 +39040,7 @@ function vrtItemBadge(it){ if(!it||it.id==null)return ''; try{ vrtLazy(); }catch
       var rs=(q&&q.data)||[]; for(var i=0;i<rs.length;i++){ var v=rs[i].value; if(!v||typeof v!=='object'||(v.o&&v.o.id))continue; v.o=o; await put(rs[i].key,v);
         if(j===0){ var no=String(rs[i].key).slice(PRE.length); L.rec[no]=v; L.at[no]=Date.now(); } } } };
   var withO=async function(key,v){ try{ if(v.o&&v.o.id)return v; var q=await sb.from('settings').select('value').eq('key',key).maybeSingle(); var o=q&&q.data&&q.data.value&&q.data.value.o; if(o&&o.id)v.o=o; }catch(e){ console.error('LBF1210 원본 칸 지키기',e); } return v; };   /* 서버 길이 그사이 이은 원본(o)을 안 지우게 */
-  var NOFIX=/비어 있어요/, BIG=/너무 커요/;   /* LBF1210 밤: 빈 파일만 놓아 줌 — 너무 큰 원본도 폰에 붙잡아 둠(다시 해도 같으니 그 차례엔 바로 멈춤) */
+  var NOFIX=/비어 있어요/, BIG=/너무 커요|옛 판/;   /* LBF1210 12/11: 사진함이 옛 판이어도 그 차례엔 바로 멈추고 붙잡아 둠 */   /* LBF1210 밤: 빈 파일만 놓아 줌 — 너무 큰 원본도 폰에 붙잡아 둠(다시 해도 같으니 그 차례엔 바로 멈춤) */
   var origPump=function(){ while(OQ.q.length&&OQ.n<(OQ.day[getTodayISO()]?2:1)){ var t=OQ.q.shift(), k=oKey(t.x); OQ.n++; OQ.st[k]='올리는 중';
       (async function(t,k){ var o=null, waits=[3000,15000,60000];
         for(var a=0;a<=waits.length;a++){
@@ -39151,6 +39160,40 @@ function vrtItemBadge(it){ if(!it||it.id==null)return ''; try{ vrtLazy(); }catch
     return h; };
   var otp=kdxTop; kdxTop=function(live){ var h=''; try{ h=top(); }catch(e){ console.error('LBL1210 맨 위',e); } return h+otp.apply(this,arguments); };
   var okr=kdRender; kdRender=function(){ var r=okr.apply(this,arguments); try{ start(); }catch(e){ console.error('LBL1210 시작',e); } return r; };
+  /* ── THB1211 작은 사진(12/11 호준님 「모든카드에만들자 바로해줘」): 경동택배방에서 출고 사진이 있는 카드마다 오른쪽 위에 작은 사진 · 누르면 사진 창(크게)
+     화면에 보이는 카드만 · 사진함(앱스 스크립트 THB1211)이 구글 드라이브 미리보기를 12장씩 한 번에 · 받은 것은 이 화면에서 기억(다시 그려도 안 다시 받음)
+     사진함이 옛 판이면 📷 자리만(10분마다 다시) · 미리보기가 아직 없으면 1·2·3분 뒤 다시 ── */
+  var TH=L.th={m:{},ord:[],q:[],want:{},busy:0,off:0,err:'',n:0,calls:0,late:{},io:null,tm:null};
+  var thId=function(v){ return (v&&v.f&&v.f.id)||(v&&v.o&&v.o.id)||''; };
+  var thEls=function(id){ return [].slice.call(document.querySelectorAll('.lbl-th[data-fid="'+id+'"]')); };
+  var thSet=function(id){ var u=TH.m[id]; if(!u)return; thEls(id).forEach(function(e){ if(e.dataset.ok)return; e.style.backgroundImage='url("'+u+'")'; e.textContent=''; e.dataset.ok='1'; e.title='출고 사진 — 누르면 크게'; }); };
+  var thKeep=function(id,u){ if(!TH.m[id])TH.ord.push(id); TH.m[id]=u; while(TH.ord.length>600)delete TH.m[TH.ord.shift()]; };
+  var thPump=async function(){ TH.tm=null; if(TH.busy>=2||!TH.q.length)return; var wait=TH.off-Date.now(); if(wait>0){ TH.tm=setTimeout(thPump,wait+50); return; }
+    var ids=TH.q.splice(0,12); TH.busy++; TH.calls++; if(TH.q.length&&TH.busy<2&&!TH.tm)TH.tm=setTimeout(thPump,0);
+    try{ var j=await gas({act:'thumbs',ids:ids,s:200}); TH.err='';
+      ids.forEach(function(id){ var u=j.th&&j.th[id]; TH.want[id]=0;
+        if(u&&/^data:image[/]/.test(u)){ thKeep(id,u); TH.n++; thSet(id); return; }
+        var w=String((j.err&&j.err[id])||'미리보기 없음'), k=(TH.late[id]=TH.late[id]||{n:0}); k.n++; k.why=w;
+        thEls(id).forEach(function(e){ e.title='작은 사진 못 불러옴('+w+') — 누르면 큰 사진'; });
+        if(/아직/.test(w)&&k.n<4)setTimeout(function(){ thWant(id); },60000*k.n); }); }
+    catch(e){ var m=String(e&&e.message||e).slice(0,120); TH.err=m; TH.off=Date.now()+(/모르는 요청/.test(m)?600000:30000); TH.q=ids.concat(TH.q); console.error('THB1211 작은 사진',e); }
+    finally{ TH.busy--; }
+    if(TH.q.length&&!TH.tm)TH.tm=setTimeout(thPump,Math.max(0,TH.off-Date.now())+50); };
+  var thWant=function(id){ if(!id)return; if(TH.m[id]){ thSet(id); return; } if(TH.want[id])return; TH.want[id]=1; TH.q.push(id); if(!TH.tm)TH.tm=setTimeout(thPump,150); };   /* 스크롤하며 보이는 것을 조금 모아서 */
+  var thCss=function(){ if(document.getElementById('lbl-th-css'))return; var st=document.createElement('style'); st.id='lbl-th-css';
+    st.textContent='.kd-card.lbl-hasth{display:flow-root}.kd-card>.lbl-th{float:right;width:64px;height:64px;margin:0 0 4px 8px;border-radius:8px;border:1px solid #cbd5e1;background:#f1f5f9 center/cover no-repeat;display:flex;align-items:center;justify-content:center;font-size:20px;color:#94a3b8;cursor:pointer}';
+    document.head.appendChild(st); };
+  var thDeco=function(){ try{ thCss();
+      if(TH.io)TH.io.disconnect(); else if(typeof IntersectionObserver==='function')TH.io=new IntersectionObserver(function(es){ es.forEach(function(x){ if(!x.isIntersecting)return; try{ TH.io.unobserve(x.target); }catch(e){} thWant(x.target.dataset.fid); }); },{rootMargin:'300px 0px'});
+      var cs=document.querySelectorAll('#kd-list .kd-card[data-kd]');
+      for(var i=0;i<cs.length;i++){ var c=cs[i], no=c.getAttribute('data-kd'), id=thId(L.rec[no]); if(!id||c.querySelector('.lbl-th'))continue;
+        var d=document.createElement('div'); d.className='lbl-th'; d.dataset.fid=id; d.dataset.no=no; d.title='출고 사진 불러오는 중 — 누르면 크게'; d.textContent='📷';
+        d.onclick=function(e){ e.stopPropagation(); lblOpen(this.dataset.no); };
+        c.insertBefore(d,c.firstChild); c.classList.add('lbl-hasth');
+        if(TH.m[id])thSet(id); else if(TH.io)TH.io.observe(d); else thWant(id); } }
+    catch(e){ console.error('THB1211 카드 작은 사진',e); } };
+  var okr3=kdRender; kdRender=function(){ var r=okr3.apply(this,arguments); thDeco(); return r; };
+  if(window.LBL_T){ window.LBL_T.thDeco=thDeco; window.LBL_T.thPump=thPump; }   /* 시험용 */
   /* ── 사진 창 ── */
   var close=function(){ var o=document.getElementById('lbl-pop'); if(o)o.remove(); };
   window.lblClose=close;
