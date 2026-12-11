@@ -6267,10 +6267,10 @@ async function ockRecord(nos,batch){ var kd={}, cur={}, i;
         reUp.push({key:ockKey(n),value:Object.assign({},old,{re:re}),updated_at:now}); }
       return; }
     var hist=(old&&typeof old==='object'&&Array.isArray(old.hist))?old.hist.slice(-9):[]; if(old&&typeof old==='object')hist.push({at:old.at||'',by:old.by||'',dev:old.dev||'',file:old.file||'',off:old.off||null});
-    var it=fileOf[n]; up.push({key:ockKey(n),value:{d:(w&&w.date_str)||getTodayISO(),at:now,by:who,dev:dev,how:'사진 QR',file:it?it.file:'',ftime:it?it.ftime:'',kd:!!w,hist:hist},updated_at:now}); });
+    var it=fileOf[n], vv={d:(w&&w.date_str)||getTodayISO(),at:now,by:who,dev:dev,how:(it&&it.how)||'사진 QR',file:it?it.file:'',ftime:it?it.ftime:'',kd:!!w,hist:hist}; if(it&&it.why)vv.why=String(it.why).slice(0,200); up.push({key:ockKey(n),value:vv,updated_at:now}); });   /* AIR1211: AI가 송장 번호 글자로 읽은 것은 how 「사진 글자」 */
   if(up.length){ var u=await sb.from('settings').upsert(up,{onConflict:'key'}); if(u&&u.error)throw new Error('우리 체크 저장: '+(u.error.message||u.error));
     up.forEach(function(x){ var n=x.key.slice(OCK_PRE.length); OCK.rec[n]=x.value; OCK.at[n]=Date.now(); });
-    try{ await logAudit('출고 사진 체크','송장 '+up.length+'건','',up.map(function(x){ return x.key.slice(OCK_PRE.length)+(x.value.kd?'':'(경동 목록에 아직 없음)')+' · 사진 '+x.value.file; }).join(' / ')+' · 기기 '+dev); }catch(e){} }
+    try{ await logAudit('출고 사진 체크','송장 '+up.length+'건','',up.map(function(x){ return x.key.slice(OCK_PRE.length)+(x.value.kd?'':'(경동 목록에 아직 없음)')+' · 사진 '+x.value.file+(x.value.how&&x.value.how!=='사진 QR'?' · '+x.value.how:''); }).join(' / ')+' · 기기 '+dev); }catch(e){} }
   if(reUp.length){ try{ var u2=await sb.from('settings').upsert(reUp,{onConflict:'key'}); if(u2&&u2.error)throw new Error(u2.error.message||u2.error);   /* RUW1211 */
       reUp.forEach(function(x){ var n=x.key.slice(OCK_PRE.length); OCK.rec[n]=x.value; OCK.at[n]=Date.now(); reOf[n]=1; });
       try{ await logAudit('출고 사진 다시 올림','송장 '+reUp.length+'건','',reUp.map(function(x){ var v=x.value, e=v.re[v.re.length-1]||{}; return x.key.slice(OCK_PRE.length)+' (처음 체크 '+(v.by||'')+' '+ockWhen(v.at)+') · 사진 '+(e.file||'')+(e.ftime?' · 찍은 때 '+ockWhen(e.ftime):'')+(e.n>1?' · '+e.n+'번째':''); }).join(' / ')+' · 기기 '+dev); }catch(e){} }
@@ -38429,8 +38429,8 @@ function vrtItemBadge(it){ if(!it||it.id==null)return ''; try{ vrtLazy(); }catch
   /* ── ① 줄 딱지 ── */
   var B='display:inline-block;border-radius:6px;padding:0 6px;font-size:11.5px;font-weight:800;margin-left:4px;';
   var ourBadge=function(r){ var s=st(r), no=String(r.waybill_no||''); if(!s)return '';
-    if(s==='p'||s==='m'){ var k=ourK(r)||{}, t=(s==='p'?'출고 사진에서 송장을 읽어 우리 체크 Y':'사람이 직접 우리 체크 Y')+' — '+(k.by||'')+' '+ockWhen(k.at)+(k.ftime?' · 사진 찍은 때 '+ockWhen(k.ftime):'')+(k.dev?' · 기기 '+k.dev:'')+(k.file?' · 사진 '+k.file:'')+(k.why?' · 까닭 '+k.why:'');
-      return '<span class="rxm-b" style="'+B+'background:'+(s==='p'?'#0f766e':'#4338ca')+';color:#fff" title="'+ockAttr(t)+'">'+(s==='p'?'📷 Y ':'✋ Y ')+esc(ockBadgeWhen(k,r.date_str))+' '+esc(k.by||'')+'</span>'+ockReBadge(k); }
+    if(s==='p'||s==='m'){ var k=ourK(r)||{}, t=(s==='p'?(k.how==='사진 글자'?'출고 사진의 QR·바코드는 못 읽어 AI가 송장 번호 글자를 읽어 우리 체크 Y(경동 목록에 있는 번호 · 품목은 라벨 대조로)':'출고 사진에서 송장을 읽어 우리 체크 Y'):'사람이 직접 우리 체크 Y')+' — '+(k.by||'')+' '+ockWhen(k.at)+(k.ftime?' · 사진 찍은 때 '+ockWhen(k.ftime):'')+(k.dev?' · 기기 '+k.dev:'')+(k.file?' · 사진 '+k.file:'')+(k.why?' · 까닭 '+k.why:'');
+      return '<span class="rxm-b" style="'+B+'background:'+(s==='p'?'#0f766e':'#4338ca')+';color:#fff" title="'+ockAttr(t)+'">'+(s==='p'?(k.how==='사진 글자'?'🔤 Y ':'📷 Y '):'✋ Y ')+esc(ockBadgeWhen(k,r.date_str))+' '+esc(k.by||'')+'</span>'+ockReBadge(k); }
     if(s==='n'){ var v=OCY.n[no]||{}; return '<span class="rxm-b" style="'+B+'background:#ffedd5;color:#9a3412;border:1px solid #fdba74" title="'+ockAttr('출고 사진은 찍었는데 송장을 못 읽어서, 사람이 이 송장 사진이라고 고름 — 우리 체크 N · '+(v.by||'')+' '+ockWhen(v.at)+' · 사진 '+(v.file||''))+'">📷 못 읽음</span>'; }
     return '<span class="rxm-b" style="'+B+'background:#fff;color:#334155;border:1px solid #94a3b8" title="우리 체크 N — 아직 출고 사진을 안 찍은 송장(또는 찍었는데 못 읽은 사진을 아직 이 송장으로 안 고름) · 사람 ✋ Y도 없음">N</span>'; };
   var kdBadge=function(r){ if(!r||r.status==='삭제됨')return ''; var v=kdv(r); if(!v)return '';
@@ -38468,7 +38468,7 @@ function vrtItemBadge(it){ if(!it||it.id==null)return ''; try{ vrtLazy(); }catch
     var L=(OCY.missDay===t)?OCY.miss:[]; if(!L.length)return h;
     return h+'<div style="border:1.5px solid #fdba74;background:#fff7ed;border-radius:11px;padding:7px 10px;margin-bottom:8px;font-size:12.5px;color:#7c2d12;line-height:1.55"><b>📷 송장 QR을 못 읽은 출고 사진 '+L.length+'장</b> — 누구나 처리할 수 있어요. [송장 고르기]로 어느 송장 사진인지 고르거나, 같은 송장을 다시 찍어 이미 읽혔으면 [처리함].'
       +L.slice(0,8).map(function(x){ var v=x.v, o=v.o||{}, nr=nearOf(v);
-        return '<div style="border-top:1px dashed #fed7aa;padding:3px 0">· <b>'+esc(hmsOf(v))+'</b> '+esc(v.by||'')+' 찍음'+ockReMini(v)
+        return '<div style="border-top:1px dashed #fed7aa;padding:3px 0">· <b>'+esc(hmsOf(v))+'</b> '+esc(v.by||'')+' 찍음'+ockReMini(v)+airMini(v)
           +(nr.length?' · 바로 앞뒤로 찍혀 읽힌 송장: '+nr.map(function(z){ var w=rowOf(z.no); return '끝 '+esc(z.no.slice(-4))+(w&&w.recv_name?' '+esc(String(w.recv_name).slice(0,12)):'')+'('+(z.d>=0?z.d+'초 뒤':(-z.d)+'초 앞')+' · 이미 Y)'; }).join(', ')+' — 이 송장을 다시 찍은 거면 [처리함]':' · 앞뒤 3분 안에 같은 사람이 찍어 읽힌 송장 없음')
           +(o.err?' <span style="color:#b91c1c">· ⚠ 사진 못 올림('+esc(String(o.err).slice(0,60))+')</span>':'')
           +' <button data-k="'+ockAttr(x.key)+'" onclick="ocyMissOpen(this.dataset.k)" style="border:1.5px solid #9a3412;background:#fff;color:#9a3412;border-radius:6px;padding:0 8px;font-size:11.5px;font-weight:800" title="'+(o.id?'올라간 사진을 크게 보고 ':'')+'어느 송장 사진인지 골라요 — 고르면 띠에서 빠짐">'+(o.id?'사진 보고 송장 고르기':'송장 고르기')+'</button>'
@@ -38578,6 +38578,109 @@ function vrtItemBadge(it){ if(!it||it.id==null)return ''; try{ vrtLazy(); }catch
       (OCY.miss||[]).forEach(function(m){ if(m.key===it.miss&&m.v)m.v.o=o; }); }
     catch(e){ it.oSt='⚠ '+String(e&&e.message||e).slice(0,100); console.error('LBW1210 못 읽은 사진 원본',e); }
     try{ ockPaint(); }catch(e){} reRender(); };
+  /* AIR1211(12/11 밤 호준님 「송장번호 · qr · 바코드 이 세가지를 다 읽으면 되는 일 아닌가」 → 「만들어」): QR·바코드를 못 읽은 사진은 AI가 사진 전체에서 송장 번호 글자·품목·날짜를 읽음
+     12/11 밤 고침(호준님 「하나라도 안 맞으면이 아니지 · 송장번호·QR·바코드 중 읽을 수 있으면 읽은 것 · 맞는지는 라벨 패턴·사이즈·제품번호와 품목명 대조로」) — AI가 확신한 번호 + 13자리·80으로 시작 + 경동 목록에 있음(삭제 아님)이면 QR로 읽은 것과 같이 우리 체크(how 「사진 글자」 · 딱지 🔤 Y)
+     품목이 맞는지는 그 뒤 라벨 대조(LBL1210 — 라벨 브랜드·패턴·사이즈·제품번호 ↔ 송장 품목명·메모)가 봄 · 날짜·스티커 품목 글로 막지 않음 · 확신 못 한 번호·목록에 없는 번호만 후보+사람 [✋ Y] · 받는 분은 안 물음(12/11 시험에서 AI가 읽은 이름이 경동 목록과 한 번도 안 맞음) · AI 설명은 안 남김 */
+  var AIRQ=['You read Kyungdong parcel waybill stickers in one tire shipment photo (the whole photo as taken). The phone could not decode the QR code or the barcode, so we need the printed text.',
+    'A Kyungdong waybill sticker is a white label with Korean text, a small QR code, a barcode and its own waybill number (13 digits, printed in large digits next to "NO" and also under the barcode). It is stuck on a tire tread, often next to the tire maker label (NEXEN TIRE, HANKOOK, KUMHO ...). Read only waybill stickers, never the tire maker label.',
+    'Careful: the sticker can also show OTHER long numbers - an original or return waybill number inside the memo (for example "원송장:80..." or "회수송장:83..."), phone numbers, order numbers. Those are NOT the waybill number of this sticker. Report only the number next to "NO" / under the barcode.',
+    'For EVERY Kyungdong waybill sticker visible in the photo, give:',
+    '  no: the own waybill number of this sticker (next to "NO" / under the barcode), digits only - only if you are certain of every digit, else "".',
+    '  no_guess: your best reading of that same number even if unsure, digits only, "?" for a digit you cannot read; "" if that number is not in view.',
+    '  item: the product line printed on the sticker, exactly as printed (Korean shorthand such as "[핑] 창 [- - -] 금호 KC55 145 80 13 10P 26년 1"); "" if not legible.',
+    '  qty: the quantity printed for the item (digits), or "".',
+    '  date: the date printed on the sticker as YYYY-MM-DD, or "".',
+    '  box: where that sticker is, as [x0, y0, x1, y1] fractions of the image width and height (0 to 1 from the top-left corner).',
+    'Never fill a field with a value you cannot see. A wrong number is much worse than "".',
+    'Reply with ONLY one JSON object, no other text: {"waybills":[{"no":"","no_guess":"","item":"","qty":"","date":"","box":[]}],"why":"one short line in Korean, without any names"}. If no waybill sticker is visible, "waybills" is [].'].join(NL);
+  var AIR_SIM=0.8;   /* 품목 글자 비슷함(두 글자씩 겹침) — 12/11 밤부터 막는 데 안 씀 · 적어만 둠 */
+  OCY.airK=OCY.airK||{};
+  var airNrm=function(s){ return String(s||'').toUpperCase().split('').filter(function(ch){ return ch.trim()!==''&&'[]()-_,.·:/'.indexOf(ch)<0; }).join(''); };   /* 빈칸·괄호·기호 빼고 비교 */
+  var airBig=function(s){ var o={}, t=airNrm(s); for(var i=0;i<t.length-1;i++){ var g=t.slice(i,i+2); o[g]=(o[g]||0)+1; } return o; };
+  var airDice=function(a,b){ var A=airBig(a), B=airBig(b), na=0, nb=0, c=0; Object.keys(A).forEach(function(k){ na+=A[k]; if(B[k])c+=Math.min(A[k],B[k]); }); Object.keys(B).forEach(function(k){ nb+=B[k]; }); return (na+nb)?Math.round(200*c/(na+nb))/100:0; };
+  var airDays=function(a,b){ var x=Date.parse(String(a||'').slice(0,10)+'T00:00:00Z'), y=Date.parse(String(b||'').slice(0,10)+'T00:00:00Z'); return (isNaN(x)||isNaN(y))?null:Math.round((x-y)/86400000); };
+  /* 사진 전체(긴 변 2560칸 — 라벨 대조와 같은 crop)를 사진함 put(번호 칸 = 99+찍은 시각 · 송장 번호와 안 겹침)으로 올리고 ask */
+  var airAsk=async function(blob,meta){ var T=window.LBL_T; if(!T||typeof T.gas!=='function'||typeof T.crop!=='function'||typeof T.shotDay!=='function')throw new Error('사진함 기능(LBW1210)을 못 찾았어요');
+    var bmp=null, b64=''; try{ try{ bmp=await createImageBitmap(blob,{imageOrientation:'from-image'}); }catch(e){ bmp=await createImageBitmap(blob); } b64=T.crop(bmp,null).c.toDataURL('image/jpeg',0.85).split(',')[1]; }
+    finally{ try{ if(bmp)bmp.close(); }catch(e){} }
+    var tm=new Date(Date.parse(meta.ftime||'')||Date.now()), p=function(n){ return (n<10?'0':'')+n; }, pno='99'+String(tm.getFullYear()).slice(2)+p(tm.getMonth()+1)+p(tm.getDate())+p(tm.getHours())+p(tm.getMinutes())+p(tm.getSeconds());
+    var sd=await T.shotDay({file:meta.file||'',ftime:meta.ftime||''},blob);
+    var g=await T.gas({act:'put',no:pno,d:sd.d,img:b64,memo:'송장 글자 읽기(QR·바코드 못 읽은 사진) '+(meta.file||'')+' · '+(meta.by||'')+' · '+ockDev()});
+    var t0=Date.now(), j=await T.gas({act:'ask',id:g.id,q:AIRQ}), tx=String(j.text||''), a=tx.indexOf('{'), b=tx.lastIndexOf('}'), pj=null; try{ pj=JSON.parse(tx.slice(a,b+1)); }catch(e){}
+    if(!pj||!Array.isArray(pj.waybills))throw new Error('AI 답을 못 읽음: '+tx.slice(0,60));
+    return {L:pj.waybills.slice(0,6),f:{id:g.id,name:g.name},day:sd.d,ms:Date.now()-t0}; };
+  /* AI가 읽은 송장 하나 맞춰 보기 — c.ok 면 저절로 체크 */
+  var airCheck=async function(w,day){ w=w||{}; var d=String(w.no||'').replace(/[^0-9]/g,''), g=String(w.no_guess||'').replace(/[^0-9?]/g,''), c={no:d,guess:(g&&g!==d)?g:'',item:String(w.item||'').slice(0,80),ok:false,why:''};
+    if(!d&&/^[0-9]{13}$/.test(g)&&ockIsNo(g)){ var qg=await sbKd.from('kd_waybills').select('waybill_no,date_str,status').eq('waybill_no',g).maybeSingle(); if(qg&&qg.error)throw new Error('경동 목록 읽기: '+(qg.error.message||qg.error));   /* 확신 못 한 번호가 목록에 있으면 후보로만 */
+      if(qg&&qg.data&&qg.data.status!=='삭제됨'){ c.no=g; c.guess=''; c.found=1; c.d=qg.data.date_str||''; c.why='번호가 흐려 AI도 확신 못 함 — 경동 목록에는 있음(사진 보고 확인)'; return c; } }
+    if(!d){ c.why='번호를 확실히 못 읽음'; return c; }
+    if(!ockIsNo(d)){ c.why=(d.length!==13?d.length+'자리':'80으로 시작하지 않음')+' — 출고 송장 번호 꼴이 아님'; return c; }
+    var q=await sbKd.from('kd_waybills').select('waybill_no,date_str,status,recv_name,prod_name,qty').eq('waybill_no',d).maybeSingle(); if(q&&q.error)throw new Error('경동 목록 읽기: '+(q.error.message||q.error));
+    var r=q&&q.data; if(!r){ c.why='경동 목록에 없는 번호'; return c; } c.found=1; c.d=r.date_str||'';
+    if(r.status==='삭제됨'){ c.why='삭제된 송장'; return c; }
+    var gap=airDays(day,r.date_str); if(gap!==null&&(gap<0||gap>3))c.note='송장 날짜 '+String(r.date_str||'?').slice(5)+' · 사진 찍은 날 '+String(day||'?').slice(5);   /* 12/11 밤: 날짜로 막지 않음(QR로 읽은 것도 안 막음) — 적어만 둠 */
+    /* 12/11 밤: 스티커 날짜·품목 글로 막지 않음 — 품목이 맞는지는 라벨 대조가 라벨과 송장 품목명으로 봄 */
+    var T=window.LBL_T, sa=T.sizeOf(c.item), sz=T.sizeOf(r.prod_name); c.sim=airDice(c.item,r.prod_name); c.size=!!sa&&sa===sz;
+    /* (12/11 낮 판의 사이즈·글자 비슷함 막기는 뺌 — c.size·c.sim은 기록용) */
+    c.ok=true; c.why='경동 목록에 있는 송장 — 품목은 라벨 대조로'+(c.note?' ('+c.note+')':''); return c; };
+  var airTxt=function(A){ if(!A)return ''; if(A.err)return '⚠ AI 글자 읽기 실패: '+A.err; var c=A.c||[]; if(!c.length)return 'AI도 송장을 못 찾음';
+    return c.map(function(x){ return (x.no?'송장 '+x.no:(x.guess?'번호 못 읽음(추측 '+x.guess+')':'번호 못 읽음'))+' — '+(x.ok?'✓ ':'')+x.why; }).join(' / ')+(A.rec?' → 우리 체크 '+A.rec.join(', '):'')+(A.recErr?' → ⚠ 체크 기록 실패: '+A.recErr:''); };
+  /* 못 읽은 사진 기록(kd_ockmiss)에 AI 결과(air) — 원본 올리기(missOrig)가 끝난 뒤 · 띠 캐시도 */
+  var missAir=async function(key,A){ var q=await sb.from('settings').select('value').eq('key',key).maybeSingle(); if(q&&q.error)throw new Error(q.error.message||String(q.error));
+    var v=(q&&q.data&&q.data.value&&typeof q.data.value==='object')?q.data.value:null; if(!v)throw new Error('못 읽은 사진 기록이 없어요');
+    v.air=A; var now=new Date().toISOString(), u=await sb.from('settings').upsert({key:key,value:v,updated_at:now},{onConflict:'key'}); if(u&&u.error)throw new Error(u.error.message||String(u.error));
+    (OCY.miss||[]).forEach(function(m){ if(m.key===key)m.v=Object.assign({},v); }); };
+  var AQ=[], ARUN={on:false};
+  var airAdd=function(it,f){ if(!it||!f||!it.miss)return; var mx=(OCY.miss||[]).find(function(m){ return m.key===it.miss; }), old=mx&&mx.v&&mx.v.air;
+    if(old&&!old.err){ it.air={st:(old.c||[]).length?'cand':'none',A:old,old:1}; return; }   /* 같은 사진을 다시 올림 — AI는 전에 읽은 것 그대로(다시 안 물음) */
+    it.air={st:'wait'}; AQ.push({it:it,f:f}); airPump(); };
+  var airPump=async function(){ if(ARUN.on)return; ARUN.on=true;
+    try{ while(AQ.length){ var e=AQ.shift(); try{ await airOne(e.it,e.f); }catch(x){ e.it.air={st:'err',A:{err:String(x&&x.message||x).slice(0,150)}}; console.error('AIR1211 송장 글자 읽기',x); } try{ ockPaint(); }catch(x){} } }
+    finally{ ARUN.on=false; } };
+  var airOne=async function(it,f){ it.air={st:'run'}; try{ ockPaint(); }catch(e){}
+    var by=(who()||{}).name||'', A={at:new Date().toISOString(),by:by,dev:ockDev()};
+    try{ var res=await airAsk(f,{file:it.file,ftime:it.ftime,by:by}); A.f=res.f; A.ms=res.ms; A.c=[]; for(var i=0;i<res.L.length;i++)A.c.push(await airCheck(res.L[i],res.day)); }
+    catch(e){ A.err=String(e&&e.message||e).slice(0,150); console.error('AIR1211 송장 글자 읽기',e); }
+    var ok=[]; (A.c||[]).forEach(function(c){ if(c.ok&&ok.indexOf(c.no)<0)ok.push(c.no); });
+    if(ok.length){ var t={file:it.file,ftime:it.ftime,nos:ok,out:[],how:'사진 글자',why:'QR·바코드 못 읽음 → AI가 송장 번호 글자로 읽음(경동 목록에 있는 번호 · 품목은 라벨 대조로)'}, hadF=it._f; it._f=f;   /* 라벨 대조 줄(LBL1210)이 이 사진 파일을 찾게 */
+      try{ await ockRecord(ok,[t]); A.rec=ok; it.nos=ok.slice(); it.out=t.out; }
+      catch(e){ A.recErr=String(e&&e.message||e).slice(0,150); console.error('AIR1211 체크 기록',e); }
+      finally{ it._f=hadF||null; }
+      try{ (OCK.today||[]).forEach(function(r){ var k=OCK.rec[String(r.waybill_no)]; if(k&&!k.off)r._ock=k; }); }catch(e){} }
+    it.air={st:A.rec?'ok':((A.err||A.recErr)?'err':((A.c||[]).length?'cand':'none')),A:A};
+    try{ await logAudit('출고 사진 송장 글자 읽기(AI)','사진 '+(it.file||''),'',airTxt(A)+' · 기기 '+A.dev); }catch(e){}
+    try{ ockPaint(); }catch(e){}
+    try{ await it._mo; }catch(e){}   /* 원본 올리기가 같은 기록을 고치는 중이면 끝난 뒤에 */
+    try{ await missAir(it.miss,A); if(A.rec)await missDone(it.miss,'AI가 송장 번호 글자로 읽어 체크 — 송장 '+A.rec.join(', ')); }
+    catch(e){ it.air.saveErr=String(e&&e.message||e).slice(0,100); console.error('AIR1211 못 읽은 사진 기록',e); }
+    try{ ockPaint(); }catch(e){} try{ ockApplyRoom(false); }catch(e){} reRender(); };
+  var airCandRow=function(c,btn){ return '<div style="display:flex;gap:6px;align-items:center;font-size:12.5px;border-bottom:1px dashed #e2e8f0;padding:2px 0"><span style="flex:1;min-width:0">'
+      +(c.no?'<span style="font-family:monospace">'+esc(c.no)+'</span>':'<span style="color:#64748b">번호 못 읽음'+(c.guess?' (추측 '+esc(c.guess)+')':'')+'</span>')+' <span style="color:#64748b">'+esc(c.item||'')+'</span> · <span style="color:'+(c.ok?'#0f766e':'#9a3412')+';font-weight:700">'+esc(c.why||'')+'</span></span>'+(c.found&&c.no&&btn?btn(c.no):'')+'</div>'; };
+  var airHtml=function(it){ var a=it&&it.air; if(!a)return ''; var S='font-size:12.5px;margin-top:3px;font-weight:800;', A=a.A||{};
+    if(a.st==='wait'||a.st==='run')return '<div style="'+S+'color:#475569">🔤 QR·바코드를 못 읽어 AI가 송장 번호 글자를 읽는 중…'+(a.st==='wait'?' (차례 기다림)':'')+'</div>';
+    if(a.st==='err')return '<div style="'+S+'color:#b91c1c">⚠ AI 글자 읽기 실패: '+esc(String(A.err||A.recErr||'').slice(0,100))+' — 아래에서 송장을 골라 주세요</div>';
+    if(a.st==='none')return '<div style="'+S+'color:#9a3412">🔤 AI도 송장 번호를 못 찾았어요'+(a.old?'(전에 읽음)':'')+' — 아래에서 골라 주세요</div>';
+    if(a.st!=='cand')return '';
+    return '<div style="'+S+'color:#9a3412">🔤 AI가 읽은 송장'+(a.old?'(전에 읽음)':'')+' — 확실한 경동 송장 번호가 아니라 저절로 체크하지 않았어요'+((A.c||[]).some(function(c){ return c.found&&c.no; })?' · 사진을 보고 맞으면 [✋ Y]':' · 송장 번호를 확실히 못 읽어 아래에서 골라 주세요')+'</div>'+(A.c||[]).map(function(c){ return airCandRow(c,function(no){ return '<button data-id="'+ockAttr(it._id)+'" data-no="'+ockAttr(no)+'" data-m="m" onclick="ocyLink(this.dataset.id,this.dataset.no,this.dataset.m)" style="'+bsP+'border:1px solid #c7d2fe;background:#eef2ff;color:#4338ca" title="사진을 보니 이 송장이 확실 — 사람이 우리 체크 Y">✋ Y</button>'; }); }).join(''); };
+  var airOkHtml=function(it){ var a=it.air||{}; return '<div style="font-size:12px;margin-top:2px;color:#0f766e;font-weight:800">🔤 QR·바코드는 못 읽어 AI가 송장 번호 글자를 읽었어요 — 경동 목록에 있는 번호라 체크(품목은 라벨 대조로 확인)'+(a.saveErr?' <span style="color:#b91c1c">· ⚠ 못 읽은 사진 띠에서 못 뗌: '+esc(a.saveErr)+' — 띠에서 [처리함]</span>':'')+'</div>'; };
+  var airMini=function(v){ var A=v&&v.air; if(!A)return ''; if(A.err)return ' <span style="color:#b91c1c">· ⚠ AI 글자 읽기 실패</span>'; var c=(A.c||[]).filter(function(x){ return x.no&&x.found; });
+    return ' <span style="color:#9a3412;font-weight:700">· 🔤 '+(c.length?'AI가 읽은 송장 끝 '+c.map(function(x){ return esc(x.no.slice(-4)); }).join(', ')+'(확인 필요)':'AI도 송장 번호를 못 찾음')+'</span>'; };
+  var airMissHtml=function(v){ var A=v&&v.air;
+    if(!A)return (v&&v.o&&v.o.id)?'<div style="color:#475569;font-weight:700;margin:4px 0">🔤 AI가 이 사진에서 송장 번호 글자를 읽는 중…</div>':'';
+    if(A.err)return '<div style="color:#b91c1c;font-weight:700;margin:4px 0">⚠ AI 글자 읽기 실패('+esc(A.by||'')+' '+esc(ockWhen(A.at))+'): '+esc(String(A.err).slice(0,100))+'</div>';
+    if(A.rec&&A.rec.length)return '<div style="color:#0f766e;font-weight:800;margin:6px 0 2px">🔤 AI가 송장 번호 글자를 읽어 우리 체크 Y — 송장 끝 '+A.rec.map(function(n){ return esc(String(n).slice(-4)); }).join(', ')+'('+esc(A.by||'')+' '+esc(ockWhen(A.at))+') · 띠에서 뗌 · 품목은 라벨 대조로 확인</div>'; if(A.recErr)A=Object.assign({},A,{c:(A.c||[]).map(function(x){ return Object.assign({},x,{ok:false,why:'⚠ 체크 기록 실패: '+String(A.recErr).slice(0,60)}); })}); var c=A.c||[]; if(!c.length)return '<div style="color:#9a3412;font-weight:700;margin:4px 0">🔤 AI도 이 사진에서 송장 번호를 못 찾았어요('+esc(A.by||'')+' '+esc(ockWhen(A.at))+')</div>';
+    return '<div style="font-weight:800;margin:6px 0 2px">🔤 AI가 이 사진에서 읽은 송장('+esc(A.by||'')+' '+esc(ockWhen(A.at))+')'+(c.some(function(x){ return x.found&&x.no; })?' — 사진을 보고 맞으면 [✋ Y]':' — 송장 번호는 확실히 못 읽음 · 아래 목록에서 골라 주세요')+'</div>'+c.map(function(x){ return airCandRow(x,function(no){ return '<button data-no="'+ockAttr(no)+'" data-m="m" onclick="ocyMissPick(this.dataset.no,this.dataset.m)" style="'+bsP+'border:1px solid #c7d2fe;background:#eef2ff;color:#4338ca" title="사진을 보니 이 송장이 확실 — 사람이 우리 체크 ✋ Y">✋ Y</button>'; }); }).join(''); };
+  /* 띠 창을 열 때 — 원본이 사진함에 있고 AI가 아직 안 읽은 사진이면 읽음(같은 사진은 한 번만) */
+  var airMissKick=function(key,v){ if(!v||v.air||!(v.o&&v.o.id)||OCY.airK[key])return; OCY.airK[key]=1;
+    (async function(){ var blob=null, A={at:new Date().toISOString(),by:(who()||{}).name||'',dev:ockDev()};
+      try{ var T=window.LBL_T; if(!T||typeof T.gas!=='function')throw new Error('사진함 기능(LBW1210)을 못 찾았어요');
+        var g=await T.gas({act:'get',id:v.o.id}), bin=atob(String(g.img||'')), u8=new Uint8Array(bin.length); for(var i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);
+        blob=new Blob([u8],{type:'image/jpeg'}); var res=await airAsk(blob,{file:v.file,ftime:v.ftime,by:v.by}); A.f=res.f; A.ms=res.ms; A.c=[]; for(var k=0;k<res.L.length;k++)A.c.push(await airCheck(res.L[k],res.day)); }
+      catch(e){ A.err=String(e&&e.message||e).slice(0,150); console.error('AIR1211 띠 사진 글자 읽기',e); }
+      var ok=[]; (A.c||[]).forEach(function(c){ if(c.ok&&ok.indexOf(c.no)<0)ok.push(c.no); }); if(ok.length&&blob&&who()){ var t={file:v.file||'',ftime:v.ftime||'',nos:ok,out:[],how:'사진 글자',why:'QR·바코드 못 읽음 → 띠 창에서 AI가 송장 번호 글자로 읽음(경동 목록에 있는 번호 · 품목은 라벨 대조로)'}, pi={file:t.file,ftime:t.ftime,_f:blob,nos:ok,_airTmp:1}; OCK.res=OCK.res||[]; OCK.res.push(pi); try{ await ockRecord(ok,[t]); A.rec=ok; }catch(e){ A.recErr=String(e&&e.message||e).slice(0,150); console.error('AIR1211 띠 체크 기록',e); } finally{ var pk=OCK.res.indexOf(pi); if(pk>=0)OCK.res.splice(pk,1); } }   /* 12/11 밤: 띠 창에서도 확실히 읽은 번호면 QR로 읽은 것과 같이 체크 · 라벨 대조는 사진함에서 꺼낸 원본으로(LBL1210이 OCK.res에서 사진을 찾아서 잠깐 넣었다 뺌) */ var sErr=''; try{ await missAir(key,A); if(A.rec)await missDone(key,'띠 창에서 AI가 송장 번호 글자로 읽어 체크 — 송장 '+A.rec.join(', ')); }catch(e){ sErr=String(e&&e.message||e).slice(0,80); console.error('AIR1211 띠 기록',e); } if(A.rec){ try{ ockApplyRoom(false); }catch(e){} try{ reRender(); }catch(e){} }
+      try{ await logAudit('출고 사진 송장 글자 읽기(AI)','사진 '+(v.file||''),'',airTxt(A)+' · 띠 창에서 · 기기 '+A.dev); }catch(e){}
+      var el=document.getElementById('ocy-miss-air'); if(el&&OCY.mk===key)el.innerHTML=airMissHtml(Object.assign({},v,{air:A}))+(sErr?'<div style="color:#b91c1c;font-size:12px">⚠ AI 결과를 기록 못 했어요: '+esc(sErr)+'</div>':''); })(); };
+  window.OCY_AIR={check:airCheck,dice:airDice,q:AIRQ};   /* 시험용(LBL_T는 뒤 덩어리에서 새로 만들어져 거기 두면 사라짐) */
   window.ocyMissClose=function(){ var p=document.getElementById('ocy-miss-pop'); if(p)p.remove(); };
   var bsP='border-radius:6px;padding:1px 8px;font-size:12px;font-weight:800;flex:none;';
   var nearHtml=function(v){ var nr=nearOf(v); if(!nr.length)return '<div style="color:#64748b">앞뒤 3분 안에 같은 사람이 찍어 읽힌 송장이 없어요.</div>';
@@ -38591,6 +38694,7 @@ function vrtItemBadge(it){ if(!it||it.id==null)return ''; try{ vrtLazy(); }catch
     p.innerHTML='<div style="background:#fff;border-radius:14px;max-width:640px;width:100%;max-height:94vh;overflow:auto;padding:12px 14px;font-size:13px;line-height:1.55">'
       +'<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>송장 QR을 못 읽은 사진 · '+esc(hmsOf(v))+' '+esc(v.by||'')+' 찍음</b><button onclick="ocyMissClose()" style="border:1px solid #cbd5e1;background:#fff;border-radius:8px;padding:2px 10px">닫기</button></div>'
       +'<div id="ocy-miss-img" style="margin:8px 0;color:#64748b">'+(o.id?'사진 불러오는 중…':(o.err?'<span style="color:#b91c1c">⚠ 사진을 못 올렸어요: '+esc(String(o.err).slice(0,100))+' — 사진은 찍은 폰에만 있어요</span>':'사진은 찍은 폰에만 있어요(사진 올리기가 들어가기 전에 찍은 사진) — 아래 단서로 골라 주세요'))+'</div>'
+      +'<div id="ocy-miss-air">'+airMissHtml(v)+'</div>'
       +'<div id="ocy-miss-near">'+nearHtml(v)+'</div>'
       +'<div style="font-weight:800;margin:8px 0 2px">다른 송장이면 — 오늘 아직 우리 체크 Y가 아닌 송장에서 고르기</div>'
       +'<input id="ocy-miss-q" placeholder="받는 분 · 품목 · 송장 끝 4자리로 찾기" oninput="ocyMissList()" style="width:100%;box-sizing:border-box;border:1px solid #cbd5e1;border-radius:8px;padding:4px 8px;font-size:13px">'
@@ -38602,6 +38706,7 @@ function vrtItemBadge(it){ if(!it||it.id==null)return ''; try{ vrtLazy(); }catch
       catch(e){ if(b())b().innerHTML='<span style="color:#b91c1c">⚠ 사진을 못 불러왔어요: '+esc(String(e&&e.message||e).slice(0,100))+'</span>'; } })();
     try{ await ockTodayLoad(); }catch(e){}
     var ne=document.getElementById('ocy-miss-near'); if(ne)ne.innerHTML=nearHtml(v);
+    airMissKick(key,v);   /* AIR1211 */
     window.ocyMissList(); };
   window.ocyMissList=function(){ var box=document.getElementById('ocy-miss-list'); if(!box)return;
     if(!OCK.today){ box.innerHTML='<span style="color:#b91c1c">⚠ 오늘 송장을 못 읽었어요: '+esc(String(OCK.todayErr||'').slice(0,100))+'</span>'; return; }
@@ -38632,7 +38737,7 @@ function vrtItemBadge(it){ if(!it||it.id==null)return ''; try{ vrtLazy(); }catch
   var pickHtml=function(it){ if(!unread(it))return '';
     if(it.missOld){ var mv=it.missOld.v||{}; return '<div style="font-size:12.5px;margin-top:3px;color:#0f766e;font-weight:800">✓ 전에 처리한 같은 사진이에요 — '+esc(mv.done||'처리함')+(mv.doneBy?' · '+esc(mv.doneBy):'')+(mv.doneAt?' '+esc(ockWhen(mv.doneAt)):'')+' · 새로 안 남겼어요</div>'; }   /* RUP1211 */
     if(it.link){ var w=rowOf(it.link.no); return '<div style="font-size:12.5px;margin-top:3px;color:'+(it.link.mode==='m'?'#4338ca':'#9a3412')+';font-weight:800">'+(it.link.mode==='m'?(it.link.already?'✓ 이미 우리 체크 Y였어요':'✋ Y 표시함'):'📎 「찍었는데 못 읽음」으로 붙임')+' · 송장 끝 '+esc(String(it.link.no).slice(-4))+(w?' · '+esc(w.recv_name||''):'')+'</div>'; }
-    var h=''; if(it.missErr)h+='<div style="font-size:12px;color:#b91c1c;font-weight:800">⚠ 못 읽은 사진 기록 실패 — 경동택배방 띠에 안 나와요: '+esc(String(it.missErr).slice(0,100))+'</div>';
+    var h=airHtml(it); if(it.missErr)h+='<div style="font-size:12px;color:#b91c1c;font-weight:800">⚠ 못 읽은 사진 기록 실패 — 경동택배방 띠에 안 나와요: '+esc(String(it.missErr).slice(0,100))+'</div>';
     if(it.oSt)h+='<div style="font-size:12px;font-weight:700;color:'+(/^(⚠|못)/.test(it.oSt)?'#b91c1c':'#475569')+'">사진함: '+esc(it.oSt)+(it.oSt==='올림'?' — 경동택배방 띠에서 누구나 사진 보고 고를 수 있어요':'')+'</div>';
     h+='<div style="margin-top:4px"><button data-id="'+ockAttr(it._id)+'" onclick="ocyPickOpen(this.dataset.id)" style="border:1.5px solid #fdba74;background:#fff7ed;color:#9a3412;border-radius:8px;padding:3px 10px;font-size:13px;font-weight:800">'+(OCY.pickId===it._id?'고르기 닫기':'이 사진의 송장 고르기')+'</button></div>';
     if(OCY.pickId!==it._id)return h;
@@ -38647,6 +38752,7 @@ function vrtItemBadge(it){ if(!it||it.id==null)return ''; try{ vrtLazy(); }catch
         :'<div style="color:#64748b">오늘 송장 중 우리 체크 안 된 송장이 없어요</div>')+'</div>'; };
   var oih=ockItemHtml; ockItemHtml=function(it){ var h=String(oih.apply(this,arguments)||'');
     try{ if(it&&it.missOld)h=h.split('송장 QR이 사진 안에 크게·또렷하게 나오게 다시 찍어 주세요').join('전에 이미 처리한 사진이라 다시 찍을 필요 없어요'); }catch(e){}   /* RUP1211 */
+    try{ if(it&&it.air&&it.air.st==='ok'&&h.slice(-12)==='</div></div>')h=h.slice(0,-12)+airOkHtml(it)+'</div></div>'; }catch(e){ console.error('AIR1211 사진 줄',e); }
     try{ var add=pickHtml(it); if(add&&h.slice(-12)==='</div></div>')h=h.slice(0,-12)+add+'</div></div>'; }catch(e){ console.error('OCY1210 사진 줄',e); }
     return h; };
   /* ── ④ 찍는 창: 한 장 읽힐 때마다 바로 기록 ── */
@@ -38677,7 +38783,7 @@ function vrtItemBadge(it){ if(!it||it.id==null)return ''; try{ vrtLazy(); }catch
       await OCY.fine(batch.filter(function(x){ return !x.err&&x.fine==='wait'; }),found,rec);
       var un=batch.filter(function(x){ return !x.err&&!x.nos.length; });
       for(var m=0;m<un.length;m++){ try{ await saveMiss(un[m]); }catch(e){ un[m].missErr=String(e&&e.message||e); console.error('OCY1210 못 읽은 사진 기록',e); } }
-      batch.forEach(function(x){ if(un.indexOf(x)<0)x._src=null; }); un.forEach(function(x){ if(x.miss)missOrig(x); else x._src=null; });   /* LBW1210: 못 읽은 사진 원본을 사진함에(뒤에서 · 끝나면 띠에 [사진 보고 송장 고르기]) */
+      batch.forEach(function(x){ if(un.indexOf(x)<0)x._src=null; }); un.forEach(function(x){ if(x.miss){ var f0=x._src; x._mo=missOrig(x); airAdd(x,f0); } else x._src=null; });   /* AIR1211: 못 읽은 사진은 AI가 송장 번호 글자를 읽어 봄(뒤에서 · 한 장씩) */   /* LBW1210: 못 읽은 사진 원본을 사진함에(뒤에서 · 끝나면 띠에 [사진 보고 송장 고르기]) */
       if(un.length){ try{ await logAudit('출고 사진 못 읽음','사진 '+un.length+'장','',un.map(function(x){ return x.file; }).join(' / ')+' · 기기 '+ockDev()); }catch(e){} } }
     catch(e){ bad=String(e&&e.message||e); console.error('출고 찍기',e); }
     finally{ OCK.busy=false; batch.forEach(function(x){ x._f=null; if(x.fine==='wait'||x.fine==='run'){ x.fine='err'; x.fineErr=x.fineErr||'중간에 멈췄어요'; } }); }
@@ -39277,7 +39383,7 @@ function vrtItemBadge(it){ if(!it||it.id==null)return ''; try{ vrtLazy(); }catch
     try{ var q=await sb.from('settings').select('value').eq('key',ockKey(no)).maybeSingle(); if(q&&q.error)throw new Error(q.error.message||String(q.error)); k=q&&q.data?q.data.value:null; }
     catch(e){ h.push('<div style="color:#b91c1c">⚠ 출고 체크 기록을 못 읽었어요: '+esc(String(e&&e.message||e).slice(0,80))+'</div>'); }
     if(k&&typeof k==='object'){
-      h.push('<div><b>'+(k.how==='사람'?'✋ 손 체크':'📷 출고 체크')+'</b> '+esc(k.by||'')+' · '+(k.ftime?'사진 찍은 때 '+esc(ockWhen(k.ftime))+' · ':'')+'체크 '+esc(ockWhen(k.at))+(k.off?' <b style="color:#b91c1c">· 취소 '+esc(k.off.by||'')+' '+esc(ockWhen(k.off.at))+'</b>':'')+'</div>');
+      h.push('<div><b>'+(k.how==='사람'?'✋ 손 체크':(k.how==='사진 글자'?'🔤 출고 체크(QR·바코드 못 읽어 AI가 송장 번호 글자로 읽음)':'📷 출고 체크'))+'</b> '+esc(k.by||'')+' · '+(k.ftime?'사진 찍은 때 '+esc(ockWhen(k.ftime))+' · ':'')+'체크 '+esc(ockWhen(k.at))+(k.off?' <b style="color:#b91c1c">· 취소 '+esc(k.off.by||'')+' '+esc(ockWhen(k.off.at))+'</b>':'')+'</div>');
       (Array.isArray(k.hist)?k.hist:[]).forEach(function(e){ if(e&&typeof e==='object')h.push('<div style="color:#64748b">└ 전 체크 '+esc(e.by||'')+' '+esc(ockWhen(e.at))+(e.off?' · 취소 '+esc(e.off.by||'')+' '+esc(ockWhen(e.off.at)):'')+'</div>'); });
       var re=ockReList(k); if(re.length){ h.push('<div style="color:#075985;font-weight:800">↻ 다시 올린 기록 '+re.length+'건</div>');
         re.forEach(function(e){ h.push('<div>└ '+esc(e.by||'?')+' · 사진 찍은 때 '+esc(ockWhen(e.ftime)||'?')+' · 올린 때 '+esc(ockWhen(e.at))+(e.n>1?' ('+e.n+'번)':'')+(e.o&&e.o.id?' <button data-id="'+ockAttr(e.o.id)+'" onclick="lblOrig(this.dataset.id)" style="'+B2+'">이 원본 보기</button>':'')+'</div>'); }); } }
