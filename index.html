@@ -6180,6 +6180,10 @@ function ockIsNo(v){ return /^80[0-9]{11}$/.test(String(v==null?'':v).trim()); }
 function ockAttr(s){ return esc(String(s==null?'':s)).split('"').join('&quot;'); }
 function ockHm(s){ var d=new Date(s||''); if(isNaN(d))return ''; var p=function(n){ return (n<10?'0':'')+n; }; return p(d.getHours())+':'+p(d.getMinutes()); }
 function ockWhen(s){ var d=new Date(s||''); if(isNaN(d))return ''; return (d.getMonth()+1)+'/'+d.getDate()+' '+ockHm(s); }
+/* SHD1211(12/11 호준님 「사진날짜 그리고 체크한날짜」): 사진 찍은 날 ≠ 체크(올린) 날이면 둘 다 · 같은 날이면 지금 그대로 */
+function ockDay(s){ var d=new Date(s||''); if(isNaN(d))return ''; var p=function(n){ return (n<10?'0':'')+n; }; return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate()); }
+function ockShotPair(k,word){ var cd=ockDay(k&&k.at), pd=ockDay(k&&k.ftime); return (pd&&cd&&pd!==cd)?'사진 '+ockWhen(k.ftime)+' · '+(word||'체크')+' '+ockWhen(k.at):''; }
+function ockBadgeWhen(k,wd){ k=k||{}; var pr=ockShotPair(k); if(pr)return pr; var cd=ockDay(k.at); return (cd&&wd&&cd!==String(wd).slice(0,10))?ockWhen(k.at):ockHm(k.at); }
 function ockDev(){ var u=navigator.userAgent||'';
   var os=/Android/i.test(u)?'안드로이드':(/iPhone|iPad/i.test(u)?'아이폰':(/Windows/i.test(u)?'윈도':(/Mac OS/i.test(u)?'맥':'기타')));
   var br=/SamsungBrowser/i.test(u)?'삼성 인터넷':(/Whale/i.test(u)?'웨일':(/Edg/i.test(u)?'엣지':(/CriOS|Chrome/i.test(u)?'크롬':(/Safari/i.test(u)?'사파리':'브라우저'))));
@@ -6330,7 +6334,7 @@ function ockItemHtml(it){ var h='<div style="display:flex;gap:8px;align-items:fl
   else if(!it.nos.length)h+='<div style="color:#b91c1c;font-weight:800">✗ 송장 QR을 못 읽었어요</div><div style="font-size:12px;color:#64748b">송장 QR이 사진 안에 크게·또렷하게 나오게 다시 찍어 주세요</div>'+ockFineHtml(it);
   else if(!it.out.length)h+='<div style="color:#64748b">읽은 송장 '+it.nos.length+'개 — 기록하는 중…</div>';
   else h+=it.out.map(function(o){ var w=o.kd, k=OCK.rec[o.no], on=!!(k&&!k.off);
-      var head=!on?'<span style="color:#64748b;font-weight:800">↩ 취소됨'+(k&&k.off?' · '+esc(k.off.by||'')+' '+esc(ockWhen(k.off.at)):'')+'</span>':(o.st==='new'?'<span style="color:#0f766e;font-weight:900">✓ 체크했어요</span>':(o.st==='dup'?'<span style="color:#0f766e;font-weight:800">✓ 위 사진과 같은 송장</span>':'<span style="color:#0369a1;font-weight:800">✓ 이미 체크돼 있어요 · '+esc(k.by||'')+' '+esc(ockWhen(k.at))+'</span>'));
+      var head=!on?'<span style="color:#64748b;font-weight:800">↩ 취소됨'+(k&&k.off?' · '+esc(k.off.by||'')+' '+esc(ockWhen(k.off.at)):'')+'</span>':(o.st==='new'?'<span style="color:#0f766e;font-weight:900">✓ 체크했어요</span>':(o.st==='dup'?'<span style="color:#0f766e;font-weight:800">✓ 위 사진과 같은 송장</span>':'<span style="color:#0369a1;font-weight:800">✓ 이미 체크돼 있어요 · '+esc(k.by||'')+' '+esc(ockShotPair(k)||ockWhen(k.at))+'</span>'));
       var line=w?esc(w.recv_name||'(받는분 없음)')+' <span style="color:#64748b">'+esc(w.prod_name||'')+(w.qty?' ×'+esc(String(w.qty)):'')+(w.date_str&&w.date_str!==getTodayISO()?' · 송장 날짜 '+esc(String(w.date_str).slice(5).replace('-','/')):'')+'</span>':'<span style="color:#b45309;font-weight:800">경동 목록에 아직 없음</span> <span style="font-size:12px;color:#64748b">— 기록은 했어요. 경동 목록에 들어오면(5분마다) 저절로 붙어요</span>';
       return '<div>'+head+' <span style="font-family:monospace;font-size:12px;color:#475569">'+esc(o.no)+'</span>'+(on?' <button data-no="'+ockAttr(o.no)+'" onclick="ockUndo(this.dataset.no)" style="border:1px solid #fecaca;background:#fef2f2;color:#b91c1c;border-radius:6px;padding:0 8px;font-size:12px">취소</button>':'')+'<br>'+line+'</div>'; }).join('')+ockFineHtml(it);
   return h+'</div></div>'; }
@@ -6362,7 +6366,7 @@ function ockTopHtml(live){ var h='';
 (function(){ var o=kdxTop; kdxTop=function(live){ return ockTopHtml(live)+ockWord(o.apply(this,arguments)); }; })();
 (function(){ var o=kdxChips; kdxChips=function(){ return ockWord(o.apply(this,arguments)); }; })();
 (function(){ var o=kdxBadges; kdxBadges=function(r){ var h=ockWord(o.apply(this,arguments));
-  try{ if(r&&r._ock){ var k=r._ock; h+='<span class="rxm-b" style="background:#0f766e;color:#fff" title="'+ockAttr('출고 사진으로 체크 — '+(k.by||'')+' '+ockWhen(k.at)+' · 기기 '+(k.dev||'')+' · 사진 '+(k.file||'')+(r._ong?' · 경동 ONG 거래처 체크 '+r._ong:''))+'">📷 '+esc(ockHm(k.at))+' '+esc(k.by||'')+'</span>'; }
+  try{ if(r&&r._ock){ var k=r._ock; h+='<span class="rxm-b" style="background:#0f766e;color:#fff" title="'+ockAttr('출고 사진으로 체크 — '+(k.by||'')+' '+ockWhen(k.at)+(k.ftime?' · 사진 찍은 때 '+ockWhen(k.ftime):'')+' · 기기 '+(k.dev||'')+' · 사진 '+(k.file||'')+(r._ong?' · 경동 ONG 거래처 체크 '+r._ong:''))+'">📷 '+esc(ockBadgeWhen(k,r.date_str))+' '+esc(k.by||'')+'</span>'; }
     else if(r&&r._ong==='Y'&&r.date_str===getTodayISO()){ h+='<span class="rxm-b" style="background:#e2e8f0;color:#475569" title="경동 ONG 거래처 체크는 Y — 우리 체크(출고 사진)는 아직 안 함 (오늘 송장에만 보여 줌)">ONG Y</span>'; } }catch(e){}
   return h; }; })();
 (function(){ var o=kdRender; kdRender=function(){ var r=o.apply(this,arguments);
@@ -30276,7 +30280,7 @@ function lzMore(k){ LZ[k]=lzSig(k); if(k==='om')omDrawBody(); else pmDrawBody();
 })();
 /* ▲AUK1202 */
 /* ▼VER1202 (12/2 호준님 "전부 다 테스트에") 지금 화면이 어느 판인지 방 목록 맨 아래에 보이고, 켜 둔 화면보다 새 판이 사이트에 올라오면 알려 줌(10분마다 + 화면으로 돌아올 때 · 파일 머리 정보만 물음) */
-var TG_BUILD='2026-12-10 JRB1210';
+var TG_BUILD='2026-12-11 SZD1211';
 (function(){ if(window._verOn)return; window._verOn=1; var V={base:null,newer:false,busy:false,err:''}; window.TG_VER=V;
   var sigOf=async function(){ if(!/^https?:$/.test(location.protocol))return null; var r=await fetch(location.pathname+'?_v='+Date.now(),{method:'HEAD',cache:'no-store'}); if(!r||!r.ok)throw new Error('사이트 응답 '+(r?r.status:'없음'));
     var e=r.headers.get('etag')||'', l=r.headers.get('content-length')||'', m=r.headers.get('last-modified')||''; return (e||m||l)?(e+'|'+m+'|'+l):null; };
@@ -38409,8 +38413,8 @@ function vrtItemBadge(it){ if(!it||it.id==null)return ''; try{ vrtLazy(); }catch
   /* ── ① 줄 딱지 ── */
   var B='display:inline-block;border-radius:6px;padding:0 6px;font-size:11.5px;font-weight:800;margin-left:4px;';
   var ourBadge=function(r){ var s=st(r), no=String(r.waybill_no||''); if(!s)return '';
-    if(s==='p'||s==='m'){ var k=ourK(r)||{}, t=(s==='p'?'출고 사진에서 송장을 읽어 우리 체크 Y':'사람이 직접 우리 체크 Y')+' — '+(k.by||'')+' '+ockWhen(k.at)+(k.dev?' · 기기 '+k.dev:'')+(k.file?' · 사진 '+k.file:'')+(k.why?' · 까닭 '+k.why:'');
-      return '<span class="rxm-b" style="'+B+'background:'+(s==='p'?'#0f766e':'#4338ca')+';color:#fff" title="'+ockAttr(t)+'">'+(s==='p'?'📷 Y ':'✋ Y ')+esc(ockHm(k.at))+' '+esc(k.by||'')+'</span>'; }
+    if(s==='p'||s==='m'){ var k=ourK(r)||{}, t=(s==='p'?'출고 사진에서 송장을 읽어 우리 체크 Y':'사람이 직접 우리 체크 Y')+' — '+(k.by||'')+' '+ockWhen(k.at)+(k.ftime?' · 사진 찍은 때 '+ockWhen(k.ftime):'')+(k.dev?' · 기기 '+k.dev:'')+(k.file?' · 사진 '+k.file:'')+(k.why?' · 까닭 '+k.why:'');
+      return '<span class="rxm-b" style="'+B+'background:'+(s==='p'?'#0f766e':'#4338ca')+';color:#fff" title="'+ockAttr(t)+'">'+(s==='p'?'📷 Y ':'✋ Y ')+esc(ockBadgeWhen(k,r.date_str))+' '+esc(k.by||'')+'</span>'; }
     if(s==='n'){ var v=OCY.n[no]||{}; return '<span class="rxm-b" style="'+B+'background:#ffedd5;color:#9a3412;border:1px solid #fdba74" title="'+ockAttr('출고 사진은 찍었는데 송장을 못 읽어서, 사람이 이 송장 사진이라고 고름 — 우리 체크 N · '+(v.by||'')+' '+ockWhen(v.at)+' · 사진 '+(v.file||''))+'">📷 못 읽음</span>'; }
     return '<span class="rxm-b" style="'+B+'background:#fff;color:#334155;border:1px solid #94a3b8" title="우리 체크 N — 아직 출고 사진을 안 찍은 송장(또는 찍었는데 못 읽은 사진을 아직 이 송장으로 안 고름) · 사람 ✋ Y도 없음">N</span>'; };
   var kdBadge=function(r){ if(!r||r.status==='삭제됨')return ''; var v=kdv(r); if(!v)return '';
@@ -38489,7 +38493,16 @@ function vrtItemBadge(it){ if(!it||it.id==null)return ''; try{ vrtLazy(); }catch
     var u=await sb.from('settings').upsert({key:key,value:v,updated_at:now},{onConflict:'key'}); if(u&&u.error)throw new Error(u.error.message||String(u.error));
     OCY.miss=(OCY.miss||[]).filter(function(m){ return m.key!==key; });
     try{ await logAudit('못 읽은 출고 사진 처리','사진 '+(v.file||''),'',v.done+' · 기기 '+v.doneDev); }catch(e){} };
-  var saveMiss=async function(it){ var t=getTodayISO(), now=new Date().toISOString(), dev=ockDev(), tag=(String(dev).split('기기표 ')[1]||'x')+'-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,6);
+  /* RUP1211(12/11 호준님 「이미 처리가 잘 된 것은 다시 올려도 영향 없게」): 같은 사진(이름·찍은 시각)이 전에 처리된 못 읽은 사진이면 새로 안 남김 · 오늘 띠에 이미 있으면 그것을 씀 · 못 찾거나 못 읽으면 지금처럼 남김 */
+  var missSeen=async function(it){ if(!it||!it.file||!it.ftime)return false;
+    try{ var q=await sb.from('settings').select('key,value').like('key',MPRE+'%').eq('value->>file',it.file).eq('value->>ftime',it.ftime).limit(20); if(q&&q.error)throw new Error(q.error.message||String(q.error));
+      var rs=((q&&q.data)||[]).filter(function(r){ return r&&r.value&&typeof r.value==='object'; }), t=getTodayISO();
+      var dn=rs.filter(function(r){ return r.value.done; })[0]; if(dn){ it.missOld={key:String(dn.key),v:dn.value}; return true; }
+      var td=rs.filter(function(r){ return String(r.key).indexOf(MPRE+t+':')===0; })[0];
+      if(td){ it.miss=String(td.key); if(OCY.missDay!==t){ OCY.miss=[]; OCY.missDay=t; } if(!OCY.miss.some(function(m){ return m.key===it.miss; }))OCY.miss.push({key:it.miss,v:td.value}); return true; } }
+    catch(e){ console.error('RUP1211 못 읽은 사진 전 기록 찾기',e); }
+    return false; };
+  var saveMiss=async function(it){ if(await missSeen(it))return; var t=getTodayISO(), now=new Date().toISOString(), dev=ockDev(), tag=(String(dev).split('기기표 ')[1]||'x')+'-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,6);
     var key=MPRE+t+':'+tag, v={d:t,at:now,by:(who()||{}).name||'',dev:dev,file:it.file||'',ftime:it.ftime||'',done:''};
     var u=await sb.from('settings').upsert({key:key,value:v,updated_at:now},{onConflict:'key'}); if(u&&u.error)throw new Error(u.error.message||String(u.error));
     it.miss=key; if(OCY.missDay!==t){ OCY.miss=[]; OCY.missDay=t; } OCY.miss.push({key:key,v:v}); };
@@ -38595,6 +38608,7 @@ function vrtItemBadge(it){ if(!it||it.id==null)return ''; try{ vrtLazy(); }catch
   /* ── 찍는 창: 못 읽은 사진 밑 [이 사진의 송장 고르기] ── */
   var unread=function(it){ return !!it&&!it.err&&!(it.nos||[]).length&&it.fine!=='wait'&&it.fine!=='run'&&!!it._id; };
   var pickHtml=function(it){ if(!unread(it))return '';
+    if(it.missOld){ var mv=it.missOld.v||{}; return '<div style="font-size:12.5px;margin-top:3px;color:#0f766e;font-weight:800">✓ 전에 처리한 같은 사진이에요 — '+esc(mv.done||'처리함')+(mv.doneBy?' · '+esc(mv.doneBy):'')+(mv.doneAt?' '+esc(ockWhen(mv.doneAt)):'')+' · 새로 안 남겼어요</div>'; }   /* RUP1211 */
     if(it.link){ var w=rowOf(it.link.no); return '<div style="font-size:12.5px;margin-top:3px;color:'+(it.link.mode==='m'?'#4338ca':'#9a3412')+';font-weight:800">'+(it.link.mode==='m'?(it.link.already?'✓ 이미 우리 체크 Y였어요':'✋ Y 표시함'):'📎 「찍었는데 못 읽음」으로 붙임')+' · 송장 끝 '+esc(String(it.link.no).slice(-4))+(w?' · '+esc(w.recv_name||''):'')+'</div>'; }
     var h=''; if(it.missErr)h+='<div style="font-size:12px;color:#b91c1c;font-weight:800">⚠ 못 읽은 사진 기록 실패 — 경동택배방 띠에 안 나와요: '+esc(String(it.missErr).slice(0,100))+'</div>';
     if(it.oSt)h+='<div style="font-size:12px;font-weight:700;color:'+(/^(⚠|못)/.test(it.oSt)?'#b91c1c':'#475569')+'">사진함: '+esc(it.oSt)+(it.oSt==='올림'?' — 경동택배방 띠에서 누구나 사진 보고 고를 수 있어요':'')+'</div>';
@@ -38610,6 +38624,7 @@ function vrtItemBadge(it){ if(!it||it.id==null)return ''; try{ vrtLazy(); }catch
             +'<button '+a+' data-m="m" onclick="ocyLink(this.dataset.id,this.dataset.no,this.dataset.m)" style="'+bs+'border:1px solid #c7d2fe;background:#eef2ff;color:#4338ca" title="사진을 보니 이 송장이 확실 — 사람이 우리 체크 Y">✋ Y</button></div>'; }).join('')
         :'<div style="color:#64748b">오늘 송장 중 우리 체크 안 된 송장이 없어요</div>')+'</div>'; };
   var oih=ockItemHtml; ockItemHtml=function(it){ var h=String(oih.apply(this,arguments)||'');
+    try{ if(it&&it.missOld)h=h.split('송장 QR이 사진 안에 크게·또렷하게 나오게 다시 찍어 주세요').join('전에 이미 처리한 사진이라 다시 찍을 필요 없어요'); }catch(e){}   /* RUP1211 */
     try{ var add=pickHtml(it); if(add&&h.slice(-12)==='</div></div>')h=h.slice(0,-12)+add+'</div></div>'; }catch(e){ console.error('OCY1210 사진 줄',e); }
     return h; };
   /* ── ④ 찍는 창: 한 장 읽힐 때마다 바로 기록 ── */
@@ -38985,14 +39000,31 @@ function vrtItemBadge(it){ if(!it||it.id==null)return ''; try{ vrtLazy(); }catch
       while(true){ try{ r=await gas({act:'opart',up:b.up,start:st,img:await b64of(part)}); break; }catch(e){ if(++tr>=3)throw e; await new Promise(function(ok){ setTimeout(ok,3000*tr); }); } }
       if(r&&r.id)break; var nx=Number(r&&r.next); if(!(nx>st))throw new Error('사진함이 조각을 덜 받았어요('+st+'→'+(r&&r.next)+')'); st=nx; }
     if(!r||!r.id)throw new Error('조각을 다 보냈는데 사진함이 파일을 못 만들었어요'); return r; };
+  /* SHD1211(12/11 호준님 「사진에 있는 날짜 찍은 날 폴더로」): 원본 폴더 날짜 = 사진에 든 찍은 날 — ① 사진 정보(EXIF 찍은 시각) ② 사진 이름의 날짜(20261210_154158 꼴) ③ 사진 파일 시각 ④ 다 없으면 올린 날 · 오늘 이후 날짜는 안 씀 */
+  var exifDay=async function(blob){ try{ var buf=await blob.slice(0,Math.min(blob.size,262144)).arrayBuffer(), v=new DataView(buf), n=v.byteLength;
+      if(n<4||v.getUint16(0)!==0xFFD8)return ''; var p=2;
+      while(p+4<=n){ if(v.getUint8(p)!==0xFF)return ''; var mk=v.getUint8(p+1), ln=v.getUint16(p+2);
+        if(mk===0xE1&&p+16<=n&&v.getUint32(p+4)===0x45786966){ var t=p+10, le=v.getUint16(t)===0x4949, g16=function(o){ return v.getUint16(t+o,le); }, g32=function(o){ return v.getUint32(t+o,le); };
+          var str=function(o,c){ var s=''; for(var i=0;i<c-1&&t+o+i<n;i++)s+=String.fromCharCode(v.getUint8(t+o+i)); return s; };
+          var ifd=function(o,want){ var r={}; if(t+o+2>n)return r; var c=g16(o); for(var i=0;i<c&&i<300;i++){ var e=o+2+i*12; if(t+e+12>n)break; var tag=g16(e); if(want.indexOf(tag)>=0)r[tag]=(tag===0x8769)?g32(e+8):str(g32(e+8),g32(e+4)); } return r; };
+          var i0=ifd(g32(4),[0x0132,0x8769]), dt=''; if(i0[0x8769]){ var ex=ifd(i0[0x8769],[0x9003,0x9004]); dt=ex[0x9003]||ex[0x9004]||''; } dt=dt||i0[0x0132]||'';
+          var m=/^(20[0-9]{2}):([01][0-9]):([0-3][0-9])/.exec(dt); return m?m[1]+'-'+m[2]+'-'+m[3]:''; }
+        if(mk===0xDA)return ''; p+=2+ln; } }catch(e){ console.error('SHD1211 사진 정보 읽기',e); } return ''; };
+  var shotDay=async function(x,blob){ var today=getTodayISO(), ok=function(d){ return (/^20[0-9]{2}-[01][0-9]-[0-3][0-9]$/.test(d)&&d<=today)?d:''; };
+    var d=ok(await exifDay(blob)); if(d)return {d:d,how:'사진 정보'};
+    var m=/(^|[^0-9])(20[2-9][0-9])(0[1-9]|1[0-2])(0[1-9]|[12][0-9]|3[01])[_-]?[0-9]{6}/.exec(String(x.file||'')); d=m?ok(m[2]+'-'+m[3]+'-'+m[4]):''; if(d)return {d:d,how:'사진 이름'};
+    var tm=Date.parse(x.ftime||''); if(tm){ d=ok(new Date(tm+9*3600000).toISOString().slice(0,10)); if(d)return {d:d,how:'사진 파일 시각'}; }
+    return {d:today,how:'올린 날'}; };
+  if(window.LBL_T)window.LBL_T.shotDay=shotDay;   /* 시험용 */
   var origUp=async function(x,blob,quiet){ var dev=ockDev(), by=x.by||(who()||{}).name||'', o, nm=String(x.file||'');
     if(!/[0-9]{6,}/.test(nm.replace(/[^0-9A-Za-z_.-]/g,''))){ var tt=new Date(Date.parse(x.ftime||'')||Date.now()), p2=function(n){ return (n<10?'0':'')+n; }; nm=tt.getFullYear()+p2(tt.getMonth()+1)+p2(tt.getDate())+'_'+p2(tt.getHours())+p2(tt.getMinutes())+p2(tt.getSeconds())+'_'+nm; }   /* LBF1210: 이름에 숫자가 없으면(아이폰 image.jpg·한글 이름) 찍은 시각을 앞에 */
     try{ if(!blob||!blob.size)throw new Error('사진 파일이 비어 있어요'); if(blob.size>150*1024*1024)throw new Error('사진이 너무 커요('+Math.round(blob.size/1048576)+'MB · 150MB까지)');
+      if(!x.d){ var sd=await shotDay(x,blob); x.d=sd.d; x.dHow=sd.how; }   /* SHD1211: 찍은 날 폴더 */
       var g=blob.size>20*1024*1024?await bigUp(x,blob,nm,by,dev):await gas({act:'orig',d:x.d||getTodayISO(),file:nm,mime:blob.type||'image/jpeg',img:await b64of(blob),memo:'출고 찍기 원본 '+(x.file||'')+' · '+by+' · '+dev});
       o={id:g.id,name:g.name,size:g.size}; }
     catch(e){ var m=String(e&&e.message||e); o={err:(m.indexOf('모르는 요청')>=0?'사진함 프로그램이 옛 판이라 원본을 못 받아요(앱스 스크립트 새 판 배포 필요)':m).slice(0,150)}; console.error('LBW1210 원본 올리기',e); }
     if(quiet&&!o.id)return o;   /* LBF1210: 다시 해 볼 실패는 기록 안 함(마지막 실패만) */
-    try{ await logAudit(o.id?'출고 사진 원본 올림':'출고 사진 원본 못 올림','사진 '+(x.file||''),'',(o.id?'사진함 '+o.name+' · '+Math.round((o.size||0)/1024)+'KB':o.err)+' · 기기 '+dev); }catch(e){}
+    try{ await logAudit(o.id?'출고 사진 원본 올림':'출고 사진 원본 못 올림','사진 '+(x.file||''),'',(o.id?'사진함 '+o.name+' · '+Math.round((o.size||0)/1024)+'KB'+' · 폴더 '+(x.d||'')+(x.dHow?'('+x.dHow+')':''):o.err)+' · 기기 '+dev); }catch(e){}
     return o; };
   if(window.LBL_T){ window.LBL_T.origUp=origUp; window.LBL_T.gas=gas; }   /* 못 읽은 사진(OCY1210 띠)도 같은 길로 올리고 꺼냄 */
   var mark=function(no,s){ L.up[no]=s; try{ ockPaint(); }catch(e){} };
@@ -39035,6 +39067,13 @@ function vrtItemBadge(it){ if(!it||it.id==null)return ''; try{ vrtLazy(); }catch
   var busy=function(){ return OQ.q.length+OQ.n>0; }, wl=null;
   var wake=function(){ try{ if(busy()&&!wl&&navigator.wakeLock&&document.visibilityState==='visible'){ wl='요청 중'; navigator.wakeLock.request('screen').then(function(w){ wl=w; w.addEventListener('release',function(){ if(wl===w)wl=null; }); if(!busy()){ wl=null; w.release().catch(function(){}); } },function(){ wl=null; }); }
       else if(!busy()&&wl&&typeof wl==='object'){ var w2=wl; wl=null; w2.release().catch(function(){}); } }catch(e){ console.error('LBF1210 화면 켜 두기',e); } };
+  /* RUP1211(12/11 호준님 「이미 잘 된 것은 다시 올려도 영향 없게」): 같은 사진(이름·찍은 시각)의 원본이 이미 사진함에 이어져 있으면(라벨 대조 줄·못 읽은 사진 줄) 다시 안 보냄 — 못 찾거나 못 읽으면 그냥 올림(무조건 원본) */
+  var haveO=async function(x){ if(!x||!x.file||!x.ftime)return null;
+    try{ var ps=[PRE,'kd_ockmiss:']; for(var j=0;j<ps.length;j++){ var q=await sb.from('settings').select('value').like('key',ps[j]+'%').eq('value->>file',x.file).eq('value->>ftime',x.ftime).limit(20); if(q&&q.error)throw new Error(q.error.message||String(q.error));
+        var rs=(q&&q.data)||[]; for(var i=0;i<rs.length;i++){ var o=rs[i]&&rs[i].value&&rs[i].value.o; if(o&&o.id)return {id:o.id,name:o.name||'',size:o.size||0,again:true}; } } }
+    catch(e){ console.error('RUP1211 올린 원본 찾기',e); }
+    return null; };
+  if(window.LBL_T)window.LBL_T.haveO=haveO;   /* 시험용 */
   var linkByPhoto=async function(x,o){ if(!o||!o.id||!x.file)return; var ps=[PRE,'kd_ockmiss:'];
     for(var j=0;j<ps.length;j++){ var q=await sb.from('settings').select('key,value').like('key',ps[j]+'%').eq('value->>file',x.file).eq('value->>ftime',x.ftime||'').limit(20); if(q&&q.error)throw new Error(q.error.message||String(q.error));
       var rs=(q&&q.data)||[]; for(var i=0;i<rs.length;i++){ var v=rs[i].value; if(!v||typeof v!=='object'||(v.o&&v.o.id))continue; v.o=o; await put(rs[i].key,v);
@@ -39043,7 +39082,8 @@ function vrtItemBadge(it){ if(!it||it.id==null)return ''; try{ vrtLazy(); }catch
   var NOFIX=/비어 있어요/, BIG=/너무 커요|옛 판/;   /* LBF1210 12/11: 사진함이 옛 판이어도 그 차례엔 바로 멈추고 붙잡아 둠 */   /* LBF1210 밤: 빈 파일만 놓아 줌 — 너무 큰 원본도 폰에 붙잡아 둠(다시 해도 같으니 그 차례엔 바로 멈춤) */
   var origPump=function(){ while(OQ.q.length&&OQ.n<(OQ.day[getTodayISO()]?2:1)){ var t=OQ.q.shift(), k=oKey(t.x); OQ.n++; OQ.st[k]='올리는 중';
       (async function(t,k){ var o=null, waits=[3000,15000,60000];
-        for(var a=0;a<=waits.length;a++){
+        var had=await haveO(t.x); if(had){ o=had; try{ await logAudit('출고 사진 원본 이미 있음','사진 '+(t.x.file||''),'','사진함 '+(had.name||'')+' · 다시 안 올림 · 기기 '+ockDev()); }catch(e){} }   /* RUP1211 */
+        for(var a=0;!had&&a<=waits.length;a++){
           try{ var blob=t.x.fo||await (await fetch(t.x.url)).blob(); o=await origUp(t.x,blob,true); }catch(e){ o={err:String(e&&e.message||e).slice(0,150)}; console.error('LBW1210 원본 올리기',e); }
           if((o&&o.id)||NOFIX.test(String((o&&o.err)||''))||BIG.test(String((o&&o.err)||'')))break;
           if(a<waits.length){ OQ.st[k]='다시 올리는 중 '+(a+2)+'/'+(waits.length+1)+' ('+String((o&&o.err)||'').slice(0,40)+')'; try{ ockPaint(); }catch(e){} await new Promise(function(r){ setTimeout(r,waits[a]); }); } }
@@ -39053,7 +39093,7 @@ function vrtItemBadge(it){ if(!it||it.id==null)return ''; try{ vrtLazy(); }catch
         try{ await origLink(t.x); }catch(e){ console.error('LBW1210 원본 잇기',e); }
         try{ await linkByPhoto(t.x,o); }catch(e){ console.error('LBF1210 원본 잇기(사진 이름)',e); }
         OQ.n--; t.ok(o); try{ ockPaint(); }catch(e){} origPump(); })(t,k); } wake(); };
-  var origAdd=function(x){ var k=oKey(x); OQ.want[k]=1; if(!x.d)x.d=getTodayISO(); if(!x.by)x.by=(who()||{}).name||'';
+  var origAdd=function(x){ var k=oKey(x); OQ.want[k]=1; /* SHD1211: 폴더 날짜는 올릴 때 사진에서(origUp) */ if(!x.by)x.by=(who()||{}).name||'';
     if(OQ.p[k]&&!/^못 올림/.test(String(OQ.st[k]||''))){ x.oP=OQ.p[k].then(async function(o){ x.orig=o; if(x.nos&&x.nos.length){ try{ await origLink(x); }catch(e){ console.error('LBW1210 원본 잇기',e); } } return o; }); return x.oP; }   /* 같은 사진은 한 번만 올리고 기다리는 쪽에 결과를 나눔 */
     if(!x.resumed)idbPut(x);
     x.oP=OQ.p[k]=new Promise(function(ok){ OQ.q.push({x:x,ok:ok}); }); OQ.st[k]='기다림'; origPump(); return x.oP; };
@@ -39213,7 +39253,7 @@ function vrtItemBadge(it){ if(!it||it.id==null)return ''; try{ vrtLazy(); }catch
         +(v&&v.exp&&v.exp.memo?'<div>송장 메모: '+esc(v.exp.memo)+'</div>':'')
         +'<div>라벨에서 읽은 것: '+f('brand')+' · '+f('pattern')+' · '+f('size')+' · 번호 '+f('code')+'</div>'
         +(v.why?'<div>AI 까닭: '+esc(v.why)+'</div>':'')
-        +'<div style="color:#64748b;font-size:12px">찍음 '+esc(v.by||'')+' '+esc(ockWhen(v.at))+(v.who?' · 대조 '+esc(v.who==='PC'?'이 컴퓨터 클로드':'서버')+' '+esc(ockWhen(v.done)):'')+(v.f?' · 사진함 '+esc(v.f.name||''):'')+'</div>':'')
+        +'<div style="color:#64748b;font-size:12px">'+(ockShotPair(v,'올림')?esc(ockShotPair(v,'올림'))+' '+esc(v.by||''):'찍음 '+esc(v.by||'')+' '+esc(ockWhen(v.at)))+(v.who?' · 대조 '+esc(v.who==='PC'?'이 컴퓨터 클로드':'서버')+' '+esc(ockWhen(v.done)):'')+(v.f?' · 사진함 '+esc(v.f.name||''):'')+'</div>':'')
       +(s?'<div style="margin-top:8px"><button data-no="'+ockAttr(no)+'" onclick="lblCheck(this.dataset.no)" style="border:1.5px solid #0f766e;background:#f0fdfa;color:#0f766e;border-radius:8px;padding:3px 12px;font-weight:800" title="사람이 사진을 보고 확인함 — 딱지가 없어지고 누가·언제·까닭이 남아요">확인함</button></div>':'')+'</div>';
     document.body.appendChild(o);
     if(v&&v.f&&v.f.id){ try{ var g=await gas({act:'get',id:v.f.id}); var box=document.getElementById('lbl-img'); if(box)box.innerHTML='<img src="data:image/jpeg;base64,'+g.img+'" style="width:100%;border-radius:8px" alt="출고 사진">'; }
@@ -40070,6 +40110,33 @@ function jrbTop(){ if(typeof jsrRender!=='function'||jsrRender===JRB1210.top)ret
     return p; };
 })();
 /* ▲JRB1210 */
+/* ▼SZD1211 (12/11 호준님 「대신 소수점을 붙인경우도 사이즈로 인식할수있게해줘 숫자만보고 / 정본에 바로적용해주고」 — 재고방 「35 12.50 18」 꼴이 사이즈로 안 읽혀 원가가 있어도 택배가·장착가가 「가격 미정」이던 것 · 12/11 확인 14개)
+   · 사이즈 읽기(stkParseSize)를 한 겹 더 감쌈: 앞 규칙(P수 섞인 것 바로잡기 감싸기 포함)으로 읽히면 결과 그대로 — 지금 읽히는 것은 하나도 안 바뀜 · 못 읽을 때만 숫자만 보고 소수점 사이즈를 한 번 더 찾음
+   · ① 플로테이션: 두 자리 지름 → 소수점 단면 → 두 자리 인치(사이 글자는 띄어쓰기·X·R·-·/·* 무엇이든) — 「35 12.50 18」 = 35X12.50R18 → [35,13,18] (단면 반올림은 원래 「35X12.50R17」 읽기와 같게) · 지름 25~45 · 단면 7~17.99 · 인치 14~26
+   · ② 소수점 상용형: 「7.50R16」 = 원래 읽던 「7.50 16」과 같게 [750,80,16] · 한 자리.두 자리(4.00~9.99) · 인치 8~24
+   · 범위 밖 숫자(날짜·값 등)는 안 읽음
+   · P수 섞인 것 바로잡기(S8E1204 s8Install)는 화면이 열린 뒤 이 감싸기 바깥에 붙음 — 순서 상관없이 앞 규칙 결과가 먼저
+   · SZD1211.off=true 이면 새 규칙만 잠시 끔(시험·비상용 · 저장 안 됨)
+   빼기: python -I patch_1202zg_blk.py SZD1211 (이 덩어리 파일) undo test|prod */
+var SZD1211={hit:0, orig:null, off:false};
+function szdDec(s){
+  var T=String(s==null?'':s).match(/[0-9]+(?:[.][0-9]+)?/g)||[], i, a, b, c, d, w, r;
+  for(i=0;i+2<T.length;i++){ a=T[i]; b=T[i+1]; c=T[i+2];
+    if(/^[0-9]{2}$/.test(a)&&/^[0-9]{1,2}[.][0-9]{1,2}$/.test(b)&&/^[0-9]{2}$/.test(c)){ d=parseInt(a,10); w=parseFloat(b); r=parseInt(c,10);
+      if(d>=25&&d<=45&&w>=7&&w<18&&r>=14&&r<=26)return [d,Math.round(w),r]; } }
+  for(i=0;i+1<T.length;i++){ a=T[i]; b=T[i+1];
+    if(/^[0-9][.][0-9]{2}$/.test(a)&&/^[0-9]{2}$/.test(b)&&!(i>0&&/^[0-9]{2}$/.test(T[i-1]))){ w=parseFloat(a); r=parseInt(b,10);
+      if(w>=4&&w<10&&r>=8&&r<=24)return [parseInt(a.replace('.',''),10),80,r]; } }
+  return null; }
+(function(){ if(window._szdOn)return; window._szdOn=true;
+  if(typeof stkParseSize!=='function'){ console.error('SZD1211 — 사이즈 읽기 함수를 못 찾아 그대로 둠'); return; }
+  var p0=stkParseSize; SZD1211.orig=p0;
+  stkParseSize=function(x){ var t=p0.apply(this,arguments); if(t||SZD1211.off)return t;
+    try{ if(typeof x==='string'||typeof x==='number'){ var t2=szdDec(x); if(t2){ SZD1211.hit++; return t2; } } }catch(e){ console.error('SZD1211 소수점 사이즈 읽기',e); }
+    return t; };
+  window.stkParseSize=stkParseSize;
+})();
+/* ▲SZD1211 */
 function jsrHas(v){ v=String(v||'').trim(); return v==='재고있음'||(/^\d+$/.test(v)&&+v>0); }
 /* ── 할인율 찾기: 한국 = ② 할인율마스터 한국본사전산 줄(M코드 > 사이즈 > 인치·P수·원산지 > 기본/계절/주문시기 · 수량 조건은 설명에만) · 넥센 = 기본DC가 기준 ── */
 function jsrRateOf(it){ if(!it.main2)return null;
