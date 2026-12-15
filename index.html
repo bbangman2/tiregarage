@@ -39094,7 +39094,7 @@ function vrtItemBadge(it){ if(!it||it.id==null)return ''; try{ vrtLazy(); }catch
   ].join(NL); };
   var FIELDS=['label','brand','brand_guess','pattern','pattern_guess','size','size_guess','load_speed','load_speed_guess','code','code_guess','covered','not_in_view','same_tire','wb_no_seen','label_box'];
   var parseAI=function(text){ var t=String(text||''), a=t.indexOf('{'), b=t.lastIndexOf('}'), j=null; if(a>=0&&b>a){ try{ j=JSON.parse(t.slice(a,b+1)); }catch(e){} }
-    if(!j||typeof j!=='object')return {v:'cannot_tell',why:'AI 답을 못 읽음: '+t.slice(0,80),read:{}};
+    if(!j||typeof j!=='object')return {v:'cannot_tell',why:'AI 답을 못 읽음: '+t.slice(0,80),read:{},bad:1};   /* CUT1215 */
     var v=String(j.verdict||'').toLowerCase(); if(['same','different','cannot_tell'].indexOf(v)<0)v='cannot_tell';
     var read={}; FIELDS.forEach(function(k){ if(j[k]!=null&&j[k]!=='')read[k]=Array.isArray(j[k])?j[k].slice(0,8):String(j[k]).slice(0,80); });
     if(j.match&&typeof j.match==='object'&&!Array.isArray(j.match)){ var mm={}; ['brand','pattern','size','ply','code'].forEach(function(k){ var x=String(j.match[k]||'').toLowerCase(); if(x==='yes'||x==='no'||x==='unseen')mm[k]=x; }); if(Object.keys(mm).length)read.match=mm; }   /* OPG1214 칸별 대조 */
@@ -39269,7 +39269,7 @@ function vrtItemBadge(it){ if(!it||it.id==null)return ''; try{ vrtLazy(); }catch
   setTimeout(origResume,8000); setInterval(function(){ if(!busy())origResume(); },180000);
   document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='visible'){ wake(); if(!busy())origResume(); } });
   window.addEventListener('beforeunload',function(e){ if(busy()){ e.preventDefault(); e.returnValue='찍은 원본을 아직 올리는 중이에요'; return e.returnValue; } });
-  try{ if(typeof jhVersionBusy==='function'){ var ojb=jhVersionBusy; window.jhVersionBusy=function(){ if(busy())return true; return ojb.apply(this,arguments); }; } }catch(e){ console.error('LBF1210 새 판 새로고침 미루기',e); }   /* LBF1210 밤: 원본을 올리는 동안엔 새 판 저절로 새로고침을 미룸 */
+  try{ if(typeof jhVersionBusy==='function'){ var ojb=jhVersionBusy; window.jhVersionBusy=function(){ if(busy()||(L.srvBusy&&Date.now()-(L.srvT0||0)<180000))return true;   /* CUT1215 */ return ojb.apply(this,arguments); }; } }catch(e){ console.error('LBF1210 새 판 새로고침 미루기',e); }   /* LBF1210 밤: 원본을 올리는 동안엔 새 판 저절로 새로고침을 미룸 */
   if(typeof ockPick==='function'){ var opk0=ockPick; ockPick=function(el){   /* 찍거나 고르는 순간 — 읽기 전에 사진마다 원본 줄에 */
     try{ var fs=Array.prototype.slice.call((el&&el.files)||[]);
       fs.forEach(function(f){ var x0={file:String(f.name||'(이름 없음)'),ftime:f.lastModified?new Date(f.lastModified).toISOString():'',fo:f,nos:[],kd:{},need:1}; OQ.live[idbKey(x0)]=1; origAdd(x0); }); }   /* OPG1214: need = 아직 안 읽음 — 읽기·라벨 대조가 끝날 때까지 폰 저장소에 */   /* LBF1210 밤 호준님 「누가 쓰든 … 무조건」: 사진함 주소를 읽을 때까지 안 기다리고 바로 줄에·폰 저장소에(그 순간 인터넷이 끊겨도 · 주소를 못 읽으면 올릴 때 실패로 남고 다시) */
@@ -39339,6 +39339,7 @@ function vrtItemBadge(it){ if(!it||it.id==null)return ''; try{ vrtLazy(); }catch
   /* LBW1210: 「확인 필요」 까닭을 짧게 — 딱지·사진 창에 바로 보임(12/10 호준님 「뭐가인식이안된건지 제대로 피드백」) */
   var why2=function(v){ if(!v||typeof v!=='object')return ''; if(v.st==='오류')return (v.f&&v.f.id)?'대조 실패':'사진 못 올림';
     if(v.st!=='끝'||v.v!=='cannot_tell')return ''; var r=v.read||{}, has=function(a,k){ return Array.isArray(a)&&a.indexOf(k)>=0; }, out=r.not_in_view;
+    if(/^AI 답(을 못 읽음|이 길이 한도)/.test(String(v.why||'')))return 'AI 답을 못 읽음';   /* CUT1215 */
     if(String(r.label||'').toLowerCase()==='no')return '라벨이 사진에 없음';
     if(has(out,'code')&&(has(out,'brand')||has(out,'pattern')||has(out,'size')))return '라벨이 사진에 안 나옴';
     if(has(r.covered,'code'))return '번호가 송장에 가려짐';
@@ -39464,6 +39465,12 @@ function vrtItemBadge(it){ if(!it||it.id==null)return ''; try{ vrtLazy(); }catch
   /* ── ③ 서버 길 · 멈춘 줄 되돌리기 ── */
   /* LBF1210 2단계(12/10 밤 호준님 「사진을 확대해서 볼 수는 없는 상황인 거고?」 → 「지금 만들어」): 사진 전체로 못 정하면(맞음 아님 · 라벨이 보임) AI가 알려 준 라벨 자리(label_box)만 찍은 원본 해상도로 잘라 한 번 더 물음
      짐작으로 자르지 않음 · 원본이 아직 올라가는 중이면 1분까지 기다림 · 못 하면 첫 판정 그대로(z.skip·z.err에 까닭) */
+  /* CUT1215(12/15 호준님 「정본도 고쳐」): AI가 답하기 전 속으로 하는 생각이 출력 한도(사진함 1,500토큰)에 같이 들어가 답이 잘릴 때가 있음(12/14 40건 중 1건) → 못 읽은 답이면 한 번 더 묻고, 그래도 안 되면 까닭을 그대로 적음(확인 필요) · 다시 물은 것은 줄의 re 칸·감사 기록에 */
+  var askP=async function(id,q){ var j=await gas({act:'ask',id:id,q:q}), p=parseAI(j.text); if(!p.bad)return {j:j,p:p};
+    var cut=String(j.stop||'')==='max_tokens', ms=j.ms||0, j2=await gas({act:'ask',id:id,q:q}), p2=parseAI(j2.text); j2.ms=(j2.ms||0)+ms;
+    if(!p2.bad){ p2.re=cut?'잘림':'못 읽음'; return {j:j2,p:p2}; }
+    cut=cut||String(j2.stop||'')==='max_tokens';
+    return {j:j2,p:{v:'cannot_tell',why:(cut?'AI 답이 길이 한도에서 잘림':'AI 답을 못 읽음')+'(다시 물어도 같음) — 사진 보고 확인해 주세요',read:{},bad:1,re:cut?'잘림':'못 읽음'}}; };
   var zoomAsk=async function(key,nv,p){ var rd=(p&&p.read)||{}, bx=rd.label_box;
     if(!p||p.v==='same'||rd.label==='no')return null;
     if(!Array.isArray(bx)||bx.length!==4)return {skip:'AI가 라벨 자리를 안 알려 줌'};
@@ -39477,24 +39484,24 @@ function vrtItemBadge(it){ if(!it||it.id==null)return ''; try{ vrtLazy(); }catch
     var sx=Math.max(0,b[0]*W-mx), sy=Math.max(0,b[1]*H-my), sw=Math.min(W,b[2]*W+mx)-sx, sh=Math.min(H,b[3]*H+my)-sy, sc=Math.min(1,2560/Math.max(sw,sh),Math.sqrt(3600000/(sw*sh))), b64='';
     try{ var cv=ockCanvas(bmp,sx,sy,sw,sh,sc); b64=cv.toDataURL('image/jpeg',0.9).split(',')[1]; if(b64.length>5000000)b64=cv.toDataURL('image/jpeg',0.75).split(',')[1]; }finally{ try{ bmp.close(); }catch(e){} }   /* 사진함 put 은 4MB까지 */
     var f2=await gas({act:'put',no:nv.no,d:nv.d,img:b64,memo:'라벨 확대(원본 해상도) '+nv.no});
-    var j2=await gas({act:'ask',id:f2.id,q:askText(nv.no,nv.exp||{codes:[]},false,{read:rd})}), p2=parseAI(j2.text); fix80(nv.exp,p2);   /* S8L1214 */
+    var ap2=await askP(f2.id,askText(nv.no,nv.exp||{codes:[]},false,{read:rd})), j2=ap2.j, p2=ap2.p; if(p2.bad)return {skip:'확대 답을 못 읽음('+(p2.re==='잘림'?'길이 한도에서 잘림 · ':'')+'다시 물어도 같음)',f:{id:f2.id,name:f2.name,size:f2.size},ms:j2.ms||0}; fix80(nv.exp,p2);   /* S8L1214 · CUT1215 */
     return {f:{id:f2.id,name:f2.name,size:f2.size},box:b,px:[Math.round(sw*sc),Math.round(sh*sc)],full:[W,H],v:p2.v,why:p2.why,read:p2.read,s80:p2.s80||null,ms:j2.ms||0,usage:j2.usage||null,first:{v:p.v,why:p.why}}; };
   if(window.LBL_T){ window.LBL_T.zoomAsk=zoomAsk; window.LBL_T.srvOne=function(x){ return srvOne(x); }; }   /* 시험용으로 꺼내 둠 */
   var srvOne=async function(x){ var ct=nowIso(), nv=Object.assign({},x.v,{st:'서버',ct:ct,srv:{by:(who()||{}).name||'',dev:ockDev(),at:ct}});
     await withO(x.key,nv); if(!(await upd(x.key,nv,{st:'대기'})))return false;   /* 그사이 일꾼(또는 다른 폰)이 가져감 · LBF1210: 그사이 이어진 찍은 원본(o)을 안 지우게 */
-    try{ var j=await gas({act:'ask',id:nv.f.id,q:nv.q}), p=parseAI(j.text); fix80(nv.exp,p);   /* S8L1214 */
+    try{ var ap=await askP(nv.f.id,nv.q), j=ap.j, p=ap.p; fix80(nv.exp,p);   /* S8L1214 · CUT1215 */
       var z=null; try{ z=await zoomAsk(x.key,nv,p); }catch(e){ z={err:String(e&&e.message||e).slice(0,150)}; console.error('LBF1210 라벨 확대',e); }
       var fv=p.v, fw=p.why, fr=p.read;   /* LBF1210: 확대가 맞음·다름이면 그것 · 확대도 못 정하면 첫 판정 · 처음 다름 → 확대 맞음이면 사람이 봄 */
       if(z&&z.v){ if(z.v==='same'&&p.v==='different'){ fv='cannot_tell'; fw='처음엔 다름 · 확대하면 맞음 — 사람이 봐 주세요: '+z.why; } else if(z.v!=='cannot_tell'||p.v==='cannot_tell'){ fv=z.v; fw='확대: '+z.why; fr=Object.assign({},z.read,{label_box:(p.read||{}).label_box}); } }
-      var fin=Object.assign({},nv,{st:'끝',v:fv,why:fw,read:fr,who:'서버',done:nowIso(),ms:(j.ms||0)+((z&&z.ms)||0),usage:j.usage||null,err:'',z:z}); var s8=(z&&z.v&&z.s80)||p.s80; if(s8)fin.s80=s8;   /* S8L1214 */
+      var fin=Object.assign({},nv,{st:'끝',v:fv,why:fw,read:fr,who:'서버',done:nowIso(),ms:(j.ms||0)+((z&&z.ms)||0),usage:j.usage||null,err:'',z:z}); var s8=(z&&z.v&&z.s80)||p.s80; if(s8)fin.s80=s8;   /* S8L1214 */ if(p.re)fin.re=p.re;   /* CUT1215 */
       await withO(x.key,fin); if(await upd(x.key,fin,{st:'서버',ct:ct})){ L.rec[nv.no]=fin; L.at[nv.no]=Date.now(); L.srvN++;
-        try{ await logAudit('라벨 대조 서버','송장 '+nv.no,'',fv+' · '+fw+(z?(z.v?' (확대함 · 처음 '+p.v+')':' (확대 안 함: '+(z.skip||z.err||'')+')'):'')+' · '+fin.ms+'ms · 기기 '+nv.srv.dev); }catch(e){} }
+        try{ await logAudit('라벨 대조 서버','송장 '+nv.no,'',fv+' · '+fw+(z?(z.v?' (확대함 · 처음 '+p.v+')':' (확대 안 함: '+(z.skip||z.err||'')+')'):'')+(p.re?' · AI 답 '+p.re+' → 다시 물음':'')+' · '+fin.ms+'ms · 기기 '+nv.srv.dev); }catch(e){} }   /* CUT1215 */
       L.srvErr=''; return true; }
     catch(e){ var m=String(e&&e.message||e).slice(0,150); L.srvErr=m; L.srvErrAt=Date.now();
       try{ await upd(x.key,Object.assign({},nv,{st:'대기',ct:'',err:'서버 실패: '+m}),{st:'서버',ct:ct}); }catch(e2){ console.error('LBL1210 서버 실패 되돌리기',e2); }
       try{ await logAudit('라벨 대조 서버 실패','송장 '+nv.no,'',m); }catch(e3){} return false; } };
   var tick=async function(){ if(L.srvBusy||!who()||document.visibilityState==='hidden')return; var c; try{ c=await cfg(); }catch(e){ return; } if(!c.url)return;
-    L.srvBusy=true; var sig=function(){ var a0=L.alive; return [L.wait,!!a0&&Date.now()-Date.parse(a0.at||0)<=120000,L.srvErr,L.srvN,(a0&&a0.warn)||''].join('|'); }, s0=sig(), moved=false;
+    L.srvBusy=true; L.srvT0=Date.now(); var sig=function(){ var a0=L.alive; return [L.wait,!!a0&&Date.now()-Date.parse(a0.at||0)<=120000,L.srvErr,L.srvN,(a0&&a0.warn)||''].join('|'); }, s0=sig(), moved=false;
     try{ var a=await sb.from('settings').select('value').eq('key',ALIVE).maybeSingle(); if(a&&a.error)throw new Error(a.error.message||String(a.error)); L.alive=(a&&a.data&&a.data.value)||null; L.aliveAt=Date.now();
       var p=await sb.from('settings').select('key,value').like('key',PRE+'%').in('value->>st',['대기','PC','서버']).limit(300); if(p&&p.error)throw new Error(p.error.message||String(p.error));
       var now=Date.now(), age=function(t){ return now-(Date.parse(t||'')||now); }, rows=((p&&p.data)||[]).map(function(x){ return {key:String(x.key),v:(x.value&&typeof x.value==='object')?x.value:{}}; });
