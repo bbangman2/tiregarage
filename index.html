@@ -30296,7 +30296,7 @@ function lzMore(k){ LZ[k]=lzSig(k); if(k==='om')omDrawBody(); else pmDrawBody();
 })();
 /* ▲AUK1202 */
 /* ▼VER1202 (12/2 호준님 "전부 다 테스트에") 지금 화면이 어느 판인지 방 목록 맨 아래에 보이고, 켜 둔 화면보다 새 판이 사이트에 올라오면 알려 줌(10분마다 + 화면으로 돌아올 때 · 파일 머리 정보만 물음) */
-var TG_BUILD='2026-12-16 VSG1216';
+var TG_BUILD='2026-12-16 RDQ1216';
 (function(){ if(window._verOn)return; window._verOn=1; var V={base:null,newer:false,busy:false,err:''}; window.TG_VER=V;
   var sigOf=async function(){ if(!/^https?:$/.test(location.protocol))return null; var r=await fetch(location.pathname+'?_v='+Date.now(),{method:'HEAD',cache:'no-store'}); if(!r||!r.ok)throw new Error('사이트 응답 '+(r?r.status:'없음'));
     var e=String(r.headers.get('etag')||''); if(e.slice(0,2)==='W/')e=e.slice(2); return e||null; };   /* (12/16 VSG1216) 내용 지문만 봄 — 「고친 때」·「길이」는 사이트가 내용은 그대로인데도 바꿔서 헛알림이 떴음(12/16 10시대 32번) · 3분 확인(jhVersionCheck)과 같은 기준 */
@@ -41032,6 +41032,134 @@ dlbDraw=function(lab,meta,sc){ if(DLN1215.off||!lab||!lab.snap||!lab.snap.pn)ret
   var a=Array.prototype.slice.call(arguments); a[0]=Object.assign({},lab,{snap:Object.assign({},lab.snap,{pn:p1})}); DLN1215.hit++;
   return DLN1215.drawOrig.apply(this,a); };
 /* ▲DLN1215 */
+/* ▼RDQ1216 (12/16 호준님 「재고방에 할인율탭에서 검색을 할 때 검색어가 내가 말한 것들이 적용이 안 된 것 같은데 · NPS 이건 엔프리즈S랑 동일하다 이런 식으로 내가 말했던 목록이 있지 않나」 → 「정본에바로」)
+   재고방 할인율 탭 검색에 사전 적용 · 모델명 사전을 검색에도.
+   ① 할인율 탭(최신·이월 = stkRateHit · 원가 층 = stkRateCostHit): 낱말이 글자 그대로 안 들어 있을 때만, 그 줄에 사전이 덧붙여 주는 「같은 말」 안에서 한 번 더 찾음.
+      지금 나오는 줄은 그대로 다 나오고 더 나오기만 함. 사전에 없는 낱말은 전과 똑같이 글자 그대로만(ct8r 로 CT8 이 나오지 않게 — 공통 규칙의 띄어쓰기 무시는 여기엔 안 씀).
+      사이즈·P수·코드 판정은 원래 함수 그대로(낱말만 뺀 검색어로 원래 함수를 다시 부름). 사전에서 브랜드 이름과 같은 말(hankook = 한국)은 원래 규칙대로 그 브랜드 줄만.
+   ② 모델명 사전(관리자 설정 🧩 · modelDict)의 별칭 묶음을 검색 사전(tgAliasHay)에 얹음 → 사전을 쓰는 모든 검색 칸에 같이.
+      숫자뿐인 별칭(51+ 등)은 뺌 · 「+」로 끝나는 코드(TA51+)는 글에 +가 있을 때만(TA51과 섞이지 않게) · 띄어쓰기는 상관없되 낱말 경계는 지킴(NPS 로 엔프리즈 SH9i 가 나오지 않게) ·
+      검색 사전이 덧붙인 말을 타고 넘어가지 않음(원래 글에 그 말이 있을 때만 — edge → 엣지 → TA91+ 로 번지지 않게) ·
+      저장된 사전을 못 읽어 프로그램 기본값 그대로일 땐 안 얹음(기본값에는 NPS가 슈프림 줄에 있음 — 11/19 호준님이 저장된 사전에서 고치신 것).
+   ③ 검색 칸 줄 아래에 「📖 사전: nps = …」 한 줄(왜 나왔는지 보이게 — 12/15 반품교환방 때와 같은 까닭).
+   · DB 쓰기·기록 없음 · 📖 검색 사전 창과 저장(TG_ALIAS)은 안 건드림 · 수량 할인 덩어리(RQT1204)가 잡아 둔 _rqtHit0 도 같이 바꿈(안 그러면 한 번 그린 뒤 풀림). */
+(function(){ if(window._rdq1216)return; window._rdq1216=true;
+  var ST={off:false, inHC:0, errs:{}};
+  function err(k,e){ if(ST.errs[k])return; ST.errs[k]=1; try{ console.error('RDQ1216 '+k,e); }catch(_e){} }
+  var low=function(s){ return String(s==null?'':s).toLowerCase(); };
+  var AN=/[0-9a-z]/, ANP=/[0-9a-z+]/;
+  /* 글 정리 — 검색 사전과 같되 + 는 남김(TA51 과 TA51+ 는 다른 상품) */
+  function pc(s){ return low(s).replace(/[^0-9a-z가-힣+]+/g,' ').replace(/ +/g,' ').trim(); }
+  function np(s){ return String(s).replace(/[+]/g,' ').replace(/ +/g,' ').trim(); }
+
+  /* ── ② 모델명 사전 묶음 ── */
+  var MD={src:null, built:false, G:[], idx:[], cache:new Map(), ref:null};
+  function mdCur(){ try{ return (typeof modelDict!=='undefined'&&Array.isArray(modelDict))?modelDict:null; }catch(e){ return null; } }
+  function mdIsDefault(d){ try{ return typeof MODEL_DICT_DEFAULT!=='undefined'&&JSON.stringify(d)===JSON.stringify(MODEL_DICT_DEFAULT); }catch(e){ return false; } }
+  function mdBuild(){ var d=mdCur(), G=[], idx=[];
+    if(d&&!mdIsDefault(d))d.forEach(function(x){ if(!x)return; var g=[];
+      [x.code].concat(Array.isArray(x.aliases)?x.aliases:[]).forEach(function(a){ var c=pc(a); if(!c||!/[a-z가-힣]/.test(c))return;   /* 숫자뿐인 별칭은 뺌 */
+        if(g.indexOf(c)<0)g.push(c); });
+      if(g.length>=2)G.push(g); });
+    G.forEach(function(g,gi){ g.forEach(function(sp){ idx.push({fc:sp.replace(/ /g,''),gi:gi}); }); });
+    MD.src=d; MD.built=true; MD.G=G; MD.idx=idx; MD.cache=new Map();
+    try{ _tgAliasCache=new Map(); }catch(e){}   /* 공통 규칙이 기억해 둔 글(usrHayC)도 새로 만들게 */
+  }
+  function mdFresh(){ if(!MD.built||MD.src!==mdCur())mdBuild(); }
+  /* 검색 사전이 이미 덧붙인 말(⟨ … ⟩)은 빼고 원래 글만 봄 */
+  function core(s){ s=String(s==null?'':s); var i=s.indexOf('⟨'); return i>=0?s.slice(0,i):s; }
+  /* 글을 정리해 두고(빈칸 뺀 글 cc · 빈칸 있는 글 c 에서의 자리 pos), 별칭이 낱말 경계에 맞게 들어 있는지 봄 — 띄어쓰기는 상관없음.
+     경계는 모델명 사전 원래 규칙과 같게: 앞이 영문·숫자면 다른 낱말의 일부 · 뒤가 영문·숫자·+ 면 다른 코드 */
+  function scan(text){ var c=' '+pc(core(text))+' ', cc='', pos=[]; for(var i=0;i<c.length;i++){ var ch=c.charAt(i); if(ch!==' '){ cc+=ch; pos.push(i); } } return {c:c,cc:cc,pos:pos}; }
+  function hitAt(S,fc){ var i=S.cc.indexOf(fc); while(i>=0){ if(!AN.test(S.c.charAt(S.pos[i]-1))&&!ANP.test(S.c.charAt(S.pos[i+fc.length-1]+1)))return true; i=S.cc.indexOf(fc,i+1); } return false; }
+  function mdGroups(text){ var gs=[]; if(!MD.idx.length)return gs; var S=scan(text); if(!S.cc)return gs; for(var i=0;i<MD.idx.length;i++){ var e=MD.idx[i]; if(gs.indexOf(e.gi)>=0)continue; if(hitAt(S,e.fc))gs.push(e.gi); } return gs; }
+  function formsOf(gs,keepPlus){ var out=[]; gs.forEach(function(gi){ MD.G[gi].forEach(function(sp){ var f=keepPlus?sp:np(sp); if(f&&out.indexOf(f)<0)out.push(f); }); }); return out.join(' '); }
+  function wrapHay(h0){ return function(h){ if(ST.off||ST.inHC)return h0(h);
+      try{ mdFresh(); }catch(e){ err('모델명 사전 읽기',e); }
+      var out=h0(h);
+      try{ if(!out||!MD.idx.length)return out;
+        if(MD.ref!==_tgAliasCache){ MD.cache=new Map(); MD.ref=_tgAliasCache; }
+        var k=String(h), v=MD.cache.get(k);
+        if(v===undefined){ var gs=mdGroups(k); v=gs.length?formsOf(gs):''; if(MD.cache.size>30000)MD.cache=new Map(); MD.cache.set(k,v); }
+        return v?out+' ⟨ '+v+' ⟩':out;
+      }catch(e){ err('사전 얹기',e); return out; } }; }
+  /* 공통 규칙(tgSearchHit)은 기호를 지운 글을 사전에 넘김 → 여기서는 원래 글로 묶음을 찾아 얹음(+ 로 끝나는 코드도 가려짐) */
+  function wrapHC(c0){ return function(hay){ if(ST.off)return c0(hay);
+      try{ mdFresh(); }catch(e){ err('모델명 사전 읽기',e); }
+      var c; ST.inHC++; try{ c=c0(hay); }finally{ ST.inHC--; }
+      try{ if(c&&!c._rdq){ c._rdq=1; if(MD.idx.length){ var gs=mdGroups(hay); if(gs.length)c.h=c.h+' ⟨ '+formsOf(gs)+' ⟩'; } }
+      }catch(e){ err('사전 얹기(공통 규칙)',e); } return c; }; }
+  /* 전체 검색이 서버에 물을 때 쓰는 「같은 말」 목록에도 */
+  function wrapAlts(a0){ return function(t){ var out=a0(t); if(ST.off)return out;
+      try{ mdFresh(); var q=pc(t);
+        if(q&&MD.G.length){ MD.G.forEach(function(g){ if(g.indexOf(q)<0)return; g.forEach(function(sp){ var f=np(sp); if(f&&out.indexOf(f)<0)out.push(f); }); }); if(out.length>12)out=out.slice(0,12); }
+      }catch(e){ err('같은 말 더하기',e); } return out; }; }
+
+  /* ── ① 할인율 탭 ── */
+  function hayRate(r){ return [r.sup,stkRateSupName(r.sup),r.sub,r.code,r.pattern_name,stkRateCond(r),r.dot_cond,r.apply_kind].join(' ').toLowerCase(); }   /* stkRateHit 과 같은 칸 */
+  function hayCost(r){ return [r.pattern,r.code,r.size,r.sup_src].join(' ').toLowerCase(); }                                                            /* stkRateCostHit 과 같은 칸 */
+  /* 사전에서 w 와 같은 묶음에 브랜드 이름이 있으면 그 이름(hankook → 한국 · 라우핀 → 라우펜) */
+  function altBrand(w){ try{ tgAliasReady(); var q=tgAliasCanon(w), i, j, g; if(!q)return '';
+      for(i=0;i<TG_ALIAS.length;i++){ g=TG_ALIAS[i]; if(g.indexOf(q)<0)continue; for(j=0;j<g.length;j++){ if(stkRateIsBrandWord(g[j]))return g[j]; } }
+      mdFresh(); var qp=pc(w);
+      for(i=0;i<MD.G.length;i++){ g=MD.G[i]; if(g.indexOf(qp)<0)continue; for(j=0;j<g.length;j++){ if(stkRateIsBrandWord(np(g[j])))return np(g[j]); } }
+    }catch(e){ err('브랜드 같은 말',e); } return ''; }
+  /* 그 줄에 사전이 덧붙여 주는 「같은 말」만(원래 글은 빼고) — 검색 사전(📖)이 붙이는 말 + 모델명 사전(🧩) 묶음 */
+  var BASEHAY=null, EXT=new Map(), EXTREF=null;
+  function extOf(text){ mdFresh(); if(EXTREF!==_tgAliasCache){ EXT=new Map(); EXTREF=_tgAliasCache; }
+    var v=EXT.get(text); if(v!==undefined)return v;
+    var b=BASEHAY(text), add=(b&&b.length>text.length&&b.indexOf(text)===0)?b.slice(text.length):'', gs=mdGroups(text);
+    v=low(add+(gs.length?' '+formsOf(gs,true):'')); if(EXT.size>30000)EXT=new Map(); EXT.set(text,v); return v; }
+  function mk(orig,hayOf,tag){ var f=function(r,q){ var a=orig(r,q); if(a||ST.off||!q)return a;
+      try{ var T=stkRateTokens(q); if(!T||!T.words||!T.words.length)return a;
+        var br=low(r&&r.brand), hay=hayOf(r), text=br+' '+hay, ext=null;
+        var ok=T.words.every(function(w){ if(stkRateIsBrandWord(w))return br===w; if(br.indexOf(w)>=0||hay.indexOf(w)>=0)return true;   /* 여기까지 원래 판정 그대로 */
+          var b=altBrand(w); if(b)return br===b;
+          if(ext===null)ext=extOf(text); if(!ext)return false; if(ext.indexOf(w)>=0)return true;
+          if(w.indexOf('+')>=0)return false;   /* + 가 든 낱말은 글자 그대로만(TA51+ ≠ TA51) */
+          var cw=tgAliasCanon(w); return !!cw&&cw!==w&&ext.indexOf(cw)>=0; });
+        if(!ok)return a;
+        var q2=((T.nums||[]).concat(T.codes||[]).join(' ')+(T.ply?' '+T.ply+'p':'')).trim();   /* 낱말만 뺀 검색어 — 사이즈·P수·코드는 원래 함수가 판정 */
+        return q2?orig(r,q2):true;
+      }catch(e){ err(tag,e); return a; } }; f._rdq=1; return f; }
+
+  /* ── ③ 왜 나왔는지 한 줄 ── */
+  function altsOf(w){ var out=[]; try{ var q=tgAliasCanon(w), qp=pc(w); if(!q)return out; tgAliasReady();
+      TG_ALIAS.forEach(function(g){ if(g.indexOf(q)<0)return; g.forEach(function(x){ if(x!==q&&out.indexOf(x)<0)out.push(x); }); });
+      mdFresh(); MD.G.forEach(function(g){ if(g.indexOf(qp)<0)return; g.forEach(function(x){ var f=np(x); if(x!==qp&&f!==q&&out.indexOf(f)<0)out.push(f); }); });
+    }catch(e){ err('같은 말 보기',e); } return out; }
+  function hint(){ try{ var inp=document.getElementById('stk-rateq'), cnt=document.getElementById('stk-rateCnt'); if(!inp||!cnt||!cnt.parentNode)return;
+      var el=document.getElementById('rdq-hint'), q=low(inp.value).trim(), parts=[];
+      if(q&&!ST.off){ var T=stkRateTokens(q); (T.words||[]).slice(0,4).forEach(function(w){ var a=altsOf(w); if(a.length)parts.push('「'+w+'」 = '+a.slice(0,6).join(' · ')+(a.length>6?' …':'')); }); }
+      if(!parts.length){ if(el&&el.parentNode)el.parentNode.removeChild(el); return; }
+      if(!el){ el=document.createElement('span'); el.id='rdq-hint'; el.style.cssText='flex-basis:100%;order:99;font-size:11px;color:#64748b;line-height:1.4'; el.title='검색 사전(📖)·모델명 사전(🧩)에 같은 말로 묶여 있어 같이 찾았어요'; }
+      if(el.parentNode!==cnt.parentNode)cnt.parentNode.appendChild(el);
+      el.textContent='📖 사전: '+parts.join(' / ');
+    }catch(e){ err('사전 한 줄',e); } }
+
+  function inst(){ if(window._rdq1216on)return true;
+    var need=['tgAliasHay','usrHayC','tgAliasAlts','tgAliasCanon','tgAliasReady','stkRateHit','stkRateCostHit','stkRateTokens','stkRateIsBrandWord','stkRateSupName','stkRateCond','stkRateRender','stkRateCostRender'];
+    for(var i=0;i<need.length;i++){ if(typeof window[need[i]]!=='function')return false; }
+    var hay0=tgAliasHay, hc0=usrHayC, al0=tgAliasAlts; BASEHAY=hay0;
+    tgAliasHay=wrapHay(hay0); usrHayC=wrapHC(hc0); tgAliasAlts=wrapAlts(al0);
+    var rq=(typeof _rqtHit0==='function');
+    var base=rq?_rqtHit0:stkRateHit, baseC=stkRateCostHit;
+    var W=mk(base,hayRate,'할인율 탭 찾기'), WC=mk(baseC,hayCost,'원가 층 찾기');
+    stkRateHit=W; if(rq)_rqtHit0=W;
+    stkRateCostHit=WC;
+    var rr0=stkRateRender, cr0=stkRateCostRender;
+    stkRateRender=function(){ var r=rr0.apply(this,arguments); hint(); return r; };
+    stkRateCostRender=function(){ var p=cr0.apply(this,arguments); try{ if(p&&typeof p.then==='function')p.then(hint,hint); else hint(); }catch(e){} return p; };
+    if(typeof mdictSave==='function'){ var ms0=mdictSave; mdictSave=function(){ var p=ms0.apply(this,arguments); MD.built=false; try{ if(p&&typeof p.then==='function')p.then(function(){ MD.built=false; },function(){ MD.built=false; }); }catch(e){} return p; }; }   /* 모델명 사전을 고치면 검색에도 바로 */
+    try{ _tgAliasCache=new Map(); }catch(e){}
+    window._rdq1216on=true;
+    window.TGRDQ={ st:ST, md:MD, base:{hay:hay0,hc:hc0,alts:al0,hit:base,cost:baseC}, hit:W, cost:WC, pc:pc, mdBuild:mdBuild, mdGroups:mdGroups, extOf:extOf, altsOf:altsOf, altBrand:altBrand, hint:hint,
+      setOff:function(v){ ST.off=!!v; MD.cache=new Map(); EXT=new Map(); try{ _tgAliasCache=new Map(); }catch(e){} } };
+    return true; }
+  function go(){ if(!inst())console.error('RDQ1216: 검색 함수를 못 찾아 사전을 잇지 못했어요 — 할인율 탭 검색은 전과 같아요'); }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',go); else go();
+})();
+/* ▲RDQ1216 */
 function jsrHas(v){ v=String(v||'').trim(); return v==='재고있음'||(/^\d+$/.test(v)&&+v>0); }
 /* ── 할인율 찾기: 한국 = ② 할인율마스터 한국본사전산 줄(M코드 > 사이즈 > 인치·P수·원산지 > 기본/계절/주문시기 · 수량 조건은 설명에만) · 넥센 = 기본DC가 기준 ── */
 function jsrRateOf(it){ if(!it.main2)return null;
