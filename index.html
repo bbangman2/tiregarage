@@ -41160,6 +41160,253 @@ dlbDraw=function(lab,meta,sc){ if(DLN1215.off||!lab||!lab.snap||!lab.snap.pn)ret
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',go); else go();
 })();
 /* ▲RDQ1216 */
+/* ▼SDX1216 (12/16 호준님 「오류가 행여나 생기면 그것도 표시해야」 · 「정본도 넣어주고 정본에서 나만 볼 수 있게 하자」) 재고 기록 대조 — 대표만 보임
+   무엇: 재고방 기록(사람이 한 일 · ping_logs)과 재고 줄 저장 자동 기록(서버에서 실제로 바뀐 수량 · audit_logs 의 ping_lots 줄)을 맞춰,
+         어긋난 곳을 재고방 탭 줄 아래 띠와 창으로 보여 줌. 수량은 고치지 않음(보여 주기만).
+   보는 것: ① 6초 안 묶음마다 「기록의 합 = 실제 변화의 합」 ② 재고 줄마다 자동 기록의 「전 → 후」가 이어지는지(끊기면 자동 기록 없이 바뀐 것)
+           ③ 마지막 자동 기록의 수량 = 지금 수량 ④ 자동 기록이 빠진 기록은 ②③으로 실제로 바뀌었는지 가림
+           ⑤ 그래도 남은 기록은, 그 상품의 재고 줄이 모두 앞뒤로 그대로였으면 「기록은 있는데 실제로는 안 바뀜」으로 보임
+   못 보는 것: 자동 기록이 한 번도 없던 재고 줄 · 상품 등록/삭제/합치기 묶음의 합(이어짐으로만 봄) · 「시작값」 칸
+   쓰는 것: 대표가 [확인함]을 누를 때 settings 표의 'sdx_ack' 한 칸, 창을 열 때 감사 기록 한 줄. 그 밖엔 읽기만.
+   대표가 아니면: 3초마다 이름만 견주고 끝(띠 없음 · 읽기 없음).
+   끄기 SDX1216.off=true · 빼기 sdx_apply.py undo test|prod (이 덩어리 하나뿐 · 다른 줄은 안 고침) */
+var SDX1216={off:false, ver:'1216a', GAP:6000, EVERY:900000, DAYS:7, FIRST:'2026-10-20T15:00:00Z', KEY:'sdx_ack', busy:false, lastRun:0, res:null, err:'', ackErr:'', days:7, ack:{}, ackLoaded:false, prog:'', names:{}, showAck:false, showInfo:false, timer:null};
+var SDX_MINUS={'출고':1,'주문출고':1,'장착출고':1,'편입취소':1}, SDX_PLUS={'재고편입':1,'재고복구':1,'출고취소':1}, SDX_SETV={'수량변경':1,'실사조정':1}, SDX_ZERO={}, SDX_OTHER={};
+['이동','분리','합치기','줄이동','배치','실물확인','실물확인 취소','정보수정','목표수량','할인율추가','할인율수정','할인율삭제','다운로드','계산식변경','권한변경','마감대조','내림'].forEach(function(k){ SDX_ZERO[k]=1; });
+['연식삭제','행삭제(편집모드)','상품삭제','상품추가','신규(편집모드)','일괄등록','상품합침','상품분리(일반표)','안전전환','업로드해제'].forEach(function(k){ SDX_OTHER[k]=1; });
+var SDX_ZERO2={'순서':1,'직배송 주소변경':1,'수량할인추가':1,'업로드잠금':1,'입고반품신청':1,'입고반품취소':1}, SDX_OTHER2={'상품분리(편집모드)':1};
+var SDX_NOTE=/(-?[0-9]+) *→ *(-?[0-9]+) *개/;
+function sdxIsBoss(){ try{ return !!(typeof me!=='undefined'&&me&&typeof ADMIN_NAME!=='undefined'&&me.name===ADMIN_NAME); }catch(e){ return false; } }
+function sdxEsc(s){ return String(s==null?'':s).split('&').join('&amp;').split('<').join('&lt;').split('>').join('&gt;').split('"').join('&quot;'); }
+function sdxSg(n){ n=Number(n)||0; return (n>0?'+':'')+n; }
+function sdxMs(s){ var m=/^([0-9]{4})-([0-9]{2})-([0-9]{2})[T ]([0-9]{2}):([0-9]{2}):([0-9]{2})([.][0-9]+)?(Z|[+-][0-9]{2}:?[0-9]{2})?/.exec(String(s||'')); if(!m)return 0;
+  var t=Date.UTC(+m[1],+m[2]-1,+m[3],+m[4],+m[5],+m[6])+(m[7]?parseFloat('0'+m[7])*1000:0);
+  if(m[8]&&m[8]!=='Z'){ var sg=(m[8].charAt(0)==='-')?-1:1, d=m[8].slice(1).split(':').join(''); t-=sg*((+d.slice(0,2))*60+(+d.slice(2,4)))*60000; }
+  return t; }
+function sdxKst(ms,sec){ try{ var s=new Date(ms+32400000).toISOString(); return s.slice(5,7)+'/'+s.slice(8,10)+' '+s.slice(11,sec?19:16); }catch(e){ return ''; } }
+function sdxAct(a){ return String(a||'').replace(/^[^가-힣A-Za-z]+/,'').trim(); }
+function sdxJ(v){ if(v==null||v==='')return null; if(typeof v==='object')return v; try{ return JSON.parse(v); }catch(e){ return undefined; } }
+function sdxExp(g,py){ var a=g.a, q=g.q; if(!py&&SDX_ZERO2[a])return 0; if(SDX_MINUS[a])return (q==null)?null:-q; if(SDX_PLUS[a])return (q==null)?null:q; if(SDX_SETV[a])return (g.x==null)?null:(g.y-g.x); if(SDX_ZERO[a])return 0; return null; }
+/* 합이 amount 인 묶음 고르기(많이 맞는 쪽 · 후보 10개까지) */
+function sdxPick(c,amount){ var n=Math.min(c.length,10), best=0, bc=0; for(var m=1;m<(1<<n);m++){ var s=0, k=0; for(var i=0;i<n;i++){ if(m&(1<<i)){ s+=c[i].dE; k++; } } if(s===amount&&k>bc){ best=m; bc=k; } }
+  if(!best)return null; return c.filter(function(x,i){ return i<n&&(best&(1<<i)); }); }
+/* 셈 — 넣는 것: 재고방 기록 줄 · 자동 기록 줄 · 지금 재고 줄.  opt.py=true 면 12/16 파이썬 대조와 똑같은 규칙(맞춰 보기용) */
+function sdxCompute(logs,auds,lots,opt){
+  opt=opt||{}; var GAP=SDX1216.GAP, py=!!opt.py, lastCut=(opt.lastCut==null)?Infinity:opt.lastCut, from=opt.from||0, asOf=opt.asOf||0;
+  var partial=(!py&&from>sdxMs(SDX1216.FIRST)+1000);
+  var st={logs:0,auds:0,nop:0,cl:0,prod:0,ok:0,zero:0,struct:0,unk:0,audOnly:0,audOnlyQ:0,noAud:0,diff:0,pair:0,leftAo:0,leftNa:0,lots:0,rows:0,brk:0,curOk:0,curDiff:0,curGone:0,badAud:0,head:0,tail:0};
+  var L=[], A=[];
+  (logs||[]).forEach(function(g){ var m=SDX_NOTE.exec(String(g.note||''));
+    L.push({id:g.id,t:sdxMs(g.ts),u:g.user_name||'',a:sdxAct(g.action),p:(g.product_id==null?null:String(g.product_id)),dot:g.dot||'',q:(typeof g.qty==='number')?g.qty:null,x:m?parseInt(m[1],10):null,y:m?parseInt(m[2],10):null,ch:g.channel||'',note:String(g.note||'')}); });
+  L.sort(function(a,b){ return (a.t-b.t)||((a.id>b.id)?1:((a.id<b.id)?-1:0)); }); st.logs=L.length;
+  var one=function(r,tab,kind,lot,bo,co,bad){ var bq=(bo&&bo.qty!=null)?bo.qty:null, cq=(co&&co.qty!=null)?co.qty:null;
+    var d=(kind==='추가')?(cq||0):((kind==='삭제')?-(bq||0):((cq!=null&&bq!=null)?(cq-bq):0)), hasq=!!(co&&('qty' in co)), pid=(bo&&bo.product_id)||(co&&co.product_id)||null;
+    return {id:r.id,t:sdxMs(r.at),w:r.who||'',room:String(r.room||''),tab:tab,kind:kind,lot:String(lot||''),p:(pid==null?null:String(pid)),bq:bq,cq:cq,d:d,hasq:hasq,multi:String(lot||'').indexOf(',')>=0,bad:!!bad,nob:(kind==='수정'&&hasq&&bq==null),hard:((kind==='수정'&&hasq&&bq==null)||(!!bad&&!(kind==='수정'&&co&&!hasq))),loc:(bo&&bo.loc)||(co&&co.loc)||'',dot:(bo&&bo.dot)||(co&&co.dot)||''}; };
+  (auds||[]).forEach(function(r){ var act=String(r.action||''), kind=(act.indexOf('추가')>=0)?'추가':((act.indexOf('삭제')>=0)?'삭제':'수정'), tab=(act.indexOf(' · ')>=0)?act.split(' · ')[0]:'';
+    var tg=String(r.target||''), k=tg.indexOf('#'), lot=(k>=0)?tg.slice(k+1):'';
+    var b=sdxJ(r.before_val), c=sdxJ(r.after_val); if(kind==='삭제'&&c===undefined)c=null; if(kind==='추가'&&b===undefined)b=null; /* 지운 줄의 「후」·새 줄의 「전」은 글자일 수 있음 — 셈에 안 씀 */
+    var bad=(b===undefined||c===undefined), ba=Array.isArray(b), ca=Array.isArray(c);
+    if(!py&&!bad&&(ba||ca)){ /* 여러 줄을 한 번에 쓴 자동 기록 → 줄마다 나눔 */
+      if(kind==='추가'&&ca){ c.forEach(function(e){ A.push(one(r,tab,kind,(e&&e.id)||'',null,e,false)); }); return; }
+      if(kind==='삭제'&&ba){ b.forEach(function(e){ A.push(one(r,tab,kind,(e&&e.id)||'',e,null,false)); }); return; }
+      if(kind==='수정'&&ba){ b.forEach(function(e){ var co=ca?(c.filter(function(x){ return x&&e&&String(x.id)===String(e.id); })[0]||null):c; A.push(one(r,tab,kind,(e&&e.id)||'',e,co,false)); }); return; }
+      A.push(one(r,tab,kind,lot,null,null,true)); return; }
+    var bo=(b&&typeof b==='object'&&!ba)?b:null, co2=(c&&typeof c==='object'&&!ca)?c:null;
+    A.push(one(r,tab,kind,lot,bo,co2,bad||ba||ca)); });
+  A.sort(function(a,b){ return a.t-b.t; }); st.auds=A.length;
+  /* ① 상품마다 6초 묶음 */
+  var ev=new Map(), push=function(p,e){ var a=ev.get(p); if(!a){ a=[]; ev.set(p,a); } a.push(e); };
+  var t0=py?(A.length?A[0].t-3000:0):from, t1=py?(A.length?A[A.length-1].t+3000:0):Infinity;
+  L.forEach(function(g){ if(!g.p){ st.nop++; return; } if(g.t>=t0&&g.t<=t1)push(g.p,{t:g.t,k:'L',o:g}); });
+  A.forEach(function(a){ if(a.p)push(a.p,{t:a.t,k:'A',o:a}); else st.badAud++; });
+  st.prod=ev.size; var F={audOnly:[],noAud:[],diff:[],unk:[]};
+  ev.forEach(function(es,p){ es.sort(function(a,b){ return a.t-b.t; }); var groups=[], cur=[es[0]];
+    for(var i=1;i<es.length;i++){ if(es[i].t-cur[cur.length-1].t<=GAP)cur.push(es[i]); else { groups.push(cur); cur=[es[i]]; } } groups.push(cur);
+    groups.forEach(function(gs){ var lg=[], au=[]; gs.forEach(function(e){ if(e.k==='L')lg.push(e.o); else au.push(e.o); });
+      if(!py){ if(from>sdxMs(SDX1216.FIRST)+1000&&gs[0].t<from+10000){ st.head++; return; } if(asOf&&gs[gs.length-1].t>asOf-15000){ st.tail++; return; } }
+      st.cl++; var dA=0, any=false, hard=false; au.forEach(function(a){ dA+=a.d; if(a.d!==0)any=true; if(a.hard)hard=true; });
+      if(!lg.length){ st.audOnly++; if(dA!==0)st.audOnlyQ++; F.audOnly.push({p:p,L:lg,A:au,dE:null,dA:dA,any:any,hard:hard}); return; }
+      var isO=false; lg.forEach(function(g){ if(SDX_OTHER[g.a]||(!py&&SDX_OTHER2[g.a]))isO=true; }); if(isO){ st.struct++; return; }
+      var xs=lg.map(function(g){ return sdxExp(g,py); }), nul=false, dE=0; xs.forEach(function(x){ if(x==null)nul=true; else dE+=x; });
+      if(nul||(!py&&hard)){ st.unk++; F.unk.push({p:p,L:lg,A:au,dE:null,dA:dA,why:nul?'동작 이름을 모르거나 수량이 없는 기록':'자동 기록이 잘렸거나 전 값이 없음'}); return; }
+      if(!au.length){ if(dE===0){ st.zero++; } else { st.noAud++; F.noAud.push({p:p,L:lg,A:au,dE:dE,dA:0}); } return; }
+      if(dE===dA)st.ok++; else { st.diff++; F.diff.push({p:p,L:lg,A:au,dE:dE,dA:dA}); } }); });
+  /* 상품 번호가 달라 못 만난 것을 「같은 사람 · 6초 안 · 같은 변화량」으로 다시 짝지음(상품 합치기 뒤) */
+  var ao=F.audOnly.filter(function(f){ return f.dA!==0; }), used={}, leftNa=[];
+  F.noAud.forEach(function(f){ var t=f.L[0].t, u=f.L[0].u, hit=-1; for(var i=0;i<ao.length;i++){ if(used[i])continue; var a=ao[i]; if(a.A[0].w===u&&Math.abs(a.A[0].t-t)<=6000&&a.dA===f.dE){ hit=i; break; } }
+    if(hit<0)leftNa.push(f); else { used[hit]=1; st.pair++; } });
+  var leftAo=ao.filter(function(a,i){ return !used[i]; });
+  if(!py)F.audOnly.forEach(function(f){ if(f.dA===0&&f.any)leftAo.push(f); });
+  st.leftAo=leftAo.length; st.leftNa=leftNa.length;
+  /* ② 재고 줄마다 「전 → 후」 이어짐 */
+  var by=new Map(); A.forEach(function(a){ if(a.multi||!a.lot)return; var x=by.get(a.lot); if(!x){ x=[]; by.set(a.lot,x); } x.push(a); });
+  st.lots=by.size; var brk=[];
+  by.forEach(function(rs,lot){ var prev=null, pa=null; rs.forEach(function(a){ st.rows++; var cb=(a.kind!=='추가')?a.bq:null;
+      if(prev!=null&&cb!=null&&prev!==cb)brk.push({lot:lot,a:a,prev:prev,cur:cb,pa:pa});
+      if(a.kind==='삭제')prev=null; else if(a.kind==='추가')prev=a.cq; else prev=a.hasq?a.cq:((a.bq!=null)?a.bq:prev);
+      pa=a; }); });
+  st.brk=brk.length;
+  /* ③ 마지막 자동 기록의 수량 = 지금 수량 */
+  var curs=[], gone=[], lmAll=null;
+  if(lots){ var lm=new Map(); lots.forEach(function(l){ lm.set(String(l.id),l); }); lmAll=lm;
+    by.forEach(function(rs,lot){ var last=null; rs.forEach(function(a){ if(a.t<=lastCut)last=a; }); if(!last)return; var l=lm.get(String(lot));
+      if(last.kind==='삭제'){ if(l){ st.curDiff++; curs.push({lot:lot,a:last,v:null,q:l.qty,l:l,del:true}); } else st.curOk++; return; }
+      var v=(last.kind==='추가'||last.hasq)?last.cq:last.bq;
+      if(!l){ st.curGone++; gone.push({lot:lot,a:last,v:v}); return; }
+      if(v==null)return;
+      if(l.qty===v)st.curOk++; else { st.curDiff++; curs.push({lot:lot,a:last,v:v,q:l.qty,l:l}); } }); }
+  /* ④ 자동 기록이 빠진 기록(leftNa)을 ②③의 끊김으로 설명해 봄 */
+  var U=new Map(); leftNa.forEach(function(f){ var a=U.get(f.p); if(!a){ a=[]; U.set(f.p,a); } a.push({f:f,t:f.L[0].t,dE:f.dE,used:false}); });
+  var ctxOf=function(p,a,b){ var o=[]; L.forEach(function(g){ if(g.p===p&&g.t>a&&g.t<=b&&o.length<8)o.push(g); }); return o; };
+  var finds=[], idsOf=function(ls){ return ls.slice(0,6).map(function(g){ return g.id; }).join('.'); };
+  var explain=function(ps,a,b,amount){ var c=[], seen={}; ps.forEach(function(p){ if(!p||seen[p])return; seen[p]=1; (U.get(p)||[]).forEach(function(x){ if(!x.used&&x.t>a&&x.t<=b)c.push(x); }); }); c.sort(function(x,y){ return x.t-y.t; }); if(!c.length)return null; var pk=sdxPick(c,amount); if(!pk)return null; pk.forEach(function(x){ x.used=true; }); return pk; };
+  brk.sort(function(x,y){ return x.a.t-y.a.t; });
+  var lotPid=function(lot){ var l=lmAll?lmAll.get(String(lot)):null; return (l&&l.product_id!=null)?String(l.product_id):null; };
+  brk.forEach(function(b){ var amt=b.cur-b.prev, p=b.a.p, pk=explain([b.a.p,b.pa.p,lotPid(b.lot)],b.pa.t-GAP,b.a.t+GAP,amt);
+    if(pk){ var ls=[]; pk.forEach(function(x){ ls=ls.concat(x.f.L); }); finds.push({key:'N'+idsOf(ls),sev:'Y',kind:'noaud_ok',title:'자동 기록이 빠짐 · 수량은 기록대로 바뀜',t:ls[0].t,who:ls[0].u,p:p,dot:ls[0].dot||b.a.dot,L:ls,A:[b.pa,b.a],
+        say:'재고방 기록('+sdxSg(amt)+'개)은 있는데 그 저장의 자동 기록이 없습니다. 앞뒤 자동 기록으로 보면 수량은 기록대로 '+b.prev+' → '+b.cur+'개로 바뀌었습니다.'}); }
+    else { var cx=p?ctxOf(p,b.pa.t+GAP,b.a.t-GAP):[]; finds.push({key:'B'+String(b.lot).slice(-8)+'.'+Math.round(b.a.t),sev:'R',kind:'gap',title:'자동 기록 없이 수량이 바뀜',t:b.a.t,who:'(모름)',p:p,dot:b.a.dot,L:cx,A:[b.pa,b.a],
+        say:sdxKst(b.pa.t)+' 과 '+sdxKst(b.a.t)+' 사이에 이 재고 줄이 '+b.prev+' → '+b.cur+'개('+sdxSg(amt)+')로 바뀌었는데, 그 변화를 남긴 자동 기록이 없습니다. '+(cx.length?'아래 「기록」은 그 사이 이 상품의 재고방 기록입니다(이 변화와 양이 맞는 것은 없음).':'그 사이 이 상품의 재고방 기록도 없습니다.')}); } });
+  curs.forEach(function(c){ var p=c.a.p||(c.l&&c.l.product_id!=null?String(c.l.product_id):null);
+    if(c.del){ finds.push({key:'C'+String(c.lot).slice(-8)+'.'+Math.round(c.a.t)+'.x',sev:'R',kind:'cur',title:'지워졌다고 남았는데 재고 줄이 있음',t:c.a.t,who:'(모름)',p:p,dot:c.a.dot,L:[],A:[c.a],say:'마지막 자동 기록은 「삭제」인데 지금 이 재고 줄이 '+c.q+'개로 있습니다.'}); return; }
+    var amt=c.q-c.v, pk=explain([c.a.p,lotPid(c.lot)],c.a.t-GAP,Infinity,amt), cx2=p?ctxOf(p,c.a.t+GAP,Infinity):[];
+    if(pk){ var ls=[]; pk.forEach(function(x){ ls=ls.concat(x.f.L); }); finds.push({key:'N'+idsOf(ls),sev:'Y',kind:'noaud_ok',title:'자동 기록이 빠짐 · 수량은 기록대로 바뀜',t:ls[0].t,who:ls[0].u,p:p,dot:ls[0].dot||c.a.dot,L:ls,A:[c.a],
+        say:'재고방 기록('+sdxSg(amt)+'개)은 있는데 그 저장의 자동 기록이 없습니다. 마지막 자동 기록 '+c.v+'개 → 지금 '+c.q+'개로, 수량은 기록대로 바뀌었습니다.'}); }
+    else finds.push({key:'C'+String(c.lot).slice(-8)+'.'+Math.round(c.a.t)+'.'+c.q,sev:'R',kind:'cur',title:'자동 기록 없이 수량이 바뀜',t:(c.l&&c.l.updated_at?sdxMs(c.l.updated_at):c.a.t),who:'(모름)',p:p,dot:c.a.dot,L:cx2,A:[c.a],
+        say:'마지막 자동 기록('+sdxKst(c.a.t)+')에는 '+c.v+'개였는데 지금은 '+c.q+'개('+sdxSg(amt)+')입니다. 그 변화를 남긴 자동 기록이 없습니다. '+(cx2.length?'아래 「기록」은 그 뒤 이 상품의 재고방 기록입니다(이 변화와 양이 맞는 것은 없음).':'그 뒤 이 상품의 재고방 기록도 없습니다.')+((c.l&&c.l.updated_at)?' 재고 줄이 마지막으로 바뀐 때: '+sdxKst(sdxMs(c.l.updated_at),true)+'.':'')}); });
+  var SDX_MV={'합치기':1,'상품합침':1,'이동':1,'분리':1,'연식삭제':1,'상품삭제':1,'행삭제(편집모드)':1};
+  gone.forEach(function(g){ if(!g.v)return; var cx3=g.a.p?ctxOf(g.a.p,g.a.t+GAP,Infinity):[], mv=cx3.some(function(x){ return !!SDX_MV[x.a]; }); finds.push({key:'G'+String(g.lot).slice(-8),sev:(mv?'I':'R'),kind:'gone',title:(mv?'자동 기록 없이 없어진 재고 줄(합치기·삭제 기록은 있음)':'자동 기록 없이 재고 줄이 없어짐'),t:g.a.t,who:'(모름)',p:g.a.p,dot:g.a.dot,L:cx3,A:[g.a],
+      say:'마지막 자동 기록('+sdxKst(g.a.t)+')에는 '+g.v+'개였는데 지금은 이 재고 줄이 없습니다. 지운 자동 기록은 없습니다. '+(mv?'그 뒤 이 상품에 합치기·삭제 기록이 있습니다(아래).':'그 뒤 이 상품에 합치기·삭제 기록도 없습니다.')}); });
+  F.diff.forEach(function(f){ finds.push({key:'D'+idsOf(f.L),sev:'R',kind:'diff',title:'기록과 실제가 다름',t:f.L[0].t,who:f.L[0].u,p:f.p,dot:f.L[0].dot,L:f.L,A:f.A,say:'재고방 기록의 합은 '+sdxSg(f.dE)+'개인데, 서버 수량은 '+sdxSg(f.dA)+'개 바뀌었습니다.'}); });
+  leftAo.forEach(function(f){ var a=f.A[0], z=(f.dA===0); finds.push({key:'A'+String(a.id).slice(0,8)+'.'+Math.round(a.t),sev:(z?'Y':'R'),kind:'nolog',title:(z?'재고방 기록 없이 수량이 바뀌었다가 돌아옴':'재고방 기록 없이 수량이 바뀜'),t:a.t,who:a.w,p:f.p,dot:a.dot,L:[],A:f.A,say:(z?'서버 수량이 바뀌었다가 6초 안에 제자리로 돌아왔는데(합 0 · 자동 기록은 있음) 재고방 기록이 없습니다.':'서버 수량이 '+sdxSg(f.dA)+'개 바뀌었는데(자동 기록은 있음) 재고방 기록이 없습니다.')}); });
+  var lotsByP=new Map(), audLotsByP=new Map(); if(lmAll)lmAll.forEach(function(l){ if(l.product_id==null)return; var p=String(l.product_id), a=lotsByP.get(p); if(!a){ a=[]; lotsByP.set(p,a); } a.push(l); });
+  by.forEach(function(rs,lot){ rs.forEach(function(a){ if(!a.p)return; var m=audLotsByP.get(a.p); if(!m){ m={}; audLotsByP.set(a.p,m); } m[lot]=1; }); });
+  var steady=function(p,t){ if(!lmAll||!opt.fullLots||!p)return 0; var ids={}; (lotsByP.get(p)||[]).forEach(function(l){ ids[String(l.id)]=1; }); var m=audLotsByP.get(p)||{}; Object.keys(m).forEach(function(k){ ids[k]=1; });
+    var ks=Object.keys(ids), n=0; if(!ks.length)return 0;
+    for(var i=0;i<ks.length;i++){ var rs=by.get(ks[i])||[], bf=null, af=null, mid=false; rs.forEach(function(a){ if(a.t<t-GAP)bf=a; else if(a.t>t+GAP){ if(!af)af=a; } else mid=true; });
+      if(mid||!bf)return 0; if(bf.kind==='삭제')continue; var v0=(bf.kind==='추가'||bf.hasq)?bf.cq:bf.bq, v1=null;
+      if(af){ if(af.kind==='추가')return 0; v1=af.bq; } else { var l=lmAll.get(ks[i]); if(!l)return 0; v1=l.qty; }
+      if(v0==null||v1==null||v0!==v1)return 0; n++; }
+    return n; };
+  U.forEach(function(arr){ arr.forEach(function(x){ if(x.used)return; var f=x.f, sn=steady(f.p,f.L[0].t);
+    if(sn>0){ finds.push({key:'N'+idsOf(f.L),sev:'R',kind:'nochange',title:'기록은 있는데 실제로는 안 바뀜',t:f.L[0].t,who:f.L[0].u,p:f.p,dot:f.L[0].dot,L:f.L,A:[],say:'재고방 기록('+sdxSg(f.dE)+'개)은 있는데, 이 상품의 재고 줄 '+sn+'개는 그 앞뒤로 수량이 그대로입니다(자동 기록으로 확인). 그 저장이 실제로는 안 된 것으로 보입니다(자동 기록이 한 번도 없던 재고 줄이 그사이 없어졌다면 다를 수 있음).'}); return; }
+    finds.push({key:'N'+idsOf(f.L),sev:'Y',kind:'noaud_unk',title:'자동 기록이 없음 · 실제로 바뀌었는지 모름',t:f.L[0].t,who:f.L[0].u,p:f.p,dot:f.L[0].dot,L:f.L,A:[],say:'재고방 기록('+sdxSg(f.dE)+'개)은 있는데 그 저장의 자동 기록이 없습니다. 실제로 수량이 바뀌었는지 확인할 자료가 없습니다.'+(partial?' 기간을 「전체」로 넓히면 가려질 수 있습니다.':'')}); }); });
+  F.unk.forEach(function(f){ var k=f.L.length?('U'+idsOf(f.L)):('U'+String(f.A[0].id).slice(0,8)); finds.push({key:k,sev:'I',kind:'unk',title:'셈할 수 없는 묶음',t:(f.L[0]||f.A[0]).t,who:(f.L[0]?f.L[0].u:f.A[0].w),p:f.p,dot:(f.L[0]?f.L[0].dot:f.A[0].dot),L:f.L,A:f.A,say:'이 묶음은 합을 견줄 수 없습니다 — '+f.why+'.'}); });
+  var hint=new Map(); L.forEach(function(g){ if(g.p&&g.note)hint.set(g.p,g.note); }); finds.forEach(function(f){ f.hint=(f.p&&hint.get(f.p))||''; });
+  finds.sort(function(a,b){ return b.t-a.t; });
+  return {st:st,finds:finds,nL:L.length,nA:A.length};
+}
+/* 읽기 */
+async function sdxPages(mk,size){ var out=[], from=0, tries=0; for(;;){ var q=null; try{ q=await mk(from,from+size-1); }catch(e){ q={error:e}; }
+    if(!q||q.error){ var em=String((q&&q.error&&q.error.message)||'읽기 실패'); if(tries<2){ tries++; await new Promise(function(r){ setTimeout(r,1500*tries); }); continue; } throw new Error(em); } tries=0; var d=q.data||[]; out=out.concat(d); if(d.length<size)break; from+=size; if(from>300000)throw new Error('줄이 너무 많아 멈춤'); } return out; }
+async function sdxFetch(fromMs,onProg,par){ var T0=Date.now(), days=[], STEP=86400000; for(var t=fromMs;t<T0+1000;t+=STEP)days.push([t,Math.min(t+STEP,T0+60000)]);
+  var auds=[], done=0, idx=0;
+  var worker=async function(){ while(idx<days.length){ var d=days[idx++];
+      var rows=await sdxPages(function(a,b){ return sb.from('audit_logs').select('id,who,room,action,target,before_val,after_val,at').gte('at',new Date(d[0]).toISOString()).lt('at',new Date(d[1]).toISOString()).like('action','%ping_lots%').order('at',{ascending:true}).order('id',{ascending:true}).range(a,b); },500);
+      auds=auds.concat(rows); done++; if(onProg)onProg('자동 기록 읽는 중 '+done+'/'+days.length+'일'); } };
+  var ws=[]; for(var w=0;w<Math.max(1,par||1);w++)ws.push(worker()); await Promise.all(ws);
+  if(onProg)onProg('재고방 기록 읽는 중');
+  var logs=await sdxPages(function(a,b){ return sb.from('ping_logs').select('id,ts,user_name,action,product_id,dot,qty,note,channel').gte('ts',new Date(fromMs-10000).toISOString()).order('id',{ascending:true}).range(a,b); },1000);
+  var ids={}; auds.forEach(function(r){ var tg=String(r.target||''), k=tg.indexOf('#'); if(k>=0){ var s=tg.slice(k+1); if(s&&s.indexOf(',')<0)ids[s]=1; } });
+  var idl=Object.keys(ids), lots=[]; if(onProg)onProg('지금 재고 줄 읽는 중');
+  for(var i=0;i<idl.length;i+=100){ var q=await sb.from('ping_lots').select('id,product_id,dot,qty,loc,updated_at').in('id',idl.slice(i,i+100)); if(!q||q.error)throw new Error((q&&q.error&&q.error.message)||'재고 줄 읽기 실패'); lots=lots.concat(q.data||[]); }
+  var have={}, pset={}; lots.forEach(function(l){ have[String(l.id)]=1; }); logs.forEach(function(g){ if(g.product_id!=null)pset[String(g.product_id)]=1; }); var pl=Object.keys(pset);
+  for(var j=0;j<pl.length;j+=100){ var q2=await sdxPages(function(a,b){ return sb.from('ping_lots').select('id,product_id,dot,qty,loc,updated_at').in('product_id',pl.slice(j,j+100)).order('id',{ascending:true}).range(a,b); },1000); q2.forEach(function(l){ if(!have[String(l.id)]){ have[String(l.id)]=1; lots.push(l); } }); if(onProg)onProg('지금 재고 줄 읽는 중 '+Math.min(j+100,pl.length)+'/'+pl.length); }
+  return {auds:auds,logs:logs,lots:lots,T0:T0}; }
+async function sdxNames(pids){ var need=[], seen={}; pids.forEach(function(p){ if(p&&!SDX1216.names[p]&&!seen[p]){ seen[p]=1; need.push(p); } });
+  for(var i=0;i<need.length;i+=100){ var q=await sb.from('ping_products').select('id,brand,name,size').in('id',need.slice(i,i+100)); if(q&&!q.error)(q.data||[]).forEach(function(x){ SDX1216.names[String(x.id)]=[x.brand,x.name,x.size].filter(Boolean).join(' '); }); } }
+async function sdxAckLoad(){ var r=await sb.from('settings').select('value').eq('key',SDX1216.KEY).maybeSingle(); if(r&&r.error)throw new Error(r.error.message||'읽기 실패');
+  var v=(r&&r.data)?r.data.value:null; if(typeof v==='string'){ try{ v=JSON.parse(v); }catch(e){ v=null; } } SDX1216.ack=(v&&typeof v==='object'&&!Array.isArray(v))?v:{}; SDX1216.ackLoaded=true; SDX1216.ackErr=''; }
+/* 확인함 · 확인 취소 — 저장 직전에 서버 것을 다시 읽어 그 한 건만 바꿈(다른 컴퓨터에서 누른 것을 덮지 않게) */
+async function sdxAckToggle(key){ if(!sdxIsBoss()||!key||SDX1216.acking)return; SDX1216.acking=true;
+  try{ await sdxAckLoad(); var on=!SDX1216.ack[key];
+    if(on){ var f=null; ((SDX1216.res&&SDX1216.res.finds)||[]).forEach(function(x){ if(x.key===key)f=x; }); SDX1216.ack[key]={by:me.name,at:new Date().toISOString(),what:f?(f.title+' · '+sdxKst(f.t)):''}; } else delete SDX1216.ack[key];
+    var ks=Object.keys(SDX1216.ack); if(ks.length>3000){ ks.sort(function(a,b){ return String(SDX1216.ack[a].at||'')<String(SDX1216.ack[b].at||'')?-1:1; }); ks.slice(0,ks.length-3000).forEach(function(k){ delete SDX1216.ack[k]; }); }
+    var r=await sb.from('settings').upsert({key:SDX1216.KEY,value:SDX1216.ack,updated_at:new Date().toISOString()},{onConflict:'key'}); if(r&&r.error)throw new Error(r.error.message||'저장 실패');
+  }catch(e){ SDX1216.ackErr='「확인함」 저장 실패: '+String((e&&e.message)||e).slice(0,120); try{ await sdxAckLoad(); }catch(_e){} }
+  SDX1216.acking=false; sdxPaint(); }
+async function sdxRun(days,manual){ if(SDX1216.busy||SDX1216.off||!sdxIsBoss())return; if(typeof sb==='undefined'||!sb)return;
+  SDX1216.busy=true; SDX1216.prog='읽는 중…'; SDX1216.days=days; sdxPaint();
+  try{ var first=sdxMs(SDX1216.FIRST), from=(days>0)?Math.max(first,Date.now()-days*86400000):first;
+    try{ await sdxAckLoad(); }catch(e){ SDX1216.ackErr='「확인함」 목록을 못 읽음: '+String((e&&e.message)||e).slice(0,100); }
+    var work=(async function(){ var d=await sdxFetch(from,function(t){ SDX1216.prog=t; sdxPaint(); },manual?2:1);
+      var res=sdxCompute(d.logs,d.auds,d.lots,{from:from,asOf:d.T0,fullLots:true});
+      /* 읽는 사이에 저장된 재고 줄은 이번엔 빼고 다음 번에 봄 */
+      if(res.finds.some(function(f){ return f.kind==='cur'; })){ var q=await sb.from('audit_logs').select('target,at').gte('at',new Date(d.T0-10000).toISOString()).like('action','%ping_lots%').limit(1000);
+        if(q&&!q.error){ var hot={}; (q.data||[]).forEach(function(x){ var tg=String(x.target||''), k=tg.indexOf('#'); if(k>=0)hot[tg.slice(k+1).slice(-8)]=1; }); res.finds=res.finds.filter(function(f){ return !(f.kind==='cur'&&hot[f.key.slice(1,9)]); }); } }
+      var ps=[]; res.finds.forEach(function(f){ if(f.p)ps.push(f.p); }); await sdxNames(ps);
+      res.days=days; res.from=from; res.at=Date.now(); return res; })();
+    var res2=await Promise.race([work,new Promise(function(_r,j){ setTimeout(function(){ j(new Error('3분 안에 다 못 읽었어요')); },180000); })]);
+    SDX1216.res=res2; SDX1216.err='';
+  }catch(e){ SDX1216.err=String((e&&e.message)||e).slice(0,160); }
+  SDX1216.busy=false; SDX1216.lastRun=Date.now(); SDX1216.prog=''; sdxPaint(); }
+/* 그리기 */
+function sdxCount(){ var r=SDX1216.res, o={r:0,y:0,i:0,a:0}; if(!r)return o; r.finds.forEach(function(f){ if(SDX1216.ack[f.key]){ o.a++; return; } if(f.sev==='R')o.r++; else if(f.sev==='Y')o.y++; else o.i++; }); return o; }
+function sdxSpan(r){ if(!r)return ''; return (r.days>0)?('최근 '+r.days+'일'):'10/21부터 전체'; }
+function sdxPaintBar(){ var bar=document.getElementById('sdx-bar'); if(!bar)return; var r=SDX1216.res, c=sdxCount(), h='', bg='#f9fafb', bd='#e5e7eb', fg='#4b5563';
+  if(r){ if(c.r>0){ bg='#fef2f2'; bd='#dc2626'; fg='#991b1b'; h='⚠ 기록과 실제 수량이 어긋난 곳 <b>'+c.r+'건</b>'+(c.y?' · 기록 빠짐 '+c.y+'건':''); }
+    else if(c.y>0){ bg='#fffbeb'; bd='#f59e0b'; fg='#92400e'; h='🧾 기록 대조 · 어긋난 곳 없음 · 기록 빠짐 <b>'+c.y+'건</b>'; }
+    else h='🧾 기록 대조 · 어긋난 곳 없음';
+    h+=' <span style="font-weight:600;opacity:.8">('+sdxEsc(sdxSpan(r))+' · '+sdxEsc(sdxKst(r.at).slice(6))+' 확인)</span>'; }
+  else if(SDX1216.err){ bg='#fef2f2'; bd='#dc2626'; fg='#991b1b'; h='⚠ 기록 대조를 못 했습니다 — '+sdxEsc(SDX1216.err); }
+  else h='🧾 기록 대조 · '+sdxEsc(SDX1216.prog||'곧 확인합니다');
+  if(r&&SDX1216.err)h+=' <span style="color:#b91c1c">· 방금 다시 읽기 실패: '+sdxEsc(SDX1216.err)+'</span>';
+  if(r&&SDX1216.busy)h+=' <span style="font-weight:600;opacity:.8">· '+sdxEsc(SDX1216.prog||'읽는 중…')+'</span>';
+  h='<span style="flex:1;min-width:0">'+h+' <span style="font-weight:600;opacity:.65">· 대표만 보임</span></span><button onclick="sdxOpen()" style="border:1px solid '+bd+';background:#fff;color:'+fg+';border-radius:6px;padding:3px 12px;font-weight:800;cursor:pointer;font-size:12.5px">열기</button>';
+  if(bar._h!==h){ bar._h=h; bar.innerHTML=h; } bar.style.background=bg; bar.style.borderColor=bd; bar.style.color=fg; }
+function sdxLine(tag,col,t){ return '<div style="display:flex;gap:6px;font-size:12.5px;line-height:1.5;margin-top:2px"><span style="flex:0 0 34px;color:'+col+';font-weight:800">'+tag+'</span><span style="flex:1;min-width:0;word-break:break-all">'+t+'</span></div>'; }
+function sdxItem(f){ var ack=SDX1216.ack[f.key], col=(f.sev==='R')?'#dc2626':((f.sev==='Y')?'#d97706':'#6b7280'), nm=(f.p&&SDX1216.names[f.p])||(f.p?('(지금은 없는 상품)'+(f.hint?' 기록의 글: '+String(f.hint).slice(0,60):'')):'(상품 번호 없음)');
+  var h='<div style="border:1px solid #e5e7eb;border-left:5px solid '+col+';border-radius:8px;padding:8px 10px;margin-top:8px;background:'+(ack?'#f9fafb':'#fff')+'">';
+  h+='<div style="display:flex;gap:8px;align-items:flex-start"><div style="flex:1;min-width:0"><div style="font-size:13.5px"><b style="color:'+col+'">'+sdxEsc(f.title)+'</b> <span style="color:#374151;font-weight:700">· '+sdxEsc(sdxKst(f.t))+' · '+sdxEsc(f.who)+'</span></div>';
+  h+='<div style="font-weight:800;font-size:14px;margin-top:2px">'+sdxEsc(nm)+(f.dot?' <span style="font-weight:600;color:#6b7280">· '+sdxEsc(f.dot)+'</span>':'')+'</div>';
+  h+='<div style="font-size:13px;margin-top:3px;color:#111827">'+sdxEsc(f.say)+'</div></div>';
+  h+='<button data-k="'+sdxEsc(f.key)+'" onclick="sdxAckToggle(this.getAttribute(&quot;data-k&quot;))" style="flex:0 0 auto;border:1px solid #d1d5db;background:'+(ack?'#fff':'#111827')+';color:'+(ack?'#374151':'#fff')+';border-radius:6px;padding:4px 10px;font-weight:800;cursor:pointer;font-size:12.5px">'+(ack?'확인 취소':'확인함')+'</button></div>';
+  if(ack)h+='<div style="font-size:11.5px;color:#6b7280;margin-top:2px">확인함 · '+sdxEsc(ack.by||'')+' · '+sdxEsc(ack.at?sdxKst(sdxMs(ack.at)):'')+'</div>';
+  (f.L||[]).forEach(function(g){ h+=sdxLine('기록','#1d4ed8',sdxEsc(sdxKst(g.t,true))+' · '+sdxEsc(g.u)+' · <b>'+sdxEsc(g.a)+(g.q!=null?' '+sdxEsc(g.q)+'개':'')+'</b>'+(g.x!=null?' 「'+g.x+'→'+g.y+'」':'')+(g.ch?' · '+sdxEsc(g.ch):'')+(g.note?' · <span style="color:#6b7280">'+sdxEsc(g.note.slice(0,70))+'</span>':'')); });
+  (f.A||[]).forEach(function(a){ h+=sdxLine('실제','#047857',sdxEsc(sdxKst(a.t,true))+' · '+sdxEsc(a.w)+' · '+sdxEsc(a.room)+(a.tab?'/'+sdxEsc(a.tab):'')+(a.loc?' · 자리 '+sdxEsc(a.loc):'')+' · <b>'+((a.kind==='추가')?('새 줄 '+sdxEsc(a.cq)+'개'):((a.kind==='삭제')?(sdxEsc(a.bq)+'개 줄 지움'):(a.hasq?(sdxEsc(a.bq)+' → '+sdxEsc(a.cq)+'개'):('수량 그대로('+sdxEsc(a.bq)+'개)'))))+'</b>'); });
+  return h+'</div>'; }
+function sdxPaintDlg(){ var el=document.getElementById('sdx-dlg'); if(!el)return; var r=SDX1216.res, c=sdxCount(), bt=function(d,t){ var on=(SDX1216.days===d); return '<button onclick="sdxRun('+d+',true)" '+(SDX1216.busy?'disabled ':'')+'style="border:1px solid '+(on?'#111827':'#d1d5db')+';background:'+(on?'#111827':'#fff')+';color:'+(on?'#fff':'#374151')+';border-radius:6px;padding:4px 10px;font-weight:800;cursor:pointer;font-size:12.5px">'+t+'</button>'; };
+  var h='<div style="display:flex;align-items:center;gap:8px"><div style="font-size:17px;font-weight:900;flex:1">🧾 재고 기록 대조 <span style="font-size:12px;color:#6b7280;font-weight:600">대표만 보임 · 보여 주기만 하고 수량은 안 고침</span></div><button onclick="sdxClose()" style="border:1px solid #d1d5db;background:#fff;border-radius:6px;padding:4px 12px;font-weight:800;cursor:pointer">닫기</button></div>';
+  h+='<div style="font-size:12.5px;color:#4b5563;margin-top:4px;line-height:1.5">재고방 기록(사람이 한 일)과, 재고 줄이 저장될 때마다 저절로 남는 자동 기록(서버에서 실제로 바뀐 수량)을 맞춰 봅니다. 자동 기록이 한 번도 없던 재고 줄과 「시작값」 칸은 못 봅니다.</div>';
+  h+='<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px">'+bt(7,'최근 7일')+bt(30,'최근 30일')+bt(0,'전체(10/21부터)')+'<span style="font-size:12.5px;color:#6b7280">'+(SDX1216.busy?sdxEsc(SDX1216.prog||'읽는 중…'):(r?(sdxEsc(sdxKst(r.at))+' 확인'):''))+'</span></div>';
+  if(SDX1216.err)h+='<div style="margin-top:8px;background:#fef2f2;border:1px solid #dc2626;color:#991b1b;border-radius:8px;padding:8px 10px;font-weight:800;font-size:13px">⚠ 읽지 못했습니다 — '+sdxEsc(SDX1216.err)+(r?' (아래는 앞서 읽은 결과입니다)':'')+'</div>';
+  if(SDX1216.ackErr)h+='<div style="margin-top:8px;background:#fef2f2;border:1px solid #dc2626;color:#991b1b;border-radius:8px;padding:8px 10px;font-weight:800;font-size:13px">⚠ '+sdxEsc(SDX1216.ackErr)+'</div>';
+  if(r){ var s=r.st;
+    h+='<div style="margin-top:8px;background:#f9fafb;border:1px solid #e5e7eb;border-radius:8px;padding:8px 10px;font-size:12.5px;line-height:1.6;color:#374151">'
+      +'<b>'+sdxEsc(sdxKst(r.from))+' ~ '+sdxEsc(sdxKst(r.at))+'</b> · 재고방 기록 '+s.logs+'줄 · 자동 기록 '+s.auds+'줄<br>'
+      +'묶음 '+s.cl+'개 가운데 <b>맞음 '+(s.ok+s.zero+s.pair)+'개</b>(수량 바뀜 '+(s.ok+s.pair)+' · 수량 안 바뀌는 일 '+s.zero+') · 등록·삭제·합치기 '+s.struct+'묶음(합은 안 보고 이어짐만 봄) · 재고 줄 '+s.lots+'개의 이어짐 확인'
+      +((s.head+s.tail)?'<br>기간 맨 앞·방금 저장 중인 묶음 '+(s.head+s.tail)+'개는 이번엔 빼고 다음에 봅니다.':'')+(s.badAud?'<br>상품을 알 수 없는 자동 기록 '+s.badAud+'줄(여러 줄을 한꺼번에 등록·수정한 것)은 견주지 못했습니다.':'')
+      +'<br><b style="color:#dc2626">어긋남 '+c.r+'건</b> · <b style="color:#d97706">기록 빠짐 '+c.y+'건</b> · 참고 '+c.i+'건 · 확인한 것 '+c.a+'건</div>';
+    var grp=function(sev){ return r.finds.filter(function(f){ return f.sev===sev&&!SDX1216.ack[f.key]; }); }, R=grp('R'), Y=grp('Y'), I=grp('I'), AK=r.finds.filter(function(f){ return !!SDX1216.ack[f.key]; });
+    var head=function(t,col){ return '<div style="margin-top:12px;font-weight:900;font-size:14px;color:'+col+'">'+t+'</div>'; };
+    h+=head('어긋남 '+R.length+'건','#dc2626'); if(!R.length)h+='<div style="font-size:13px;color:#6b7280;margin-top:4px">이 기간에는 없습니다.</div>'; R.forEach(function(f){ h+=sdxItem(f); });
+    h+=head('기록 빠짐 '+Y.length+'건 <span style="font-size:12px;font-weight:600;color:#6b7280">(자동 기록이나 재고방 기록 한쪽이 없음)</span>','#d97706'); if(!Y.length)h+='<div style="font-size:13px;color:#6b7280;margin-top:4px">이 기간에는 없습니다.</div>'; Y.forEach(function(f){ h+=sdxItem(f); });
+    h+='<div style="margin-top:12px"><button onclick="SDX1216.showInfo=!SDX1216.showInfo;sdxPaintDlg()" style="border:0;background:none;color:#374151;font-weight:900;font-size:14px;cursor:pointer;padding:0">'+(SDX1216.showInfo?'▾':'▸')+' 참고 '+I.length+'건 (셈할 수 없는 묶음 · 없어진 재고 줄)</button></div>'; if(SDX1216.showInfo)I.forEach(function(f){ h+=sdxItem(f); });
+    h+='<div style="margin-top:8px"><button onclick="SDX1216.showAck=!SDX1216.showAck;sdxPaintDlg()" style="border:0;background:none;color:#374151;font-weight:900;font-size:14px;cursor:pointer;padding:0">'+(SDX1216.showAck?'▾':'▸')+' 확인한 것 '+AK.length+'건</button></div>'; if(SDX1216.showAck)AK.forEach(function(f){ h+=sdxItem(f); });
+  } else if(!SDX1216.err)h+='<div style="margin-top:14px;font-size:13px;color:#6b7280">'+sdxEsc(SDX1216.prog||'읽는 중…')+'</div>';
+  var box=el.firstChild; if(box&&box._h!==h){ var sy=el.scrollTop; box._h=h; box.innerHTML=h; el.scrollTop=sy; } }
+function sdxPaint(){ try{ sdxPaintBar(); }catch(e){} try{ sdxPaintDlg(); }catch(e){} }
+function sdxOpen(){ if(!sdxIsBoss())return; var el=document.getElementById('sdx-dlg');
+  if(!el){ el=document.createElement('div'); el.id='sdx-dlg'; el.style.cssText='position:fixed;left:0;top:0;right:0;bottom:0;z-index:100001;background:rgba(15,23,42,.45);overflow:auto;padding:18px 10px;box-sizing:border-box';
+    var box=document.createElement('div'); box.style.cssText='background:#fff;border-radius:12px;max-width:980px;margin:0 auto;box-shadow:0 10px 40px rgba(0,0,0,.25);padding:14px 16px;box-sizing:border-box'; el.appendChild(box);
+    el.addEventListener('click',function(ev){ if(ev.target===el)sdxClose(); }); document.body.appendChild(el); }
+  sdxPaintDlg(); var r=SDX1216.res, c=sdxCount();
+  try{ logAudit('🧾 재고 기록 대조 창 열기',r?sdxSpan(r):'(아직 읽기 전)','',r?('어긋남 '+c.r+' · 기록 빠짐 '+c.y+' · 참고 '+c.i+' · 확인한 것 '+c.a):''); }catch(e){}
+  if(!r&&!SDX1216.busy)sdxRun(SDX1216.days,false); }
+function sdxClose(){ var el=document.getElementById('sdx-dlg'); if(el)el.remove(); }
+/* 3초마다: 대표가 재고방(창고 재고)을 보고 있을 때만 띠를 두고, 15분에 한 번 최근 7일을 스스로 봄 */
+function sdxTick(){ try{ if(SDX1216.off){ var b0=document.getElementById('sdx-bar'); if(b0)b0.style.display='none'; return; }
+    var bar=document.getElementById('sdx-bar'), sc=document.getElementById('stock-screen');
+    var vis=!!(sdxIsBoss()&&sc&&sc.style.display!=='none'&&sc.getClientRects().length>0&&(typeof STK_STORE==='undefined'||STK_STORE==='ping'));
+    if(!vis){ if(bar)bar.style.display='none'; if(!sdxIsBoss())sdxClose(); return; }
+    if(!bar){ var tabs=sc.querySelector('.stk-tabs'); if(!tabs)return; bar=document.createElement('div'); bar.id='sdx-bar';
+      bar.style.cssText='display:flex;gap:8px;align-items:center;margin:4px 8px 0;padding:5px 10px;border:1px solid #e5e7eb;border-radius:8px;font-size:12.5px;font-weight:800;line-height:1.4';
+      tabs.parentNode.insertBefore(bar,tabs.nextSibling); }
+    bar.style.display='flex'; sdxPaintBar();
+    if(!SDX1216.busy&&!document.hidden&&Date.now()-SDX1216.lastRun>SDX1216.EVERY&&!document.getElementById('sdx-dlg'))sdxRun(SDX1216.DAYS,false);
+  }catch(e){} }
+try{ if(!SDX1216.timer)SDX1216.timer=setInterval(sdxTick,3000); }catch(e){}
+/* ▲SDX1216 */
 function jsrHas(v){ v=String(v||'').trim(); return v==='재고있음'||(/^\d+$/.test(v)&&+v>0); }
 /* ── 할인율 찾기: 한국 = ② 할인율마스터 한국본사전산 줄(M코드 > 사이즈 > 인치·P수·원산지 > 기본/계절/주문시기 · 수량 조건은 설명에만) · 넥센 = 기본DC가 기준 ── */
 function jsrRateOf(it){ if(!it.main2)return null;
