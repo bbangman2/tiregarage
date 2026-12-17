@@ -30296,7 +30296,7 @@ function lzMore(k){ LZ[k]=lzSig(k); if(k==='om')omDrawBody(); else pmDrawBody();
 })();
 /* ▲AUK1202 */
 /* ▼VER1202 (12/2 호준님 "전부 다 테스트에") 지금 화면이 어느 판인지 방 목록 맨 아래에 보이고, 켜 둔 화면보다 새 판이 사이트에 올라오면 알려 줌(10분마다 + 화면으로 돌아올 때 · 파일 머리 정보만 물음) */
-var TG_BUILD='2026-12-16 STS1216';
+var TG_BUILD='2026-12-16 MDL1216';
 (function(){ if(window._verOn)return; window._verOn=1; var V={base:null,newer:false,busy:false,err:''}; window.TG_VER=V;
   var sigOf=async function(){ if(!/^https?:$/.test(location.protocol))return null; var r=await fetch(location.pathname+'?_v='+Date.now(),{method:'HEAD',cache:'no-store'}); if(!r||!r.ok)throw new Error('사이트 응답 '+(r?r.status:'없음'));
     var e=String(r.headers.get('etag')||''); if(e.slice(0,2)==='W/')e=e.slice(2); return e||null; };   /* (12/16 VSG1216) 내용 지문만 봄 — 「고친 때」·「길이」는 사이트가 내용은 그대로인데도 바꿔서 헛알림이 떴음(12/16 10시대 32번) · 3분 확인(jhVersionCheck)과 같은 기준 */
@@ -41503,6 +41503,68 @@ async function stsPollTick(force){
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',go); else go();
 })();
 /* ▲RDQ1216 */
+/* ▼MDL1216 (12/16 호준님 「할인율탭에서 검색하는거 왜안되냐 · 엔프리즈s · nps · N'PRIZ S 이게동일한거라고 · NP이게 N'PRIZ 엔프리즈 이거라고」)
+   🧩 모델명 사전을 켜질 때 읽기 — 어느 방에서 시작하든.
+   까닭: 모델명 사전(settings model_dict)은 입고방·직배송방·택배방을 열 때만 DB에서 읽어 옴(loadRecvKeywords). 시작 화면(📌)이 재고방인 창은 프로그램 기본값 그대로라
+        RDQ1216(사전을 검색에 얹기)이 안 먹음 → 할인율 탭 최신 층에서 nps 0줄 · 엔프리즈s 3줄 · N'PRIZ S 6줄(12/16 배포본과 같은 파일로 재현 · 입고방에 다녀오면 5·6·6줄).
+   ① DB 연결이 생기면 모델명 사전을 한 번 읽음(읽기 한 번 · 쓰기 없음). 못 읽으면 5초·15초·1분·5분 뒤 다시 + 할인율 탭 검색 칸 아래에 빨간 알림 한 줄과 [다시 읽기].
+   ② 읽기 전 · 못 읽었을 때 · DB에 저장된 사전이 없을 때(테스트 DB)는 프로그램 기본값에서 틀린 줄 하나만 바로잡은 사본을 씀:
+      NPS · NP S 는 슈프림이 아니라 엔프리즈S(11/19 호준님이 저장된 사전에서 고치신 것 · 12/4 「NP S = 엔프리즈 S」와 같게). 기본값 표(MODEL_DICT_DEFAULT) 자체는 안 바꿈.
+   · 사전 창·저장(mdictSave)·이름 바꾸기(jhNormModel)·입고방 등에서 읽는 원래 길(loadRecvKeywords)은 그대로.
+   · 사전 배열이 새것으로 바뀌면 RDQ1216이 스스로 다시 지음(MD.src!==modelDict). 끄기: 그 창 콘솔에서 TGMDL.off() (기본값으로 되돌리고 더 안 읽음 · 그 창만). */
+(function(){ if(window._mdl1216)return; window._mdl1216=true;
+  var ST={state:'wait', tries:0, err:'', src:'프로그램 기본값', busy:false, fixed:null, timer:0, lastTry:0, off:false};   /* wait → ok(저장된 사전) · none(DB에 없음) · fail(못 읽음) */
+  var WAITS=[5000,15000,60000,300000];
+  function cerr(k,e){ try{ console.error('MDL1216 '+k,e); }catch(_e){} }
+  function sameJ(a,b){ try{ return JSON.stringify(a)===JSON.stringify(b); }catch(e){ return false; } }
+  function cur(){ try{ return (typeof modelDict!=='undefined'&&Array.isArray(modelDict))?modelDict:null; }catch(e){ return null; } }
+  /* 아직 아무도 DB에서 읽어 넣지 않은 상태인가(프로그램 기본값 그대로이거나, 내가 바로잡아 둔 사본) */
+  function isBase(){ var d=cur(); if(!d)return false; if(ST.fixed&&d===ST.fixed)return true; try{ return sameJ(d,MODEL_DICT_DEFAULT); }catch(e){ return false; } }
+  /* ② 기본값에서 틀린 줄만 바로잡은 사본(기본값 표는 그대로 둠) — 바로잡을 줄이 없으면 null */
+  function mkFixed(){ try{ var up=function(s){ return String(s==null?'':s).toUpperCase().replace(/ +/g,' ').trim(); }, MOVE={'NPS':1,'NP S':1};
+      var d=JSON.parse(JSON.stringify(MODEL_DICT_DEFAULT)), moved=[], tgt=null;
+      d.forEach(function(x){ if(!x)return; if(up(x.code)==='엔프리즈S'){ tgt=x; return; } if(!Array.isArray(x.aliases))return;
+        var keep=[]; x.aliases.forEach(function(a){ if(MOVE[up(a)])moved.push(a); else keep.push(a); }); x.aliases=keep; });
+      if(!tgt||!moved.length)return null;
+      var have=(Array.isArray(tgt.aliases)?tgt.aliases:[]).slice(); moved.forEach(function(a){ if(have.map(up).indexOf(up(a))<0)have.push(a); }); tgt.aliases=have; return d;
+    }catch(e){ cerr('기본값 바로잡기',e); return null; } }
+  function applyFixed(){ try{ if(ST.off||!isBase())return; if(!ST.fixed)ST.fixed=mkFixed(); if(ST.fixed&&cur()!==ST.fixed){ modelDict=ST.fixed; ST.src='프로그램 기본값(NPS 줄 바로잡음)'; } }catch(e){ cerr('기본값 쓰기',e); } }
+  /* 할인율 탭이 떠 있고 검색어가 있으면 다시 그림(사전이 늦게 와도 결과가 바로 맞게) */
+  function refresh(){ try{ var p=document.getElementById('stk-pane4'), q=document.getElementById('stk-rateq');
+      if(p&&p.classList.contains('on')&&q&&String(q.value||'').trim()&&typeof STK_RATE!=='undefined'&&STK_RATE){
+        if(STK_RATE.layer==='cost'){ if(typeof stkRateCostRender==='function')stkRateCostRender(); }
+        else if(STK_RATE.rules&&typeof stkRateRender==='function')stkRateRender(); } }catch(e){ cerr('다시 그리기',e); }
+    note(); }
+  /* 못 읽었을 때만: 검색 칸 아래 빨간 한 줄 + 다시 읽기 */
+  function note(){ try{ var inp=document.getElementById('stk-rateq'), cnt=document.getElementById('stk-rateCnt'); if(!inp||!cnt||!cnt.parentNode)return;
+      var el=document.getElementById('mdl-note'), show=(!ST.off&&ST.state==='fail'&&!!String(inp.value||'').trim());
+      if(!show){ if(el&&el.parentNode)el.parentNode.removeChild(el); return; }
+      if(!el){ el=document.createElement('span'); el.id='mdl-note'; el.style.cssText='flex-basis:100%;order:98;font-size:11px;color:#b91c1c;font-weight:700;line-height:1.5';
+        el.appendChild(document.createTextNode('⚠ 🧩 모델명 사전을 못 읽어 왔어요 — 프로그램 기본값으로 찾는 중이라 줄임말 일부가 빠질 수 있어요 '));
+        var b=document.createElement('button'); b.type='button'; b.className='stk-ratebtn'; b.textContent='다시 읽기'; b.onclick=function(){ load(true); }; el.appendChild(b); }
+      if(el.parentNode!==cnt.parentNode)cnt.parentNode.appendChild(el);
+    }catch(e){ cerr('알림 줄',e); } }
+  /* ① DB에서 한 번 읽기 */
+  async function load(manual){ if(ST.off||ST.busy)return; var has=false; try{ has=(typeof sb!=='undefined'&&!!sb); }catch(e){} if(!has)return;
+    ST.busy=true; ST.tries++; ST.lastTry=Date.now(); clearTimeout(ST.timer);
+    try{ var r=await sb.from('settings').select('value').eq('key','model_dict').maybeSingle(); if(r&&r.error)throw r.error;
+      var v=(r&&r.data)?r.data.value:null;
+      if(Array.isArray(v)&&v.length){ if(isBase())modelDict=v; ST.state='ok'; ST.src='저장된 사전'; }
+      else { ST.state='none'; applyFixed(); }
+      ST.err=''; }
+    catch(e){ ST.state='fail'; ST.err=String((e&&e.message)||e).slice(0,80); cerr('모델명 사전 읽기 실패',e); applyFixed();
+      var w=WAITS[Math.min(ST.tries-1,WAITS.length-1)]; ST.timer=setTimeout(function mdl1216Retry(){ load(false); },w); }
+    finally{ ST.busy=false; }
+    refresh(); }
+  function go(){ applyFixed();
+    var n=0, t=setInterval(function mdl1216Tick(){ n++; var ready=false; try{ ready=(typeof sb!=='undefined'&&!!sb); }catch(e){}
+      if(ready){ clearInterval(t); load(false); } else if(n>600)clearInterval(t); },1000);
+    document.addEventListener('input',function(e){ try{ if(e.target&&e.target.id==='stk-rateq'){ if(!ST.off&&ST.state==='fail'&&!ST.busy&&Date.now()-ST.lastTry>10000)load(false); setTimeout(note,0); } }catch(_e){} },true); }
+  window.TGMDL={ st:ST, load:load, mkFixed:mkFixed, isBase:isBase, note:note,
+    off:function(){ ST.off=true; clearTimeout(ST.timer); try{ if(ST.fixed&&cur()===ST.fixed)modelDict=MODEL_DICT_DEFAULT.slice(); }catch(e){} note(); } };
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',go); else go();
+})();
+/* ▲MDL1216 */
 /* ▼SDX1216 (12/16 호준님 「오류가 행여나 생기면 그것도 표시해야」 · 「정본도 넣어주고 정본에서 나만 볼 수 있게 하자」) 재고 기록 대조 — 대표만 보임
    무엇: 재고방 기록(사람이 한 일 · ping_logs)과 재고 줄 저장 자동 기록(서버에서 실제로 바뀐 수량 · audit_logs 의 ping_lots 줄)을 맞춰,
          어긋난 곳을 재고방 탭 줄 아래 띠와 창으로 보여 줌. 수량은 고치지 않음(보여 주기만).
