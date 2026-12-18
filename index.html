@@ -26968,11 +26968,18 @@ function jhRsvSiblings(o){ var tel=String(o.tel||'').replace(/\D/g,'').slice(-8)
 /* ⑧ (10/30 17:00 호준님) [📅 기존 예약에 넣기]: 이미 잡힌 같은 손님 예약(전화 뒤 8자리·이름, 어제 이후)에 이 줄의 타이어를 덧붙임 — 예약 tire_spec·메모에 추가, 견적서 줄(저장돼 있으면) 추가, 이 줄은 '예약 완료'로 연결 */
 /* ▼RSA1113 (11/13 호준님 "내가 선택할 새도 없이 자동으로 들어가버렸네 — 내가 찾아서 넣는 게 맞지") 넣을 예약은 늘 직접 고름 — 같은 손님 예약이 위, 검색으로 다른 예약도 */
 function jhRsvPickAsk(cands,o,since){ if(!window._jhRPClose&&typeof qtPickClose==='function'){ window._jhRPClose=true; var _c=qtPickClose; qtPickClose=function(){ var S=window._jhRP; window._jhRP=null; var r=_c.apply(this,arguments); if(S)S.res(null); return r; }; }
-  return new Promise(function(res){ window._jhRP={res:res,cand:(cands||[]).map(function(r){return r.id;}),since:since}; var pt=document.querySelector('#qt-pick-modal .pt'); if(pt)pt.textContent='📅 어느 예약에 넣을까요? — '+(o.recv||'')+' 주문'; document.getElementById('qt-pick-body').innerHTML='<input id="jh-rp-q" placeholder="🔍 전화·차량번호·차명·타이어·메모·이름 (치면 지난 예약도 찾음)" oninput="jhRsvPickRender()" style="width:100%;height:36px;border:1.5px solid #ddd;border-radius:9px;padding:0 10px;font-size:13px;box-sizing:border-box;margin-bottom:8px"><div id="jh-rp-list" style="max-height:60dvh;overflow-y:auto"></div>'; jhRsvPickRender(); document.getElementById('qt-pick-modal').classList.add('on'); }); }
+  return new Promise(function(res){ window._jhRP={res:res,cand:(cands||[]).map(function(r){return r.id;}),since:since}; var pt=document.querySelector('#qt-pick-modal .pt'); if(pt)pt.textContent='📅 어느 예약에 넣을까요? — '+(o.recv||'')+' 주문'; document.getElementById('qt-pick-body').innerHTML='<input id="jh-rp-q" placeholder="🔍 전화·차량번호·차명·타이어·메모·이름 (치면 지난 예약도 찾음)" oninput="jhRsvPickRender()" style="width:100%;height:36px;border:1.5px solid #ddd;border-radius:9px;padding:0 10px;font-size:13px;box-sizing:border-box;margin-bottom:8px"><div id="jh-rp-list" style="max-height:60vh;overflow-y:auto"></div>'; jhRsvPickRender(); document.getElementById('qt-pick-modal').classList.add('on'); }); }
 function jhRsvPickRender(){ var S=window._jhRP, el=document.getElementById('jh-rp-list'); if(!S||!el)return; var q=((document.getElementById('jh-rp-q')||{}).value||'').trim().toLowerCase();
-  var list=(reservations||[]).filter(function(r){ return r&&r.status!=='취소'&&(!!q||!r.date_str||String(r.date_str)>=S.since); })   /* RSD1118 (11/18 호준님) 완료한 예약도 고를 수 있게 · 검색어를 치면 지난 날짜도 */ .filter(function(r){ if(!q)return true; return [r.phone,r.customer_tel,r.car_no,r.car_name,r.tire_spec,r.memo,r.customer_name].join(' ').toLowerCase().indexOf(q)>=0; });
+  /* RPM1218 (12/18 호준님 「기존예약중에서 어떤예약인지 알아보기가 쉽지가않다」 · 「메모내용도 검색이되면 되겠어」) 줄마다 예약 메모(예약장착방 달력에 보이는 글 · 메모가 없으면 견적서 줄)를 한 줄 더 보여 줌 · 찾기는 전처럼 글자 그대로 + 공통 검색 규칙(tgSearchHit — 띄어 쓴 낱말은 모두 들어 있으면 나옴) · 찾은 글자 칠함 · 고른 줄은 data-id 로 넘김 */
+  var NL=String.fromCharCode(10), CR=String.fromCharCode(13), LIM=140, toks=q?q.split(' ').filter(function(t){ return !!t; }):[];
+  var memoOf=function(r){ var m=String(r.memo==null?'':r.memo); if(!m.trim()&&typeof rsvQuoteLine==='function'){ try{ m=String(rsvQuoteLine(r)||''); }catch(e){ m=''; } } return m.split(CR).join('').split(NL).map(function(s){ return s.trim(); }).filter(function(s){ return !!s; }).join(' / '); };
+  var hit=function(h){ if(!q)return true; if(h.toLowerCase().indexOf(q)>=0)return true; if(typeof tgSearchHit==='function'){ try{ return tgSearchHit(h,q); }catch(e){ console.error('RPM1218 공통 검색 규칙 오류 — 글자 그대로만 찾음',e); } } return false; };   /* 전처럼 글자 그대로 들어 있으면 나오고 + 공통 규칙이 찾는 것(띄어 쓴 낱말 · 줄표 없는 전화 · 붙여 쓴 사이즈)도 */
+  var list=(reservations||[]).filter(function(r){ return r&&r.status!=='취소'&&(!!q||!r.date_str||String(r.date_str)>=S.since); })   /* RSD1118 (11/18 호준님) 완료한 예약도 고를 수 있게 · 검색어를 치면 지난 날짜도 */ .filter(function(r){ return hit([r.phone,r.customer_tel,r.car_no,r.car_name,r.tire_spec,memoOf(r),r.customer_name].join(' ')); });
   var isC=function(r){ return S.cand.indexOf(r.id)>=0; }; list.sort(function(a,b){ var ca=isC(a)?0:1, cb=isC(b)?0:1; if(ca!==cb)return ca-cb; return String((a.date_str||'9999')+(a.time_slot||'')).localeCompare(String((b.date_str||'9999')+(b.time_slot||''))); });
-  var h=''; list.slice(0,50).forEach(function(r){ var c=isC(r); h+='<button onclick="jhRsvPickDone(\''+r.id+'\')" style="display:block;width:100%;text-align:left;border:1.5px solid '+(c?'#67e8f9':'#e6e9ef')+';background:'+(c?'#ecfeff':'#fff')+';border-radius:9px;padding:8px 11px;margin-bottom:6px;cursor:pointer;font-size:13px;line-height:1.5">'+(c?'<span style="font-size:10px;font-weight:800;color:#0e7490;background:#cffafe;border-radius:5px;padding:1px 5px;margin-right:4px">같은 손님</span>':'')+(r.status==='완료'?'<span style="font-size:10px;font-weight:800;color:#166534;background:#dcfce7;border-radius:5px;padding:1px 5px;margin-right:4px">완료</span>':'')+esc((r.customer_name?r.customer_name+' · ':'')+qtRsvLabel(r))+'</button>'; });
+  var rng=function(raw){ var mk=[], low=raw.toLowerCase(); toks.forEach(function(t){ var d=t.replace(/[^0-9]/g,''); if(d&&d===t){ try{ var re=new RegExp('(^|[^0-9])('+(d.length<=3?d+')(?![0-9])':d.split('').join('[^0-9]*')+')'),'g'), m; while((m=re.exec(raw))){ var a=m.index+m[1].length, b=a+m[2].length; if(b>a)mk.push([a,b]); re.lastIndex=(b>m.index)?b:m.index+1; } }catch(e){} return; } var i=low.indexOf(t); while(i>=0){ mk.push([i,i+t.length]); i=low.indexOf(t,i+t.length); } }); mk.sort(function(x,y){ return x[0]-y[0]; }); return mk; };
+  var hi=function(raw){ raw=String(raw==null?'':raw); var mk=rng(raw); if(!mk.length)return esc(raw); var o='', p=0; mk.forEach(function(x){ if(x[1]<=p)return; var a=Math.max(x[0],p); o+=esc(raw.slice(p,a))+'<mark>'+esc(raw.slice(a,x[1]))+'</mark>'; p=x[1]; }); return o+esc(raw.slice(p)); };
+  var snip=function(f){ if(f.length<=LIM)return f; var mk=rng(f), p=mk.length?mk[0][0]:-1; if(p>LIM-30){ var st=Math.max(0,Math.min(p-40,f.length-LIM)); return '…'+f.slice(st,st+LIM)+(st+LIM<f.length?'…':''); } return f.slice(0,LIM)+'…'; };
+  var h=''; list.slice(0,50).forEach(function(r){ var c=isC(r), mm=memoOf(r); h+='<button data-id="'+esc(String(r.id))+'" onclick="jhRsvPickDone(this.dataset.id)" style="display:block;width:100%;text-align:left;border:1.5px solid '+(c?'#67e8f9':'#e6e9ef')+';background:'+(c?'#ecfeff':'#fff')+';border-radius:9px;padding:8px 11px;margin-bottom:6px;cursor:pointer;font-size:13px;line-height:1.5">'+(c?'<span style="font-size:10px;font-weight:800;color:#0e7490;background:#cffafe;border-radius:5px;padding:1px 5px;margin-right:4px">같은 손님</span>':'')+(r.status==='완료'?'<span style="font-size:10px;font-weight:800;color:#166534;background:#dcfce7;border-radius:5px;padding:1px 5px;margin-right:4px">완료</span>':'')+hi((r.customer_name?r.customer_name+' · ':'')+qtRsvLabel(r))+(mm?'<div class="jh-rp-memo" style="margin-top:3px;font-size:12px;color:#475569;line-height:1.45;word-break:break-all">📝 '+hi(snip(mm))+'</div>':'')+'</button>'; });
   if(!list.length)h='<div style="color:#999;padding:14px;text-align:center">맞는 예약이 없습니다</div>'; else if(list.length>50)h+='<div style="font-size:11px;color:#94a3b8;text-align:center;padding:4px">'+list.length+'건 중 50건만 표시 — 검색어로 좁히세요</div>';
   el.innerHTML=h; }
 function jhRsvPickDone(id){ var S=window._jhRP; window._jhRP=null; try{ document.getElementById('qt-pick-modal').classList.remove('on'); }catch(e){} if(S)S.res(id?((reservations||[]).find(function(r){return r.id===id;})||null):null); }
@@ -30296,7 +30303,7 @@ function lzMore(k){ LZ[k]=lzSig(k); if(k==='om')omDrawBody(); else pmDrawBody();
 })();
 /* ▲AUK1202 */
 /* ▼VER1202 (12/2 호준님 "전부 다 테스트에") 지금 화면이 어느 판인지 방 목록 맨 아래에 보이고, 켜 둔 화면보다 새 판이 사이트에 올라오면 알려 줌(10분마다 + 화면으로 돌아올 때 · 파일 머리 정보만 물음) */
-var TG_BUILD='2026-12-16 MDL1216';
+var TG_BUILD='2026-12-18 JSL1218';
 (function(){ if(window._verOn)return; window._verOn=1; var V={base:null,newer:false,busy:false,err:''}; window.TG_VER=V;
   var sigOf=async function(){ if(!/^https?:$/.test(location.protocol))return null; var r=await fetch(location.pathname+'?_v='+Date.now(),{method:'HEAD',cache:'no-store'}); if(!r||!r.ok)throw new Error('사이트 응답 '+(r?r.status:'없음'));
     var e=String(r.headers.get('etag')||''); if(e.slice(0,2)==='W/')e=e.slice(2); return e||null; };   /* (12/16 VSG1216) 내용 지문만 봄 — 「고친 때」·「길이」는 사이트가 내용은 그대로인데도 바꿔서 헛알림이 떴음(12/16 10시대 32번) · 3분 확인(jhVersionCheck)과 같은 기준 */
@@ -41568,6 +41575,85 @@ async function stsPollTick(force){
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',go); else go();
 })();
 /* ▲RDQ1216 */
+/* ▼JSL1218 (12/18 호준님 「재고방 전산재고방에서 이월재고 보다가 재고방 누르면 이렇게 뜨는데 이렇게 좀 안 할 수 없어? 이런 건 오류야」 · 「이월재고에서 지운 것도 또는 사용한 것도 확인 가능하게 출고기록 남게 해줘」 · 「전산재고방 이월재고탭에서 출고기록탭을 하나 만들어 달라는 거야 · 검색탭 재고표탭 사이에」)
+   ① 📋 출고기록 탭을 이월재고에서도 보이게 — 🔍 검색과 📊 재고표 사이. 원래 재고방 V2에 있던 탭을 이월재고에서만 숨겨 두었던 것을 풂(새 탭을 만들지 않음).
+      이월재고에서는 원래 관문 그대로 이월재고 기록 표(jsr_logs)를 읽음 — 재고방 V2 기록과 안 섞임. 지움(🗑 상품·연식 삭제) · 출고 · 수량 고침은 이미 거기에 남고 있었음(12/18 확인).
+      이월재고에서 처음 열 때 거름 칩은 「전체」(지운 것까지 보이게 — 「출고」 칩은 원래대로 출고·수량 고침만) · 칩과 기록 검색어는 재고방 V2와 따로 기억.
+      마지막으로 본 탭 기억에 출고기록도 넣음(전엔 검색·재고표만).
+   ② 이월재고를 누르자마자(표 확인 중) 다른 방을 누르면 이월재고 띠가 그 방 화면에 남던 것(12/18 정본 사본에서 재현) — 남으면 바로 걷어냄. 재고 화면이 아닌 방이면 재고 화면도 숨김.
+   ③ 이월재고 표를 읽는 도중에 방을 옮기면 읽어 온 이월재고 줄이 재고방 V2 화면에 들어갈 수 있던 것(코드상 가능) — 읽기가 끝났을 때 읽은 표와 지금 화면의 표가 다르면 버리고 다시 읽음.
+   ④ 검색 칸: 이월재고와 재고방 V2가 칸 하나를 같이 써서 이월재고에서 친 글자가 재고방 V2로 넘어가 「검색 결과 없음」이 되던 것(재현) — 화면마다 따로 기억.
+   DB에 쓰는 것 없음 · 원래 코드는 안 고침(감싸기만) · 끄기 TGJSL.setOff(true)(그 창에서만) */
+(function(){ if(window._jsl1218)return; window._jsl1218=true;
+  var JS='전산재고방';
+  var ST={off:false, errs:{}, fixed:0, hid:0, reload:0, depth:0, swapped:false, v2:{q:'',lq:'',lf:null}, jsr:{q:'',lq:'',lf:'전체'}};
+  function err(k,e){ if(ST.errs[k])return; ST.errs[k]=String(e&&e.message||e).slice(0,140); try{ console.error('JSL1218 '+k,e); }catch(_e){} }
+  function $i(id){ return document.getElementById(id); }
+  function roomName(){ try{ return (typeof curRoom!=='undefined'&&curRoom&&curRoom.name)||''; }catch(e){ return ''; } }
+  function inJsRoom(){ return roomName()===JS; }
+  function isStockRoom(){ try{ return ((ROOM_META[roomName()]||{}).mode==='stock'); }catch(e){ return false; } }
+  function jsrOn(){ return !!window.JSR_MANUAL&&inJsRoom(); }
+  function val(id){ var el=$i(id); return el?String(el.value||''):''; }
+  function setVal(id,v){ var el=$i(id); if(el&&el.value!==v)el.value=v; }
+  function getLF(){ try{ return (typeof stkLogFilter!=='undefined')?stkLogFilter:null; }catch(e){ return null; } }
+  function setLF(v){ try{ if(v&&typeof stkLogFilter!=='undefined')stkLogFilter=v; }catch(e){} }
+
+  /* ④ 화면마다 검색 글자·기록 칩 따로 — 이월재고로 들어갈 때 재고방 V2 것을 챙겨 두고, 나올 때 되돌림 */
+  function enter(){ if(ST.off||ST.swapped)return; ST.v2={q:val('stk-q'),lq:val('stk-logq'),lf:getLF()}; setVal('stk-q',ST.jsr.q||''); setVal('stk-logq',ST.jsr.lq||''); setLF(ST.jsr.lf||'전체'); ST.swapped=true; }
+  function leave(){ if(!ST.swapped)return; ST.jsr={q:val('stk-q'),lq:val('stk-logq'),lf:getLF()||'전체'}; setVal('stk-q',ST.v2.q||''); setVal('stk-logq',ST.v2.lq||''); if(ST.v2.lf)setLF(ST.v2.lf); ST.swapped=false; }
+
+  /* ② 전산재고방이 아닌데 이월재고 띠·표시가 남아 있으면 걷어냄 */
+  function stray(where){ if(ST.off)return false; try{
+      if(inJsRoom())return false;
+      var ss=$i('stock-screen'), bar=$i('jsr-manual-bar'), had=!!bar||!!(ss&&ss.classList.contains('jsr-manual'));
+      if(!had&&!window.JSR_MANUAL){ if(ST.swapped)leave(); return false; }
+      window.JSR_MANUAL=false; if(ss)ss.classList.remove('jsr-manual'); if(bar)bar.remove(); leave();
+      if(had){ ST.fixed++; ST.last=where+' · '+roomName(); }
+      if(ss&&!isStockRoom()&&ss.style.display!=='none'){ ss.style.display='none'; ST.hid++; }
+      return had;
+    }catch(e){ err('띠 걷기',e); return false; } }
+
+  /* ① 출고기록 탭 보이기(이월재고에서만 숨기던 규칙을 이 탭만 풂) */
+  function css(){ if($i('jsl1218-css'))return; var t0=document.querySelector('#stock-screen .stk-tab[data-stab="0"]'), d='block';
+    try{ if(t0){ var cd=getComputedStyle(t0).display; if(cd&&cd!=='none')d=cd; } }catch(e){}
+    var s=document.createElement('style'); s.id='jsl1218-css'; s.textContent='#stock-screen.jsr-manual .stk-tabs .stk-tab[data-stab="2"]{display:'+d+'!important}'; document.head.appendChild(s); }
+  function cssOff(v){ var s=$i('jsl1218-css'); if(s)s.disabled=!!v; }
+
+  function inst(){
+    var need=['jsrManualOpen','jsrManualExit','stkTab','stkLoad','selectRoom','stkTbl'], miss=need.filter(function(n){ return typeof window[n]!=='function'; });
+    if(miss.length){ err('설치',new Error('함수 없음: '+miss.join(','))); return false; }
+    css();
+    var open0=jsrManualOpen, exit0=jsrManualExit, tab0=stkTab, load0=stkLoad, sel0=selectRoom;
+    /* 이월재고 열기: 들어가기 전에 화면별 글자 바꿔 두고 · 끝난 뒤 방이 바뀌었으면 걷어냄 · 마지막 탭이 출고기록이면 그리로 */
+    jsrManualOpen=async function(){ if(ST.off)return open0.apply(this,arguments);
+      var want=''; try{ want=localStorage.getItem('jsr_manual_tab')||''; }catch(e){}
+      if(inJsRoom())enter();
+      var r; try{ r=await open0.apply(this,arguments); }
+      finally{ try{ if(!jsrOn()){ stray('이월재고 열기 끝'); leave(); } else if(want==='2'){ stkTab(2); } }catch(e){ err('열기 뒤',e); } }
+      return r; };
+    jsrManualExit=function(){ if(!ST.off){ try{ leave(); }catch(e){ err('나가기',e); } } return exit0.apply(this,arguments); };
+    /* 탭: 원래 jsrManualOpen이 띠를 붙이자마자 탭을 부름 → 그 자리에서 방이 바뀐 것을 알아채 걷어냄(화면에 그려지기 전) · 출고기록 탭도 기억 */
+    stkTab=function(i){ if(!ST.off){ try{ stray('탭'); if(jsrOn()&&i===2)localStorage.setItem('jsr_manual_tab','2'); }catch(e){ err('탭',e); } } return tab0.apply(this,arguments); };
+    /* ③ 읽기 시작과 끝의 표가 다르면(이월재고 ↔ 재고방 V2) 읽은 것을 버리고 지금 화면의 표로 다시 */
+    stkLoad=async function(){ if(ST.off)return load0.apply(this,arguments);
+      var t0=''; try{ t0=stkTbl('stock_lots'); }catch(e){}
+      var res=await load0.apply(this,arguments);
+      try{ var t1=stkTbl('stock_lots'), quiet=(typeof _stkQuiet!=='undefined'&&_stkQuiet>0);
+        if(t0&&t1&&t0!==t1&&(/^jsr_/.test(t0)||/^jsr_/.test(t1))&&!quiet&&ST.depth<2){
+          ST.reload++; ST.lastReload=t0+' → '+t1;
+          stkP=[]; try{ if(typeof _stkBulk==='object')Object.keys(_stkBulk).forEach(function(k){ delete _stkBulk[k]; }); }catch(e){} try{ stkLogRows=[]; }catch(e){}
+          ST.depth++; try{ res=await stkLoad.apply(this,arguments); } finally{ ST.depth--; }
+        } }catch(e){ err('다시 읽기',e); }
+      return res; };
+    /* 방 고르기가 끝난 뒤에도 한 번 더 */
+    selectRoom=async function(){ var r=await sel0.apply(this,arguments); if(!ST.off){ try{ stray('방 고르기'); }catch(e){ err('방 고르기',e); } } return r; };
+    window.TGJSL={st:ST, stray:stray, enter:enter, leave:leave, base:{open:open0,exit:exit0,tab:tab0,load:load0,sel:sel0},
+      setOff:function(v){ ST.off=!!v; cssOff(ST.off); if(ST.off&&ST.swapped)leave(); } };
+    window._jsl1218on=true; return true; }
+  function go(){ var n=0; (function tryI(){ if(inst())return; if(++n<20)setTimeout(tryI,500); else console.error('JSL1218: 함수를 못 찾아 이월재고 출고기록 탭·띠 정리를 못 붙였어요 — 화면은 전과 같아요'); })(); }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',go); else go();
+})();
+/* ▲JSL1218 */
 /* ▼MDL1216 (12/16 호준님 「할인율탭에서 검색하는거 왜안되냐 · 엔프리즈s · nps · N'PRIZ S 이게동일한거라고 · NP이게 N'PRIZ 엔프리즈 이거라고」)
    🧩 모델명 사전을 켜질 때 읽기 — 어느 방에서 시작하든.
    까닭: 모델명 사전(settings model_dict)은 입고방·직배송방·택배방을 열 때만 DB에서 읽어 옴(loadRecvKeywords). 시작 화면(📌)이 재고방인 창은 프로그램 기본값 그대로라
