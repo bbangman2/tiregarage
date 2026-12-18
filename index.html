@@ -39806,6 +39806,71 @@ function vrtItemBadge(it){ if(!it||it.id==null)return ''; try{ vrtLazy(); }catch
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',go); else go();
 })();
 /* ▲KCX1210 */
+/* ▼KDS1217 경동택배방 — 칩을 누르면 그 칩만 · 날짜 앞뒤 화살표 (12/17 호준님 「칩을누르면 반영좀 제대로하자 뭐눌렀다가 다른거눌러야하고 전체눌렀다가 눌러야하고 … 칩누르면 그게딱보이게해달라고」
+   · 「날짜를 어제 오늘 7일 30일 3개월 6개월 전체 이거좋아 좋은데 화살표로 앞날짜로 되돌아가게할수있어야지 그거기준은 기준이고 어제에서 그저께로가든 오늘에서 어제로가든 그뒤로 계속 더넘어가든 … 경동택배방에서 이것들이 꼭필요해」)
+   ① 재현(정본 파일 그대로 · 12/17 · 7일 415건 · 출고찍기_OCK1207 kds_asis.js): 「전체」에서 칩 하나 = 칩 숫자와 목록이 같음(전부).
+      다른 칩(예: 배송완료)이 켜진 채 누르면 둘 다 켜지고 겹치는 것만 보임(경동 N 320 → 279 · 사진 Y 316 → 275 …) → 「전체」를 먼저 눌러야 그 칩만 보였음.
+      고침: 칩을 누르면 켜져 있던 다른 칩(모든 묶음)이 풀리고 그 칩만 켜짐 → 목록 = 그 칩 숫자 · 하나만 켜진 칩을 다시 누르면 풀림(전체) · 누른 뒤 목록은 맨 위부터.
+      여러 개 같이 보기(전 동작)는 PC에서 Ctrl 또는 Shift 를 누른 채 칩 — 그때는 KCX1210 규칙 그대로. 찾기 칸 글자 · 「미출력만 보기」는 전처럼 같이 걸림(안 건드림).
+   ② 기간 단추 줄 [전체] 바로 뒤 ◀ 날짜 ▶ : 지금 보는 기간 길이만큼 앞·뒤로(오늘·어제·하루 = 하루씩 · 7일 = 7일씩 · 30일 = 30일씩 …) · 오늘보다 뒤로는 안 감 · 「전체」에서는 못 누름.
+      옮긴 기간이 단추와 똑같으면(오늘 · 어제 · 오늘까지 7일 …) 그 단추가 켜짐 · 화살표로 간 날짜는 「마지막에 누른 단추」로 기억하지 않음(방을 다시 열면 전처럼 마지막 단추).
+      위 날짜 칸으로 고른 날짜·범위에서도 같은 길이로 넘어감.
+   되돌리기: py -I -X utf8 kds1217_적용.py undo test|prod (도구·덩어리 = 클로드_임시작업 20261204_송장확인검토_5abebcfc 출고찍기_OCK1207) */
+(function(){ if(window._kds1217)return; window._kds1217=true;
+  var lack=['kdSetChip','kdRender','kdPeriodHtml','kdSetRange','getSelectedRange','getTodayISO'].filter(function(n){ return typeof window[n]!=='function'; });
+  if(lack.length){ console.error('KDS1217: 경동택배방 함수('+lack.join(' · ')+')를 못 찾아 아무것도 안 바꿈'); return; }
+  var say=function(m){ try{ if(typeof stkToast==='function')stkToast(m); }catch(e){} };
+  /* ── ① 칩을 누르면 그 칩만 ── */
+  var GR=['st','acct','ch','pr','x'];
+  var onCount=function(){ var n=0; GR.forEach(function(k){ var G=KD_CHIPS[k]||{}; Object.keys(G).forEach(function(v){ if(G[v])n++; }); }); return n; };
+  var toTop=function(){ try{ var el=document.getElementById('kd-list'); if(el)el.scrollTop=0; }catch(e){} };
+  var osc=kdSetChip; kdSetChip=function(g,v){ var off=false, many=false;
+    try{ var ev=window.event; many=!!(ev&&ev.type==='click'&&(ev.ctrlKey||ev.metaKey||ev.shiftKey)); }catch(e){}
+    try{ if(g!=='all'&&!many&&typeof KD_CHIPS!=='undefined'&&KD_CHIPS){
+        if(((KD_CHIPS[g]||{})[v])&&onCount()===1)off=true;   /* 하나만 켜진 그 칩을 다시 누름 = 풀기(전체) */
+        else GR.forEach(function(k){ KD_CHIPS[k]={}; }); } }   /* 다른 칩은 전부 풀고 → 아래에서 이 칩만 켜짐 */
+    catch(e){ console.error('KDS1217 칩 하나만',e); }
+    var r=off?osc.call(this,'all'):osc.apply(this,arguments); toTop(); return r; };
+  window.kdSetChip=kdSetChip;
+  /* ── ② 날짜 앞뒤 화살표 ── */
+  var WK=['일','월','화','수','목','금','토'];
+  var pad=function(n){ return (n<10?'0':'')+n; };
+  var D=function(iso){ var a=String(iso||'').split('-'); return new Date(Number(a[0]),(Number(a[1])||1)-1,Number(a[2])||1,12,0,0); };   /* 정오 기준 — 하루 밀림 없이 */
+  var I=function(d){ return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()); };
+  var add=function(iso,n){ var d=D(iso); d.setDate(d.getDate()+n); return I(d); };
+  var gap=function(a,b){ return Math.round((D(b).getTime()-D(a).getTime())/86400000); };
+  var isDay=function(iso){ return /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(String(iso||'')); };
+  var cur=function(){ var t0=getTodayISO(), s=getSelectedRange()||{}, f=isDay(s.from)?s.from:t0, rm=false; try{ rm=!!rangeMode; }catch(e){}
+    var t=(rm&&isDay(s.to))?s.to:f; if(t<f)t=f;
+    return {f:f,t:t,n:gap(f,t)+1,t0:t0,all:(kdPeriodKey==='all'||f<='2000-01-01')}; };
+  var keyFor=function(f,t,t0){ if(f===t)return f===t0?'today':(f===add(t0,-1)?'yest':''); if(t!==t0)return ''; return ({7:'7',30:'30',90:'90',180:'180'})[gap(f,t)+1]||''; };
+  var next=function(c,dir){ var nf=add(c.f,dir*c.n), nt=add(c.t,dir*c.n); if(dir>0&&nt>c.t0){ nt=c.t0; nf=add(c.t0,-(c.n-1)); } return {f:nf,t:nt}; };
+  var one=function(iso,yr){ var d=D(iso); return (yr?String(d.getFullYear()).slice(2)+'/':'')+(d.getMonth()+1)+'/'+d.getDate()+'('+WK[d.getDay()]+')'; };
+  var label=function(c){ if(c.all)return '전체 기간'; var y=c.t0.slice(0,4), yr=(c.f.slice(0,4)!==y||c.t.slice(0,4)!==y); return c.f===c.t?one(c.f,yr):(one(c.f,yr)+' ~ '+one(c.t,yr)); };
+  var unit=function(c){ return c.n===1?'하루씩':(c.n+'일씩'); };
+  window.kdsStep=function(dir){ try{ var c=cur(); if(c.all)return; var x=next(c,dir<0?-1:1); if(x.f===c.f&&x.t===c.t)return;
+      kdPeriodKey=keyFor(x.f,x.t,c.t0); kdSetRange(x.f,x.t); }
+    catch(e){ console.error('KDS1217 날짜 넘기기',e); say('날짜를 못 넘겼어요: '+String((e&&e.message)||e)); } };
+  try{ var st=document.createElement('style'); st.id='kds1217-css';
+    st.textContent='#kd-period button.kds-arw{padding:4px 12px;border-color:#1d4ed8;color:#1d4ed8;background:#eff6ff;font-size:13px}'
+      +'#kd-period .kds-nav{display:inline-flex;align-items:center;gap:4px;margin-left:8px;white-space:nowrap}'
+      +'#kd-period button.kds-arw:disabled{opacity:.3;cursor:default}'
+      +'#kd-period .kds-lab{align-self:center;font-size:12.5px;font-weight:900;color:#0f172a;padding:0 3px;white-space:nowrap}';
+    document.head.appendChild(st); }catch(e){}
+  var oph=kdPeriodHtml; kdPeriodHtml=function(){ var h=String(oph.apply(this,arguments)||'');
+    try{ var c=cur(), noNext=c.all||c.t>=c.t0;
+      var B='<span class="kds-nav"><button class="kds-arw kds-prev" onclick="kdsStep(-1)"'+(c.all?' disabled':'')+' title="'+(c.all?'「전체」에서는 넘길 날짜가 없어요':'앞 날짜로 — '+unit(c))+'">◀</button>'
+        +'<span class="kds-lab" title="지금 보는 날짜">'+esc(label(c))+'</span>'
+        +'<button class="kds-arw kds-next" onclick="kdsStep(1)"'+(noNext?' disabled':'')+' title="'+(c.all?'「전체」에서는 넘길 날짜가 없어요':(noNext?'오늘까지 보고 있어요':'뒤 날짜로 — '+unit(c)))+'">▶</button></span>';
+      var key='>전체</button>', i=h.indexOf(key);
+      if(i<0)console.error('KDS1217: 기간 단추 [전체]를 못 찾아 화살표를 줄 맨 앞에 둠');
+      h=(i>=0)?(h.slice(0,i+key.length)+B+h.slice(i+key.length)):(B+h); }
+    catch(e){ console.error('KDS1217 날짜 화살표',e); }
+    return h; };
+  window.kdPeriodHtml=kdPeriodHtml;
+  window.KDS1217={cur:cur,keyFor:keyFor,next:next,label:label,add:add,gap:gap};   /* 시험용 */
+})();
+/* ▲KDS1217 */
 /* ▼DLB1210 (12/10 호준님 「직배송으로나가는타이어들도 출력을하고싶은데 마치 선택해서 라벨인쇄를한것처럼 · 직배송에서만」 · 「타이어마다일수도있는데 묶는경우는 그럴필요가없으니까」) 직배송 스티커
    · 직배송방(대기 탭 · 호차 탭)에서만 카드를 골라 경동 송장 라벨기(빅솔론)로 뽑음 — 기본 타이어마다 한 장, 묶음은 장 수를 줄임
    · 요청 = 설정 표 dlv_label_job:번호 (경동 kd_label_job: 과 이름표가 달라 옛 판 라벨기 창은 아예 안 봄)
