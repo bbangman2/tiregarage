@@ -27430,6 +27430,83 @@ function ahWbFromNote(o){ var m=String((o&&o.use_note)||'').match(/시트송장:
 /* 담당(입고방 👤 시트 담당)에 오토하이브 칸 · 자동 동기화 배지에 포함 */
 (function(){ if(window._ahOwnerWrapped||typeof jhInbOwnerPaint!=='function')return; window._ahOwnerWrapped=true; var _o=jhInbOwnerPaint; jhInbOwnerPaint=function(){ _o.apply(this,arguments); try{ var b=document.getElementById('inb-ownerbtn'); if(b&&INB_OWNER&&b.innerHTML.indexOf('오토하이브=')<0)b.innerHTML+='<button onclick="jhInbOwnerEdit(\'오토하이브\')" title="오토하이브 시트 담당만 바꾸기">오토하이브='+esc(INB_OWNER['오토하이브']||AH_RULES.owner)+'</button>'; }catch(e){} }; if(typeof jhInbOwnerEdit==='function'){ var _e=jhInbOwnerEdit; jhInbOwnerEdit=async function(k){ if(k!=='오토하이브')return _e.apply(this,arguments); if(!me){ alert('먼저 이름을 고르세요'); return; } await jhInbOwnerLoad(); var v=prompt('오토하이브 시트 담당',INB_OWNER['오토하이브']||AH_RULES.owner); if(v==null)return; var cur={}; try{ var r0=await sb.from('settings').select('value').eq('key','inb_owner').maybeSingle(); cur=(r0&&r0.data&&r0.data.value)||{}; }catch(e){} cur['오토하이브']=v.trim(); var up=await sb.from('settings').upsert({key:'inb_owner',value:cur,updated_at:new Date().toISOString()},{onConflict:'key'}); if(up&&up.error){ alert('저장 실패: '+up.error.message); return; } INB_OWNER=Object.assign({},INB_OWNER_DEF,cur); try{ logAudit('입고 담당 변경','오토하이브: '+v); }catch(e){} jhInbOwnerPaint(); }; } })();
 (function(){ try{ if(typeof jhInbChannelOf==='function'){ var _c=jhInbChannelOf; jhInbChannelOf=function(it){ var m=String(it&&it.use_note||'').match(/(?:📋 주문|🚀 직접출고(?:\([^)]*\))?) · (오토하이브)/); return m?m[1]:_c.apply(this,arguments); }; } }catch(e){} })();
+/* ▼LTO1218 (12/18 호준님 「주문방 택배방에 시트를 하나 더 — 롯데온껄로」 · 「담당도 같고 주문방 택배방에 보이게하는 것도 맞아」 · 「헤더를 잘 보고 잘 읽어야 해」)
+   롯데온 시트 탭 = 판매처 「롯데온」 — 주문방·택배방 판매처 칩에 보임 · 담당은 늘 스팜 담당과 같음(따로 정하는 단추 없음 · 스팜 담당을 바꾸면 같이 바뀜)
+   ① 줄 읽기는 머리줄 이름으로만(자리로 세어 읽지 않음): 받는 분=수취인명(주문자명 아님) · 전화=수취인 휴대폰번호(주문자 휴대폰번호 아님) · 주소=수취인 배송지 · 주문번호=주문번호(상품번호 아님) · 우편번호=우편번호(우편번호순번 아님) · 정산=정산예정금액
+      꼭 있어야 할 칸(주문번호·상품명·수량·수취인명·처리내역)이 머리줄에 없으면 그 맞춤은 아무것도 안 쓰고 ⚠ · 그 밖의 칸(전화·주소·우편번호·출고지·배송방법)이 없으면 ⚠만
+   ② 처리일 = 그 줄이 시트에 처음 들어온 날(시트 수집 스크립트의 sheet_seen) — 스팜의 「빈 줄 묶음 = 하루」는 안 씀(롯데온 탭은 빈 줄 없이 한 덩어리라 새 줄 하나에 옛 줄이 전부 오늘로 옮겨짐)
+      스크립트가 롯데온 탭을 처음 읽기 전부터 있던 줄 = 주문번호 앞 8자리(주문일) 다음 영업일로 추정(스팜 추정과 같음 · 추정 날짜는 안 옮김)
+   ③ 처음 읽기 전부터 있던 줄 가운데 처리내역이 완료·취소(스팜 규칙)이고 메신저에 아직 없는 줄 = 지난 기록 → 넣지 않음(맞춤 결과에 개수) · 처리 안 된 줄은 넣음 · 메신저 줄 읽기가 실패하면 그 맞춤은 안 함
+   ④ 완료 판정·날짜 옮김 = 스팜 규칙 · 판매처 API 단추(발주확인·발송처리·판매취소)는 롯데온엔 없음(스팜·11번가만 그대로) · 택배 품목명 앞 글자는 [외] 그대로
+   ⑤ 주문번호가 시트에서 숫자 칸이 되어 「2.02512E+15」 꼴로 읽히면 ⚠(번호를 잃은 것 — 그 칸을 일반 텍스트로) · 서로 다른 주문이 한 줄로 합쳐지지 않게 번호 뒤에 「·전화 뒤 4자리」를 붙여 구분 */
+(function(){ if(window._lto1218)return; window._lto1218=true; var P='롯데온', SP='스팜';
+  var LTO=window.LTO={need:['주문번호','상품명','수량','수취인명','처리내역'],want:['수취인휴대폰번호','수취인배송지','우편번호','출고지','배송방법'],sci:0};
+  var SCI=/^[0-9]([.][0-9]+)?E[+][0-9]+$/i;
+  var keep=function(o,w){ try{ Object.keys(o).forEach(function(k){ if(!(k in w))w[k]=o[k]; }); }catch(e){} return w; };
+  try{ if(typeof JH_SHEET_PLAT!=='undefined'&&!JH_SHEET_PLAT.some(function(x){ return x[0]===P; }))JH_SHEET_PLAT.push([P,/롯데[ ]*온|lotte[ ]*on/i]);
+    if(typeof OM_CH!=='undefined'&&OM_CH.indexOf(P)<0)OM_CH.push(P);
+    if(typeof OM_PLAT_CH!=='undefined'&&!OM_PLAT_CH[P])OM_PLAT_CH[P]='online';
+    if(typeof JH_SYNC_KEYS!=='undefined'&&JH_SYNC_KEYS.indexOf(P)<0)JH_SYNC_KEYS.push(P);
+    if(typeof RT_PLATS!=='undefined'&&RT_PLATS.indexOf(P)<0){ var _ia=RT_PLATS.indexOf('오토하이브'); RT_PLATS.splice(_ia>=0?_ia+1:RT_PLATS.length,0,P); }
+    if(typeof JH_RAWLABELS!=='undefined'&&!JH_RAWLABELS[P])JH_RAWLABELS[P]=['주문사이트','처리내역','배송방법/장착점','장착예약일(발송일)','출고지','재고유무','주문번호','상품명','상품번호','판매단가','수량','배송메세지','우편번호','우편번호순번','수취인 배송지','수취인명','수취인 휴대폰번호','주문자명','주문자 휴대폰번호','주문자ID','판매가','롯데온부담 할인금액','판매자부담 할인금액','판매자부담 지원할인 프로그램 할인금액','상품별 총 할인금액','실 결제금액','정산예정금액','실배송비','공장도','원가할인율','원가','마진','개별마진','택배 합계','개별 정산금액','장착지출비 합계','현장공임비합계','장착지출비','현장공임비','얼라이먼트','비고'];
+  }catch(e){ console.error('LTO1218 목록 넣기 실패',e); }
+  /* 담당 = 스팜 담당 — INB_OWNER는 여러 곳에서 새로 만들어지므로 읽은 뒤·쓰기 전마다 맞춤 */
+  var ownSync=window.ltoOwnerSync=function(){ try{ if(typeof INB_OWNER!=='undefined'&&INB_OWNER&&typeof INB_OWNER==='object'&&INB_OWNER[P]!==INB_OWNER[SP])INB_OWNER[P]=INB_OWNER[SP]; }catch(e){} };
+  ['jhInbOwnerLoad','jhInbOwnerEdit','jhOwnerReady'].forEach(function(n){ var f=window[n]; if(typeof f!=='function')return; window[n]=keep(f,function(){ var r=f.apply(this,arguments); ownSync(); if(r&&typeof r.then==='function')return r.then(function(v){ ownSync(); return v; },function(e){ ownSync(); throw e; }); return r; }); });
+  if(typeof jhOmOwnerOf==='function'){ var _ow=jhOmOwnerOf; jhOmOwnerOf=keep(_ow,function(plat){ if(plat===P){ ownSync(); return _ow.call(this,SP); } return _ow.apply(this,arguments); }); }
+  if(typeof jhSheetOwnerOf==='function'){ var _so=jhSheetOwnerOf; jhSheetOwnerOf=keep(_so,function(n){ var p=(typeof jhSheetPlatform==='function')?jhSheetPlatform(n):''; if(p===P){ ownSync(); return (INB_OWNER&&INB_OWNER[SP])||''; } return _so.apply(this,arguments); }); }
+  if(typeof jhSyncAllowed==='function'){ var _sa=jhSyncAllowed; jhSyncAllowed=keep(_sa,function(){ ownSync(); return _sa.apply(this,arguments); }); }
+  /* ① 줄 읽기 — 머리줄 이름으로만 */
+  var ltoNo=window.ltoNo=function(H,c){ var no=H['주문번호']!=null?String(c[H['주문번호']]||'').trim():''; if(SCI.test(no)){ var t=H['수취인휴대폰번호']!=null?String(c[H['수취인휴대폰번호']]||'').replace(/[^0-9]/g,'').slice(-4):''; no=no+'·'+(t||'x'); } return no; };
+  window.ltoSheetRow=function(H,c){ var g=function(k){ return H[k]!=null?String(c[H[k]]||'').trim():''; };
+    var nm=g('상품명'), order=ltoNo(H,c); if(!nm&&!order)return null;
+    var size=jhNsize(nm); if(!size){ var sm=nm.match(/([0-9]{3})[ ]*[/ ][ ]*([0-9]{2})[ ]*[/ ]?[ ]*R?[ ]*([0-9]{2})(?![0-9])/); if(sm)size=sm[1]+' '+sm[2]+' '+sm[3]; }   /* 오토하이브와 같은 덧붙임(「225 45 18」처럼 나눠 적은 것) */
+    var zip=g('우편번호'); if(/^[0-9]{4}$/.test(zip))zip='0'+zip;   /* 숫자 칸이라 앞 0이 빠진 우편번호(11/17 사본 4줄) */
+    var u={order:order,order2:'',date:jhDateNorm(order.slice(0,8)),src:g('출고지'),brand:jhFindBrand(nm)||jhName2Brand(nm),name:nm,size:size,ply:jhNply(nm),qty:parseInt(g('수량'))||1,use:g('배송방법'),recv:g('수취인명'),tel:g('수취인휴대폰번호'),addr:g('수취인배송지'),raw:nm,code:'',ship_raw:g('배송방법'),remark:g('처리내역'),rsv:g('장착예약일'),instock:g('재고유무'),zip:zip,site:g('주문사이트')||P,sheet_state:g('처리내역'),amount:'',cost:'',settle:g('정산예정금액'),_ltoSci:SCI.test(g('주문번호'))};
+    if(!u.name&&!u.size)return null;
+    u.use=u.use||''; u._dtype=jhDtype(u,c,P); u._case=jhClassify(u); u._match=null; if(!jhSheetRow._lazy){ try{ u._match=jhMatchStock(u); }catch(e){} }
+    u._key=jhOrderKey(P,u.order,u.size,u.qty,u.date,u.recv,u.name,u.order2); return u; };
+  (function(){ var _o=jhSheetRow; var w=keep(_o,function(plat,H,c){ if(plat===P)return window.ltoSheetRow(H,c); return _o.apply(this,arguments); }); try{ delete w._lazy; }catch(e){} Object.defineProperty(w,'_lazy',{get:function(){ return _o._lazy; },set:function(v){ _o._lazy=v; },configurable:true}); jhSheetRow=w; })();
+  /* ② 처리일 — 줄마다 처음 들어온 날 */
+  var _pd=jhProcDates; jhProcDates=keep(_pd,function(plat,us,seen,today){ if(plat!==P)return _pd.apply(this,arguments);
+    var sm=(seen&&seen.m)||{}; LTO.sci=0;
+    (us||[]).forEach(function(u){ u._est=false; u._ord=jhYmd(String(u.order||'').slice(0,8))||''; var sd=u._sk?String(sm[u._sk]||''):'';
+      if(/^20[0-9]{2}-[0-9]{2}-[0-9]{2}$/.test(sd)){ u._proc=sd>today?today:sd; }
+      else { var e=u._ord?jhNextWork(u._ord):today; if(e>today)e=today; u._proc=e; u._est=true; }
+      if(!u._ord)u._ord=u._proc; if(u._ltoSci)LTO.sci++; }); });
+  /* ④ 완료 판정·날짜 옮김 = 스팜 규칙 */
+  var _cr=jhCanRedate; jhCanRedate=keep(_cr,function(plat,u,latest){ return _cr.call(this,plat===P?SP:plat,u,latest); });
+  var _sd=jhSheetDone; jhSheetDone=keep(_sd,function(plat,u){ return _sd.call(this,plat===P?SP:plat,u); });
+  /* ③ 처음 읽기 전부터 있던 완료·취소 줄은 넣지 않음 + 머리줄 확인 + ⑤ 알림 */
+  var _sr=jhSyncRows; jhSyncRows=keep(_sr,async function(sheetName,rows,opt){
+    var plat=(typeof jhSheetPlatform==='function')?jhSheetPlatform(sheetName):'';
+    if(plat!==P)return _sr.apply(this,arguments);
+    var R0=function(msg){ return {sheet:sheetName,plat:P,added:0,updated:0,done:0,gone:0,skipped:0,skipEmpty:0,skipDup:0,errors:[msg]}; };
+    rows=rows||[]; var hi=-1; for(var i=0;i<Math.min(rows.length,10);i++){ if(jhIsHdrRow(rows[i])){ hi=i; break; } }
+    if(hi<0)return R0('롯데온: 위 10줄 안에서 머리줄을 못 찾음 — 아무것도 안 씀');
+    var H=jhHdrIdx(rows[hi]), miss=LTO.need.filter(function(k){ return H[k]==null; }), warn=LTO.want.filter(function(k){ return H[k]==null; });
+    if(miss.length)return R0('롯데온: 머리줄에 「'+miss.join('·')+'」 칸이 없어 이번 맞춤은 안 함(아무것도 안 씀)');
+    var sm=(opt&&opt.seen&&opt.seen.m)||{}, sc=jhSeenCol(rows[hi]), have={};
+    try{ var ex=await sbFetchAll(function(){ return sb.from('jonghap_orders').select('id,order_no').eq('platform',P).order('id',{ascending:true}); }); (ex||[]).forEach(function(o){ have[String(o.order_no||'').trim()]=1; }); }
+    catch(e){ return R0('롯데온: 메신저에 이미 있는 줄을 못 읽어 이번 맞춤은 안 함('+((e&&e.message)||e)+')'); }
+    var occ={}, cut=0, out=rows.slice();
+    for(var r=hi+1;r<rows.length;r++){ var c=(rows[r]||[]).map(function(x){ return String(x==null?'':x); }); var v=sc>=0?String(c[sc]||'').trim():''; if(!v)continue; occ[v]=(occ[v]||0)+1; var sk=v+'#'+occ[v];
+      if(sm[sk])continue;   /* 스크립트가 처음 읽은 뒤 들어온 줄 — 그대로 */
+      if(!jhSheetDone(P,{sheet_state:H['처리내역']!=null?String(c[H['처리내역']]||'').trim():''}))continue;   /* 처리 안 된 옛 줄 — 넣음 */
+      if(have[ltoNo(H,c)])continue;   /* 메신저에 이미 있는 줄 — 엔진이 그대로 맞춤 */
+      var kp=c.map(function(){ return ''; }); kp[sc]=c[sc]; out[r]=kp; cut++; }   /* 주문번호 칸만 남김 = 엔진이 건너뜀 · 같은 번호 몇째 줄인지(sheet_seen 열쇠)는 그대로 셈 */
+    var R=await _sr.call(this,sheetName,out,opt);
+    try{ if(R){ R.ltoOld=cut; R.errors=(R.errors||[]).filter(function(x){ return !(cut&&x==='자료 줄 0'); });   /* 옛 완료 줄만 있어 넣을 줄이 0이면 오류가 아님 */ if(warn.length)R.errors.push('롯데온: 머리줄에 「'+warn.join('·')+'」 칸이 없음 — 그 값은 빈칸으로 들어감'); if(LTO.sci)R.errors.push('롯데온: 주문번호가 숫자 꼴(2.0E+15 같은)로 읽힌 줄 '+LTO.sci+'개 — 시트에서 번호를 잃은 것(그 칸을 일반 텍스트로 바꾸고 번호를 다시 넣어 주세요)'); } }catch(e){}
+    return R; });
+  if(typeof jhSyncSummary==='function'){ var _ss=jhSyncSummary; jhSyncSummary=keep(_ss,function(list){ var s=_ss.apply(this,arguments); try{ var n=0; (list||[]).forEach(function(R){ if(R&&R.ltoOld)n+=R.ltoOld; }); if(n)s+=' / 롯데온: 시트를 읽기 전부터 있던 완료·취소 '+n+'줄은 안 넣음'; }catch(e){} return s; }); }
+  /* 이름표 — 직배송 카드 「롯데온」 · 입고방 채널 */
+  var isLtoCard=function(c){ if(!c)return false; if(c._plat===P||c.platform===P)return true; var raw=String(c.raw_line||''); if(raw.indexOf(P+'주문 ')===0||raw.indexOf(P+'번호없음 ')===0)return true; return /사이트:[ ]*롯데온/.test(String(c.note||'')); };
+  if(typeof dchLabelOf==='function'){ var _dl=dchLabelOf; dchLabelOf=keep(_dl,function(c){ try{ if(isLtoCard(c)&&(!c.channel||c.channel==='online'))return P; }catch(e){} return _dl.apply(this,arguments); }); }
+  /* (12/21) 입고방 용도 칩(온라인·핑·재고·그외): 롯데온 용도 글이 「그외」로 가던 것을 스팜·11번가처럼 「온라인」으로 */
+  if(typeof ledgerUseCat==='function'){ var _lu=ledgerUseCat; ledgerUseCat=keep(_lu,function(u){ var r=_lu.apply(this,arguments); try{ if(r==='etc'&&/롯데[ ]*온/.test(String(u||'')))return 'online'; }catch(e){} return r; }); }
+  if(typeof jhInbChannelOf==='function'){ var _ic=jhInbChannelOf; jhInbChannelOf=keep(_ic,function(it){ var m=String(it&&it.use_note||'').match(/(?:📋 주문|🚀 직접출고(?:[(][^)]*[)])?) · (롯데온)/); return m?m[1]:_ic.apply(this,arguments); }); }
+})();
+/* ▲LTO1218 */
 
 /* ═══════════ ✕ 경동 발송취소 (11/2 호준님) — 경동택배방 체크한 송장 → 경동 발송취소 → 우리 기록 되돌림 ═══════════
    경동 요청은 경동수집 웹 앱(act 'cancelSend')이 대신 보냄(경동 사이트 [발송취소]와 같은 요청, 성공이면 1).
@@ -30303,7 +30380,7 @@ function lzMore(k){ LZ[k]=lzSig(k); if(k==='om')omDrawBody(); else pmDrawBody();
 })();
 /* ▲AUK1202 */
 /* ▼VER1202 (12/2 호준님 "전부 다 테스트에") 지금 화면이 어느 판인지 방 목록 맨 아래에 보이고, 켜 둔 화면보다 새 판이 사이트에 올라오면 알려 줌(10분마다 + 화면으로 돌아올 때 · 파일 머리 정보만 물음) */
-var TG_BUILD='2026-12-18 JSL1218';
+var TG_BUILD='2026-12-21 LTO1218';
 (function(){ if(window._verOn)return; window._verOn=1; var V={base:null,newer:false,busy:false,err:''}; window.TG_VER=V;
   var sigOf=async function(){ if(!/^https?:$/.test(location.protocol))return null; var r=await fetch(location.pathname+'?_v='+Date.now(),{method:'HEAD',cache:'no-store'}); if(!r||!r.ok)throw new Error('사이트 응답 '+(r?r.status:'없음'));
     var e=String(r.headers.get('etag')||''); if(e.slice(0,2)==='W/')e=e.slice(2); return e||null; };   /* (12/16 VSG1216) 내용 지문만 봄 — 「고친 때」·「길이」는 사이트가 내용은 그대로인데도 바꿔서 헛알림이 떴음(12/16 10시대 32번) · 3분 확인(jhVersionCheck)과 같은 기준 */
@@ -31791,7 +31868,7 @@ async function rtfFromCard(wbs){ var M={}; try{ M=await kdRcptDoneMap(); }catch(
   Object.keys(M||{}).some(function(id){ var v=M[id]; if(v&&Array.isArray(v.nos)&&v.nos.some(function(n){ return wbs.indexOf(String(n))>=0; })){ cid=id; return true; } return false; });
   if(!cid)return null; var r=await sb.from('deliveries').select('id,channel,note,raw_line,src,trade_client').eq('id',cid).maybeSingle(); if(r.error||!r.data)return null; var d=r.data, raw=String(d.raw_line||''), plat='';
   if(String(d.note||'').indexOf('오토하이브')>=0||raw.indexOf('오토하이브주문')===0)plat='오토하이브';
-  else{ ['핑','스팜','11번가','전화','오토하이브'].some(function(p){ if(raw.indexOf(p+'주문 ')===0||raw.indexOf(p+'번호없음 ')===0){ plat=p; return true; } return false; }); }
+  else{ ['핑','스팜','11번가','전화','오토하이브','롯데온'].some(function(p){ if(raw.indexOf(p+'주문 ')===0||raw.indexOf(p+'번호없음 ')===0){ plat=p; return true; } return false; }); }
   if(!plat)plat=({ping:'핑',spam:'스팜',st11:'11번가',tel:'전화'})[d.channel]||(d.channel==='trade'?(String(d.trade_client||'').trim()||'거래처'):(d.channel==='online'?'온라인':''));
   return {plat:plat,src:rtfSrcName(d.src),cid:cid}; }
 async function rtfGuess(o){ var wbs=[]; String(o.memo||'').split('원 송장 ').slice(1).join(' ').split(',').forEach(function(x){ x=x.trim().split(' ')[0]; if(x)wbs.push(x); }); if(o.from_room==='경동택배방'&&o.from_id&&wbs.indexOf(String(o.from_id))<0)wbs.push(String(o.from_id));
@@ -35387,7 +35464,7 @@ if(!pifInstall()){ var _pifTry=0; (function _pifLoop(){ if(pifInstall())return; 
       최근 20분 안에 판 표시 없는 시트 맞춤 기록이 있으면 띠에 「옛 판 화면 ○○ 님 — 새로고침」 + 새 재출고 따로 줄은 만들지 않고 미룸(미룬 줄을 띠에 적음 · 다음 맞춤에 다시) · 기록 읽기 실패면 미루지 않고 띠에 알림 */
 (function(){ if(window._rsx1207)return; window._rsx1207=true; var NL=String.fromCharCode(10), Q=String.fromCharCode(39);
  var RSX=window.RSX=window.RSX||{}; RSX.ok=[]; RSX.rows=[]; RSX.at=0; RSX.busy=null; RSX.err=''; RSX.warn=''; RSX.warnAt=0; RSX.oldSeen=null; RSX.held={}; RSX.sig=''; RSX.more=false; RSX.off=false;   /* RSX.off = 시험에서 옛 판 흉내낼 때만 */
- var MARK_SINCE='2026-12-01', OLD_MS=20*60000, WARN_MS=30*60000, PLATS={'스팜':1,'11번가':1,'오토하이브':1};
+ var MARK_SINCE='2026-12-01', OLD_MS=20*60000, WARN_MS=30*60000, PLATS={'스팜':1,'11번가':1,'오토하이브':1,'롯데온':1};
  var E=function(s){ s=String(s==null?'':s); if(typeof esc==='function')return esc(s); return s.split('&').join('&amp;').split('<').join('&lt;').split('>').join('&gt;').split('"').join('&quot;').split(Q).join('&#39;'); };
  var md=function(d){ d=String(d||''); return (+d.slice(5,7))+'월'+(+d.slice(8,10))+'일'; };
  var hm=function(iso){ try{ var t=new Date(new Date(iso).getTime()+9*3600000).toISOString(); return t.slice(11,16); }catch(e){ return ''; } };
@@ -42984,7 +43061,7 @@ function kdRender(){
 var KD_CHIPS={st:{},acct:{},ch:{},pr:{}};   // (11/6) pr=출력한 사람 묶음 · (10/16) 칩 여러 개 동시 선택: 상태 묶음 / 거래처 체크 묶음 / (10/27) 판매처 묶음
 var KD_CH={}, KD_CH_RANGE='';
 function kdChSub(p){ p=String(p||''); if(/^(스팜|spam)$/.test(p))return '스팜'; if(/^(11번가|st11)$/.test(p))return '11번가'; if(/^(전화|tel)$/.test(p))return '전화'; return ''; }   /* (11/5 호준님) 온라인 안의 세부 판매처 */
-function kdChGroup(p){ p=String(p||''); if(p==='핑'||p==='ping')return '핑'; if(p==='오토하이브')return '오토하이브'; if(/^(스팜|11번가|전화|spam|st11|online|tel)$/.test(p))return '온라인'; if(/^(trade|bunjang|거래처|번개)$/.test(p))return '거래처'; return ''; }
+function kdChGroup(p){ p=String(p||''); if(p==='핑'||p==='ping')return '핑'; if(p==='오토하이브')return '오토하이브'; if(/^(스팜|11번가|전화|롯데온|spam|st11|online|tel)$/.test(p))return '온라인'; if(/^(trade|bunjang|거래처|번개)$/.test(p))return '거래처'; return ''; }
 async function kdChLoad(from,to){ var key=from+'~'+to; var m={}; try{
     var ords=await sbFetchAll(function(){ return sb.from('jonghap_orders').select('id,platform,tel,date_str,logs,origin_id').gte('date_str',jhAddDay(from,-30)).lte('date_str',to).or('cancelled.is.null,cancelled.eq.false').order('id',{ascending:true}); }); ords=ords.filter(function(o){ return !(o.origin_id&&o.origin_id!==o.id); });
     var nt=function(t){return String(t||'').replace(/\D/g,'').slice(-8);}; var byNo={}, byTel={};
@@ -51282,7 +51359,7 @@ function kdOrdBase(no){ return String(no||'').replace(/\(재출고\)\s*$/,'').tr
 async function kdRcptSameOrder(items){ var done=await kdRcptDoneMap(); var rootNos={}; Object.keys(done).forEach(function(id){ var v=done[id]||{}; var nos=(v.nos||[]).map(String); if(!nos.length)return; [id,v.root].filter(Boolean).forEach(function(k){ rootNos[k]=(rootNos[k]||[]).concat(nos); }); });
   for(var i=0;i<items.length;i++){ var it=items[i]; if(it.done&&Array.isArray(it.done.nos)&&it.done.nos.length)continue;
     var keys=[]; if(it.kind==='pm'&&it.ref){ keys.push({p:it.ref.platform||'',n:kdOrdBase(it.ref.order_no),self:it.ref.id}); }
-    else if(it.kind==='dlv'&&it.card){ var m=String(it.card.raw_line||'').match(/^(핑|스팜|11번가|전화|오토하이브|번개|거래처)?\s*주문\s+(\S+)/); if(m)keys.push({p:m[1]||'',n:kdOrdBase(m[2]),self:''}); }
+    else if(it.kind==='dlv'&&it.card){ var m=String(it.card.raw_line||'').match(/^(핑|스팜|11번가|전화|오토하이브|롯데온|번개|거래처)?\s*주문\s+(\S+)/); if(m)keys.push({p:m[1]||'',n:kdOrdBase(m[2]),self:''}); }
     for(var k=0;k<keys.length;k++){ var key=keys[k]; if(!key.n||key.n.length<3)continue; var r=await sb.from('jonghap_orders').select('id,platform,order_no,recv,logs,date_str').or('order_no.eq.'+key.n+',order_no.eq.'+key.n+'(재출고)').limit(20); if(r&&r.error)throw new Error(r.error.message);
       var nos=[], how=''; ((r&&r.data)||[]).forEach(function(od){ if(key.p&&od.platform&&od.platform!==key.p)return; if(od.id===key.self&&it.kind==='pm')return;   /* 자기 줄의 송장은 pmWb/교차 확인이 이미 봄 */
         (od.logs||[]).forEach(function(l){ if(l&&l.t==='송장')(l.nos||[]).forEach(function(n){ n=String(n); if(nos.indexOf(n)<0){ nos.push(n); how='택배방 줄(주문 '+(od.platform||'')+' '+(od.order_no||'')+' · '+(od.date_str||'')+')'; } }); if(l&&l.t==='직배송방으로 보냄'&&l.dlv_id)(rootNos[l.dlv_id]||[]).forEach(function(n){ if(nos.indexOf(n)<0){ nos.push(n); how='직배송 카드(주문 '+(od.platform||'')+' '+(od.order_no||'')+')'; } }); }); });
