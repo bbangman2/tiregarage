@@ -30380,7 +30380,7 @@ function lzMore(k){ LZ[k]=lzSig(k); if(k==='om')omDrawBody(); else pmDrawBody();
 })();
 /* ▲AUK1202 */
 /* ▼VER1202 (12/2 호준님 "전부 다 테스트에") 지금 화면이 어느 판인지 방 목록 맨 아래에 보이고, 켜 둔 화면보다 새 판이 사이트에 올라오면 알려 줌(10분마다 + 화면으로 돌아올 때 · 파일 머리 정보만 물음) */
-var TG_BUILD='2026-12-21 HKS1221';
+var TG_BUILD='2026-12-21 TSC1221';
 (function(){ if(window._verOn)return; window._verOn=1; var V={base:null,newer:false,busy:false,err:''}; window.TG_VER=V;
   var sigOf=async function(){ if(!/^https?:$/.test(location.protocol))return null; var r=await fetch(location.pathname+'?_v='+Date.now(),{method:'HEAD',cache:'no-store'}); if(!r||!r.ok)throw new Error('사이트 응답 '+(r?r.status:'없음'));
     var e=String(r.headers.get('etag')||''); if(e.slice(0,2)==='W/')e=e.slice(2); return e||null; };   /* (12/16 VSG1216) 내용 지문만 봄 — 「고친 때」·「길이」는 사이트가 내용은 그대로인데도 바꿔서 헛알림이 떴음(12/16 10시대 32번) · 3분 확인(jhVersionCheck)과 같은 기준 */
@@ -30604,6 +30604,124 @@ var PN_MARK='', PN_REST='', PNM_OLD_BUILD=null;
     tfmOpen=function(){ try{ if(tfmCan()&&!dlvEditable())goToday(); }catch(e){ console.error(e); } return _to.apply(this,arguments); }; }
 })();
 /* ▲TFD1203 */
+/* ▼TSC1221 (12/21 호준님 「이거왜 출고처에 넥센물류가없지 추가해줘 추가를 내가 직접하는것도 가능하게해줘 출고처 칩 추가」 — 거래처 양식(폰·트레이드 앱 화면) 출고처 칩
+   ① 넥센물류 칩(한타물류 바로 뒤) — 입고방 거래처 이름은 지금처럼 출고지 사전(TG_SRC_DICT 넥센물류→넥센)으로.
+   ② [＋ 칩 추가]는 대표만 보임 → 그 줄 아래 작은 칸: 이름 적고 [추가] · 직접 넣은 칩을 누르면 빼기 · [닫기]. 저장은 설정 표 'trade_src_chips'(모든 기기·트레이드 앱에 같이 보임 · 넣고 뺄 때 DB에서 다시 읽고 고침).
+   직접 넣은 칩 = 「그 외 (직접)」에 그 이름을 적은 것과 같음. 코드에 든 칩은 못 뺌 · 같은 이름 막음(띄어쓰기 무시) · 15글자까지 · 넣기·빼기는 감사 기록 · 고른 칩을 빼면 그 줄은 「그 외」 칸에 이름을 옮겨 둠.
+   못 읽으면 코드 칩만 보이고 콘솔 오류 + 대표가 칸을 열면 까닭이 보임(양식은 그대로 씀). */
+(function(){
+  if(typeof TFM_SRCS==='undefined'||!Array.isArray(TFM_SRCS)||typeof tfmAddLine!=='function'||typeof tfmAct!=='function'||typeof tfmLineOf!=='function')return;
+  var KEY='trade_src_chips', NX='넥센물류', S={list:[],loaded:false,at:0,p:null,err:''};
+  var nz=function(s){ return String(s==null?'':s).split(' ').join(''); };
+  var tidy=function(s){ return String(s==null?'':s).split(' ').filter(Boolean).join(' ').trim(); };
+  try{ if(TFM_SRCS.map(nz).indexOf(nz(NX))<0){ var ih=TFM_SRCS.indexOf('한타물류'); if(ih>=0)TFM_SRCS.splice(ih+1,0,NX); else TFM_SRCS.push(NX); } }catch(e){ console.error('TSC1221 넥센물류 칩',e); }
+  var boss=function(){ try{ if(typeof tbIsBoss==='function')return !!tbIsBoss(); return !!(me&&typeof ADMIN_NAME!=='undefined'&&me.name===ADMIN_NAME); }catch(e){ return false; } };
+  var clean=function(L){ var out=[], seen={}; TFM_SRCS.forEach(function(x){ seen[nz(x)]=1; }); (Array.isArray(L)?L:[]).forEach(function(x){ var n=tidy(x); if(!n||seen[nz(n)])return; seen[nz(n)]=1; out.push(n); }); return out; };
+  var lines=function(){ var b=document.getElementById('tfm-lines'); return b?Array.prototype.slice.call(b.children):[]; };
+  var msg=function(c,t,bad){ var m=c.querySelector('.tsc-ed .tsc-msg'); if(!m)return; m.textContent=t||''; m.style.color=bad?'#b91c1c':'#166534'; };
+  var list=function(c){ var ed=c.querySelector('.tsc-ed'); if(!ed)return; var l=ed.querySelector('.tsc-list');
+    l.innerHTML=S.list.length?S.list.map(function(n){ return '<button class="chip" data-a="tscdel" data-n="'+esc(n)+'">'+esc(n)+' ✕</button>'; }).join(''):'<span style="color:#64748b;font-size:13px">직접 넣은 칩이 아직 없어요</span>';
+    if(S.err&&!S.loaded)msg(c,'칩 목록을 못 읽었어요: '+S.err+' — 잠시 뒤 다시 열어 주세요',1); };
+  var paint=function(c){ var bx=c&&c.querySelector&&c.querySelector('.chips.src'); if(!bx)return; var etc=bx.querySelector('.src-etc');
+    var want=TFM_SRCS.slice(); S.list.forEach(function(n){ if(want.map(nz).indexOf(nz(n))<0)want.push(n); });
+    Array.prototype.forEach.call(bx.querySelectorAll('.chip[data-tsc="1"]'),function(x){ if(S.list.map(nz).indexOf(nz(x.textContent))<0){ if(x.classList.contains('on')&&etc&&!etc.value.trim())etc.value=x.textContent; bx.removeChild(x); } });
+    var prev=null;
+    want.forEach(function(n){ var hit=null; Array.prototype.forEach.call(bx.querySelectorAll('.chip[data-a="src"]'),function(x){ if(!hit&&nz(x.textContent)===nz(n))hit=x; });
+      if(!hit){ hit=document.createElement('button'); hit.className='chip'; hit.setAttribute('data-a','src'); if(TFM_SRCS.map(nz).indexOf(nz(n))<0)hit.setAttribute('data-tsc','1'); hit.textContent=n;
+        if(prev)bx.insertBefore(hit,prev.nextSibling); else bx.insertBefore(hit,bx.firstChild); }
+      prev=hit; });
+    var ab=bx.querySelector('.tsc-add');
+    if(boss()){ if(!ab){ ab=document.createElement('button'); ab.className='chip tsc-add'; ab.setAttribute('data-a','tscadd'); ab.textContent='＋ 칩 추가'; ab.style.cssText='border-style:dashed;color:#1f4fd8'; } bx.insertBefore(ab,etc||null); }
+    else if(ab)bx.removeChild(ab);
+    var ed=c.querySelector('.tsc-ed'); if(ed){ if(!boss())ed.parentNode.removeChild(ed); else list(c); } };
+  var paintAll=function(){ lines().forEach(function(c){ try{ paint(c); }catch(e){ console.error('TSC1221 칩 그리기',e); } }); };
+  var load=function(force){ if(S.p)return S.p;
+    if(!force&&S.loaded&&Date.now()-S.at<60000)return Promise.resolve(S.list);
+    if(!force&&!S.loaded&&S.err&&Date.now()-S.at<10000)return Promise.resolve(S.list);
+    if(typeof sb==='undefined'||!sb||!sb.from){ S.err='메신저가 아직 준비되지 않음'; S.at=Date.now(); return Promise.resolve(S.list); }
+    var p=(async function(){ var r=await sb.from('settings').select('value').eq('key',KEY).maybeSingle(); if(r&&r.error)throw r.error; var v=r&&r.data&&r.data.value; return clean(v&&v.list); })();
+    S.p=p;
+    p.then(function(L){ S.p=null; S.list=L; S.loaded=true; S.at=Date.now(); S.err=''; paintAll(); },function(e){ S.p=null; S.err=String(e&&e.message||e); S.at=Date.now(); console.error('TSC1221 출고처 칩 읽기',e); paintAll(); });
+    return p; };
+  var write=async function(fn){ var r=await sb.from('settings').select('value').eq('key',KEY).maybeSingle(); if(r&&r.error)throw r.error; var v=(r&&r.data&&r.data.value)||{}; var L=clean(v.list); var res=fn(L); if(!res)return {L:L,same:true};
+    var nv={list:res,by:(me&&me.name)||'?',at:new Date().toISOString()};
+    var up=await sb.from('settings').upsert({key:KEY,value:nv,updated_at:new Date().toISOString()},{onConflict:'key'}); if(up&&up.error)throw up.error; return {L:res,same:false}; };
+  var add=async function(c){ if(!boss()){ msg(c,'출고처 칩은 대표만 넣을 수 있어요',1); return; }
+    var inp=c.querySelector('.tsc-in'), n=tidy(inp&&inp.value);
+    if(!n){ msg(c,'넣을 이름을 적어 주세요',1); return; }
+    if(n.length>15){ msg(c,'15글자까지만 돼요',1); return; }
+    if(/[<>"']/.test(n)){ msg(c,'따옴표와 < > 표시는 못 써요',1); return; }
+    if(TFM_SRCS.map(nz).indexOf(nz(n))>=0||S.list.map(nz).indexOf(nz(n))>=0){ msg(c,'「'+n+'」 칩은 이미 있어요',1); return; }
+    msg(c,'저장하는 중…');
+    try{ var w=await write(function(L){ if(L.map(nz).indexOf(nz(n))>=0)return null; return L.concat([n]); });
+      S.list=w.L; S.loaded=true; S.at=Date.now(); S.err=''; if(inp)inp.value='';
+      if(!w.same){ try{ logAudit('거래처 양식 출고처 칩 추가',n); }catch(e){} }
+      paintAll(); msg(c,w.same?('「'+n+'」 칩은 다른 기기에서 이미 넣었어요'):('「'+n+'」 칩을 넣었어요 — 모든 기기의 거래처 양식에 보여요')); }
+    catch(e){ console.error('TSC1221 칩 넣기',e); msg(c,'저장 못 했어요: '+(e&&e.message||e),1); } };
+  var del=async function(c,n){ if(!boss()){ msg(c,'출고처 칩은 대표만 뺄 수 있어요',1); return; } if(!n)return;
+    if(!confirm('「'+n+'」 칩을 뺄까요?'+TFM_NL+'(이미 저장된 카드·시트의 출고처 글은 그대로예요)'))return;
+    msg(c,'빼는 중…');
+    try{ var w=await write(function(L){ var k=L.map(nz).indexOf(nz(n)); if(k<0)return null; var L2=L.slice(); L2.splice(k,1); return L2; });
+      S.list=w.L; S.loaded=true; S.at=Date.now(); S.err='';
+      if(!w.same){ try{ logAudit('거래처 양식 출고처 칩 빼기',n); }catch(e){} }
+      paintAll(); msg(c,w.same?('「'+n+'」 칩은 이미 빠져 있었어요'):('「'+n+'」 칩을 뺐어요')); }
+    catch(e){ console.error('TSC1221 칩 빼기',e); msg(c,'빼지 못했어요: '+(e&&e.message||e),1); } };
+  var open=function(c){ if(!boss())return; var ed=c.querySelector('.tsc-ed'); if(ed){ ed.parentNode.removeChild(ed); return; }
+    var bx=c.querySelector('.chips.src'); if(!bx)return;
+    ed=document.createElement('div'); ed.className='tsc-ed'; ed.style.cssText='margin-top:8px;padding:10px;border:1px dashed #94a3b8;border-radius:12px;background:#f8fafc';
+    ed.innerHTML='<div style="font-size:13px;font-weight:700;color:#334155;margin-bottom:6px">출고처 칩 직접 넣기 · 대표만 · 모든 기기에 보여요</div>'
+      +'<div style="display:flex;gap:6px;align-items:center"><input class="tsc-in" maxlength="15" placeholder="예) 넥센물류" style="flex:1;min-width:0;padding:8px 12px;font-size:15px;border-radius:10px;border:1px solid #cbd5e1"><button class="chip" data-a="tscsave">추가</button></div>'
+      +'<div style="margin-top:8px;font-size:12px;color:#64748b">직접 넣은 칩 (누르면 빼기)</div><div class="tsc-list" style="margin-top:4px;display:flex;flex-wrap:wrap;gap:6px"></div>'
+      +'<div class="tsc-msg" style="margin-top:6px;font-size:13px"></div><div style="margin-top:6px"><button class="chip" data-a="tscclose">닫기</button></div>';
+    bx.parentNode.insertBefore(ed,bx.nextSibling);
+    var inp=ed.querySelector('.tsc-in'); inp.addEventListener('keydown',function(ev){ if(ev.key==='Enter'){ ev.preventDefault(); add(c); } });
+    list(c); if(!S.loaded)load(true); try{ inp.focus(); }catch(e){} };
+  var a0=tfmAct;
+  var w=function(a,t,ev){
+    if(a==='tscadd'||a==='tscsave'||a==='tscdel'||a==='tscclose'){ var c=null; try{ c=tfmLineOf(t); }catch(e){} if(!c)return;
+      try{ if(a==='tscadd')open(c); else if(a==='tscsave')add(c); else if(a==='tscdel')del(c,t.getAttribute('data-n')||''); else { var ed=c.querySelector('.tsc-ed'); if(ed)ed.parentNode.removeChild(ed); } }catch(e){ console.error('TSC1221',e); }
+      return; }
+    return a0.apply(this,arguments); };
+  w.__tsc=true; tfmAct=w; window.tfmAct=w;
+  var l0=tfmAddLine;
+  tfmAddLine=function(){ var d=l0.apply(this,arguments); try{ paint(d); }catch(e){ console.error('TSC1221 칩 그리기',e); } try{ load(false); }catch(e){ console.error('TSC1221 출고처 칩 읽기',e); } return d; };
+  window.tfmAddLine=tfmAddLine;
+  try{ if(lines().length){ paintAll(); load(false); } }catch(e){ console.error('TSC1221 처음 그리기',e); }
+})();
+/* ▲TSC1221 */
+/* ▼TFL1221 (12/21 호준님 「거래처에서 창고재고를 연결하는경우에는 판매되는 상품에대한 패턴 사이즈 등의 정보를 연결된 재고를 기준으로 변경되게할수있어?? 이건 창고재고연결한정이야 그리고 거래처양식만 해당되는거야」 → 「맞아 그렇게 해」(연식도 패턴 칸 뒤에)
+   거래처 양식(폰·트레이드 앱 화면) 줄에서 [🔗 창고 재고 연결]로 재고를 고르면: 패턴 칸 = 「브랜드 패턴 (6P부터 P수) 연식」 · 사이즈 칸 = 재고 사이즈 → 저장하면 직배송방 카드·입고방·거래처 시트·카톡 글이 이 글로.
+   [✕ 빼기]면 처음 적은 글로(그 사이 손으로 고친 칸은 고친 그대로) · 다른 재고로 다시 고르면 그 재고 글로(처음 적은 글은 계속 기억).
+   재고 정보를 못 찾으면 칸은 처음 글로 두고 그 줄에 ⚠ 안내(숨기지 않음). 창고 재고 연결 때만 · 이 양식만(주문방·택배방·직배송방 카드의 재고 연결은 그대로). 폐타이어 자동 값(WST1208)과 같은 꼴. */
+(function(){
+  if(typeof tfmAct!=='function'||typeof tfmLineOf!=='function')return;
+  var prodOf=function(pid){ var hit=null;
+    try{ if(typeof TFM_SZ!=='undefined'&&TFM_SZ)Object.keys(TFM_SZ).some(function(key){ var e=TFM_SZ[key], l=e&&e.list; if(!l||!l.length)return false; for(var i=0;i<l.length;i++){ if(l[i]&&l[i].id===pid){ hit=l[i]; return true; } } return false; }); }catch(e){ console.error('TFL1221 재고 찾기',e); }
+    if(!hit){ try{ if(typeof stkP!=='undefined'&&stkP&&stkP.find)hit=stkP.find(function(x){ return x&&x.id===pid; })||null; }catch(e){ console.error('TFL1221 재고 찾기',e); } }
+    return hit; };
+  var txtOf=function(p,dot){ var pl=''; try{ pl=tfmPly(p.ply); }catch(e){}
+    return {pat:[p.br,p.name,pl,dot].map(function(x){ return String(x==null?'':x).trim(); }).filter(Boolean).join(' '),size:String(p.size==null?'':p.size).trim()}; };
+  var note=function(c,txt,warn){ var s=c.querySelector('.lk-sel'); if(!s)return; var d=document.createElement('div'); d.className='tfl-note'; d.style.cssText='margin-top:4px;font-size:13px;font-weight:600;color:'+(warn?'#b45309':'#475569'); d.textContent=txt; s.appendChild(d); };
+  var back=function(c){ var o=c._tflOrig, s=c._tflSet; c._tflOrig=null; c._tflSet=null; if(!o||!s)return;
+    var pi=c.querySelector('.pat'), si=c.querySelector('.size');
+    if(pi&&pi.value===s.pat)pi.value=o.pat;
+    if(si&&si.value===s.size)si.value=o.size; };
+  var fill=function(c){ var k=c._link, pi=c.querySelector('.pat'), si=c.querySelector('.size'); if(!k||!pi||!si)return;
+    var p=prodOf(k.pid), w=p?txtOf(p,k.dot||''):null;
+    if(!w||!w.pat||!w.size){ back(c); note(c,'⚠ 이 재고의 패턴·사이즈를 못 찾아 칸은 적은 글 그대로예요 — 맞는지 꼭 보고 저장해 주세요',1); console.error('TFL1221 재고 정보 못 찾음',k.pid); return; }
+    if(!c._tflOrig)c._tflOrig={pat:pi.value,size:si.value};
+    pi.value=w.pat; si.value=w.size; c._tflSet={pat:w.pat,size:w.size};
+    note(c,'↳ 재고 글로 바꿨어요 — 패턴 「'+w.pat+'」 · 사이즈 「'+w.size+'」 ([✕ 빼기]를 누르면 처음 적은 글로)'); };
+  var a0=tfmAct;
+  var w=function(a,t,ev){ var c=null, before=null;
+    if(a==='pickstock'||a==='unlink'){ try{ c=tfmLineOf(t); before=c?c._link:null; }catch(e){ c=null; } }
+    var r=a0.apply(this,arguments);
+    if(c){ try{ if(a==='pickstock'&&c._link&&c._link!==before)fill(c); else if(a==='unlink'&&!c._link)back(c); }
+      catch(e){ console.error('TFL1221 패턴·사이즈 바꾸기',e); try{ note(c,'⚠ 패턴·사이즈 칸을 못 바꿨어요 — 맞는지 보고 저장해 주세요',1); }catch(e2){} } }
+    return r; };
+  w.__tfl=true; tfmAct=w; window.tfmAct=w;
+})();
+/* ▲TFL1221 */
 /* ▼RCV1203 (12/3 호준님 "직배송방에 회수/수거 용으로 집어넣을수있는 기능이 필요하다 · 이게 반품교환방에서 진행해야하는내용이된다 · 회수는 기존의 카드와는 색상이 달라야한다 · 직배송으로 나간것들중에 회수를 해야하는것도 코스짤때 포함 ·
    주문방 택배방에서 반품을눌렀을때 반품교환방에 등록되면서 직배송으로나갔던건 직배송방에 회수카드로 · 택배로 나갔던거라고 할지라도 직배송으로 회수카드를 만드는것도 가능하게 · 회수카드들은 택배전환에들어가더라도 절대로 경동으로 등록되지않아")
    ① 회수 카드 = 직배송방 카드 한 장(새 저장 칸 없음). 표식은 손으로 못 고치는 칸 raw_line = 「회수카드 + 반품교환방 줄 번호」, 제품 글 앞에 「↩회수 」(raw_line을 안 읽는 화면용 · 지워지면 다시 붙임). 채널 값은 있던 것(tel)을 씀.
