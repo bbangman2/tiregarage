@@ -30608,7 +30608,8 @@ var PN_MARK='', PN_REST='', PNM_OLD_BUILD=null;
    견적서(예약) 빠른 단추 네 줄 아래 「💵 매입가」 칸: 적은 금액을 읽어(10만·10만7천·100,000원·1.5만·만원·오만원 등) 견적 표에 「매입가」 줄(수량 1 · 단가 −금액)로 넣음 → 총 합계에서 빠짐 · 칸을 비우면 그 줄 빠짐 · Enter나 칸을 벗어나면 들어감.
    매입가 줄이 있으면 현장 결제는 0에서 멈추지 않고 마이너스까지 보임(빨간 글씨 = 손님께 드릴 돈). 매입가 줄이 없으면 지금과 같음.
    저장 때 예약 결제 칸: 매입가 줄이 있으면 견적 합계 한 줄로(0 이하면 비움 — 예약 금액 칸은 마이너스를 못 적음) — qrSave 안 한 줄(▼BUY1221 표시).
-   매입가 줄 = 부품 칸에 「매입」이 든 줄 중 금액이 마이너스인 첫 줄(손으로 적은 매입 줄도 같이 봄). 잠긴 견적서에서 넣으면 다른 빠른 단추처럼 바로 저장. */
+   매입가 줄 = 부품 칸에 「매입」이 든 줄 중 금액이 마이너스인 첫 줄(손으로 적은 매입 줄도 같이 봄). 잠긴 견적서에서 넣으면 다른 빠른 단추처럼 바로 저장.
+   (같은 날 더함) 호준님 「매입가는 수정안눌러도 쓸수있게」 → 잠긴 견적서(qrLockView가 적는 칸을 다 막음)에서도 매입가 칸은 열어 둠 · 「텍스트쓸수있는칸 오른쪽에 5 7 10 12 15 … 5만 7만 10만 12만 15만」 → 칸 오른쪽 단추(누르면 그 금액 · 다시 누르면 빼기). */
 (function(){
   if(typeof qrQuickHtml!=='function'||typeof qrSite!=='function'||typeof qtRowCalc!=='function'||typeof qtRender!=='function'||typeof qrRecalcPay!=='function'||typeof qtRecalc!=='function')return;
   var KN={'억':100000000,'만':10000}, KS={'천':1000,'백':100,'십':10}, BAD='못 읽었어요 — 예) 10만 · 10만7천 · 100,000원', BIG='1억 넘는 금액은 못 넣어요';
@@ -30645,18 +30646,22 @@ var PN_MARK='', PN_REST='', PNM_OLD_BUILD=null;
     if(render)qtRender(); else qtRecalc(); };
   window.qrBuyKey=function(ev,el){ if(ev&&ev.key==='Enter'){ ev.preventDefault(); try{ commit(el.value,true); }catch(e){ console.error('BUY1221 매입가 넣기',e); peek('넣지 못했어요: '+(e&&e.message||e),1); } } };
   window.qrBuyBlur=function(ev,el){ var rt=ev&&ev.relatedTarget; try{ commit(el.value,!!el.isConnected&&!(rt&&rt.tagName==='BUTTON')); }catch(e){ console.error('BUY1221 매입가 넣기',e); peek('넣지 못했어요: '+(e&&e.message||e),1); } };   /* 단추를 바로 누른 경우·화면이 새로 그려지는 중엔 다시 그리지 않고 값만 넣음(그 단추가 눌리게) */
+  var QV=[5,7,10,12,15];   /* ×만원 — 금액 바꾸면 여기만 */
+  window.qrBuyQuick=function(v){ try{ if(!qtCur||!qtCur.rows)return; var n=v*10000; commit((amt(qtCur.rows)===n)?'':String(n),true); }catch(e){ console.error('BUY1221 매입가 단추',e); peek('넣지 못했어요: '+(e&&e.message||e),1); } };
   var html=function(d){ var cur=amt((d&&d.rows)||[]);
     return '<div class="qr-buy" style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;background:#fff7ed;border:1px solid #fcd9a8;border-radius:9px;padding:6px 8px;margin:6px 0">'
       +'<span style="font-size:11.5px;font-weight:800;color:#8a4b12;margin-right:2px">💵 매입가</span>'
-      +'<input id="qr-buy-in" value="'+(cur?qtFmt(cur):'')+'" placeholder="예) 10만 · 10만7천 · 100,000원" autocomplete="off" oninput="qrBuyPeek(this.value)" onkeydown="qrBuyKey(event,this)" onblur="qrBuyBlur(event,this)" style="width:170px;max-width:55%;padding:5px 9px;font-size:13px;font-weight:800;border:1.5px solid #fcd9a8;border-radius:8px;background:#fff;color:#b91c1c">'
+      +'<input id="qr-buy-in" value="'+(cur?qtFmt(cur):'')+'" placeholder="예) 10만 · 10만7천 · 100,000원" autocomplete="off" oninput="qrBuyPeek(this.value)" onkeydown="qrBuyKey(event,this)" onblur="qrBuyBlur(event,this)" style="width:150px;max-width:50%;padding:5px 9px;font-size:13px;font-weight:800;border:1.5px solid #fcd9a8;border-radius:8px;background:#fff;color:#b91c1c">'
+      +QV.map(function(v){ return '<button type="button" class="rsv-algq'+(cur===v*10000?' on':'')+'" onclick="qrBuyQuick('+v+')">'+v+'</button>'; }).join('')
       +'<span id="qr-buy-peek" style="font-size:12px;font-weight:800;color:#b91c1c">'+(cur?('− '+qtFmt(cur)+'원'):'')+'</span>'
-      +'<span style="font-size:10.5px;color:#94a3b8;margin-left:2px">손님 물건을 사들인 값 · 총 합계에서 빠짐 · 매입가 줄로 들어감 · 칸을 비우면 빼기</span></div>'; };
+      +'<span style="font-size:10.5px;color:#94a3b8;margin-left:2px">×만원 · 손님 물건을 사들인 값 · 총 합계에서 빠짐 · 매입가 줄로 들어감 · 다시 누르면·칸을 비우면 빼기</span></div>'; };
   var red=function(){ if(!qtCur||!qtCur.rsv)return; ['qr-site','qr-site2','qt-grand'].forEach(function(id){ var e=document.getElementById(id); if(!e)return; var neg=String(e.textContent||'').trim().charAt(0)==='-'; e.style.color=neg?'#b91c1c':''; }); };
   var sync=function(){ if(!qtCur||!qtCur.rsv)return; var e=document.getElementById('qr-buy-in'); if(!e||document.activeElement===e)return; var cur=amt(qtCur.rows), want=cur?qtFmt(cur):''; if(e.value!==want){ e.value=want; peek(cur?('− '+qtFmt(cur)+'원'):''); } };
   var h0=qrQuickHtml; qrQuickHtml=function(d){ var h=h0.apply(this,arguments); try{ h+=html(d); }catch(e){ console.error('BUY1221 매입가 칸',e); } return h; }; window.qrQuickHtml=qrQuickHtml;
   var s0=qrSite; qrSite=function(d,t){ var v=s0.apply(this,arguments); try{ if(d&&d.rsv&&d.rsv.depMode!=='add'&&t&&idx(d.rows)>=0)return t.sum-qtNum(d.rsv.deposit); }catch(e){ console.error('BUY1221 현장 결제',e); } return v; }; window.qrSite=qrSite;
   var p0=qrRecalcPay; qrRecalcPay=function(){ var r=p0.apply(this,arguments); try{ red(); sync(); }catch(e){ console.error('BUY1221',e); } return r; }; window.qrRecalcPay=qrRecalcPay;
   var r0=qtRender; qtRender=function(){ var r=r0.apply(this,arguments); try{ red(); }catch(e){ console.error('BUY1221',e); } return r; }; window.qtRender=qtRender;
+  if(typeof qrLockView==='function'){ var k0=qrLockView; qrLockView=function(){ var r=k0.apply(this,arguments); try{ var e=document.getElementById('qr-buy-in'); if(e){ e.disabled=false; e.classList.remove('qr-locked'); } }catch(x){ console.error('BUY1221 매입가 칸 열기',x); } return r; }; window.qrLockView=qrLockView; }   /* 잠긴 견적서에서도 매입가 칸은 씀 */
 })();
 /* ▲BUY1221 */
 /* ▼TSC1221 (12/21 호준님 「이거왜 출고처에 넥센물류가없지 추가해줘 추가를 내가 직접하는것도 가능하게해줘 출고처 칩 추가」 — 거래처 양식(폰·트레이드 앱 화면) 출고처 칩
