@@ -25591,7 +25591,7 @@ async function qrSave(){   // 저장 = 숨긴 기존 예약 폼에 옮겨 rsvSub
     function lineOf(x){ var c=qtRowCalc(x), q=qtNum(x.qty); if(q>1&&c.unit&&!c.labor&&(!c.pm||c.unit*q===c.pamt))return [String(c.unit),String(q)]; return [c.sum?String(c.sum):'','']; }   // 단가×수량이면 그대로(부품가 먼저 적은 줄은 딱 나눠질 때만), 아니면 그 줄 총액
     var vr=rows.filter(function(x){return qtRowCalc(x).sum>0;}), L1=['',''], L2=['',''], addDep=(R.depMode==='add')?dep:0;
     if(vr.length===1)L1=lineOf(vr[0]); else if(vr.length===2){ L1=lineOf(vr[0]); L2=lineOf(vr[1]); } else if(vr.length>2)L1=[String(T),''];   // 줄 1~2개 = 예약 결제 칸 1~2줄, 3개 넘으면 총액
-    if(addDep){ if(vr.length===1)L2=[String(addDep),'']; else if(vr.length===0)L1=[String(addDep),'']; else { var lv=(L2[1]&&qtNum(L2[1])>1)?qtNum(L2[0])*qtNum(L2[1]):qtNum(L2[0]); L2=[String(lv+addDep),'']; } }   // 더하기: 예약금을 둘째 줄(또는 둘째 줄 합)에 얹음 → 폼 '총액 − 예약금' = 견적 합계
+    if(addDep){ if(vr.length===1)L2=[String(addDep),'']; else if(vr.length===0)L1=[String(addDep),'']; else { var lv=(L2[1]&&qtNum(L2[1])>1)?qtNum(L2[0])*qtNum(L2[1]):qtNum(L2[0]); L2=[String(lv+addDep),'']; } } /* ▼BUY1221 매입가 줄이 있으면 예약 결제 칸은 견적 합계 한 줄(0 이하면 비움 — 예약 금액 칸은 마이너스를 못 적음) */ if(typeof qrBuyHas==='function'&&qrBuyHas(rows)){ var _bt=T+addDep; L1=[_bt>0?String(_bt):'','']; L2=['','']; } /* ▲BUY1221 */   // 더하기: 예약금을 둘째 줄(또는 둘째 줄 합)에 얹음 → 폼 '총액 − 예약금' = 견적 합계
     sv('rsv-payunit',L1[0]); sv('rsv-payqty',L1[1]); sv('rsv-paytotal',''); sv('rsv-payunit2',L2[0]); sv('rsv-payqty2',L2[1]); sv('rsv-paytotal2','');
     try{ rsvPayLast='unit'; rsvPayLast2='unit'; }catch(e){}
     rsvApplyPayMethod(R.pay||'현/카 동일'); sv('rsv-deposit',dep?String(dep):''); rsvCalc();
@@ -29490,7 +29490,7 @@ function jsrItem(r){ var bEn=String(r.BRAND||'').toUpperCase(); var br=JSR_BR[bE
 /* ── 넥센 줄 → 화면 줄 (11/4 실측: 관할 = 양지 R131 = dayStock · day0Stock 입고예정 · r111 양산 · r131 양지 · r151 대전 · r211 UHP · r221 Rare · 나머지 r칸은 시흥·대구·광주·인천 중 하나(어느 것인지 미확인) → '그 외 권역'으로 합침) ── */
 var JSR_NX_SEASON={WINTER:'겨울','ALL WEATHER':'사계절',SUMMER:'여름'};
 function jsrItemNx(r){ var sz=String(r.partsShortNm||'').replace(/\s+/g,'').replace('/R','R'); var ply=parseInt(r.PLYRATE,10)||4; var oe=String(r.oeSupply||'').trim(); var full=String(r.partsFullNm||'');
-  var tags=[]; if(/\bXL\b/.test(full))tags.push('XL'); if(oe)tags.push('OE '+oe.replace(/^\(OE\)/,'')); if(ply!==4)tags.push(ply+'P'); var se=JSR_NX_SEASON[String(r.season||'').trim()]; if(se)tags.push(se); var rm=String(r.remark||'').trim(); if(rm)tags.push(rm);
+  var tags=[]; if(/\bXL\b/.test(full))tags.push('XL'); if(oe){ var _nxFoam=/foam/i.test(oe), _nxOe=oe.replace(/\(\s*foam\s*\)|\bfoam\b/ig,'').replace(/\s+/g,' ').trim(); if(/^\(OE\)/i.test(_nxOe))tags.push(('OE '+_nxOe.replace(/^\(OE\)\s*/i,'')).trim()); else if(_nxOe)tags.push(_nxOe); if(_nxFoam)tags.push('흡음재'); }   /* NXS1221 (12/21 호준님 「넥센이 준 정보로 제대로 표시」) OE 칸에 섞여 오는 것 나눔: (OE)로 시작할 때만 OE+차량명 · FOAM=흡음재 딱지 · 그 밖(EV Root 등)은 넥센 글 그대로 — 전엔 무엇이든 「OE 」를 붙였음 */ if(ply!==4)tags.push(ply+'P'); var se=JSR_NX_SEASON[String(r.season||'').trim()]; if(se)tags.push(se); var rm=String(r.remark||'').trim(); if(rm)tags.push(rm);
   var plants={'양산':+r.r111col||0,'양지':+r.r131col||0,'대전':+r.r151col||0}; var other=['r141col','r161col','r171col','r231col'].reduce(function(s,k){ return s+(+r[k]||0); },0);
   var lp=+r.unitPrice||0, std=+r.stdDCPrice||0; var drStd=(lp>0&&std>0)?Math.round((1-std/lp)*1000)/10:NaN;
   return {src:'nx',pid:String(r.partsNo||''),matnr:'',bEn:'NEXEN',br:'넥센',main2:true,pat:String(r.pattern||''),patOld:'',nm:full,size:sz,ply:ply,spec:(String(r.partsLI||'')+String(r.partsSS||'')).trim(),tags:tags,org:'',det:String(r.partsNmOE||''),
@@ -30380,7 +30380,7 @@ function lzMore(k){ LZ[k]=lzSig(k); if(k==='om')omDrawBody(); else pmDrawBody();
 })();
 /* ▲AUK1202 */
 /* ▼VER1202 (12/2 호준님 "전부 다 테스트에") 지금 화면이 어느 판인지 방 목록 맨 아래에 보이고, 켜 둔 화면보다 새 판이 사이트에 올라오면 알려 줌(10분마다 + 화면으로 돌아올 때 · 파일 머리 정보만 물음) */
-var TG_BUILD='2026-12-21 TSC1221';
+var TG_BUILD='2026-12-21 BUY1221';
 (function(){ if(window._verOn)return; window._verOn=1; var V={base:null,newer:false,busy:false,err:''}; window.TG_VER=V;
   var sigOf=async function(){ if(!/^https?:$/.test(location.protocol))return null; var r=await fetch(location.pathname+'?_v='+Date.now(),{method:'HEAD',cache:'no-store'}); if(!r||!r.ok)throw new Error('사이트 응답 '+(r?r.status:'없음'));
     var e=String(r.headers.get('etag')||''); if(e.slice(0,2)==='W/')e=e.slice(2); return e||null; };   /* (12/16 VSG1216) 내용 지문만 봄 — 「고친 때」·「길이」는 사이트가 내용은 그대로인데도 바꿔서 헛알림이 떴음(12/16 10시대 32번) · 3분 확인(jhVersionCheck)과 같은 기준 */
@@ -30604,6 +30604,61 @@ var PN_MARK='', PN_REST='', PNM_OLD_BUILD=null;
     tfmOpen=function(){ try{ if(tfmCan()&&!dlvEditable())goToday(); }catch(e){ console.error(e); } return _to.apply(this,arguments); }; }
 })();
 /* ▲TFD1203 */
+/* ▼BUY1221 (12/21 호준님 「손님한태서 매입해서 무언가를 받고 그금액만큼 전체금액에서 할인 … 네줄의 버튼 아래 하나더 · 직접 숫자로 · 10만 100000 100,000원 10만원 10만7천 · 현장결제금액이없는경우는 마이너스로 · 이름은 매입가」 → 「정본에도 해줘」)
+   견적서(예약) 빠른 단추 네 줄 아래 「💵 매입가」 칸: 적은 금액을 읽어(10만·10만7천·100,000원·1.5만·만원·오만원 등) 견적 표에 「매입가」 줄(수량 1 · 단가 −금액)로 넣음 → 총 합계에서 빠짐 · 칸을 비우면 그 줄 빠짐 · Enter나 칸을 벗어나면 들어감.
+   매입가 줄이 있으면 현장 결제는 0에서 멈추지 않고 마이너스까지 보임(빨간 글씨 = 손님께 드릴 돈). 매입가 줄이 없으면 지금과 같음.
+   저장 때 예약 결제 칸: 매입가 줄이 있으면 견적 합계 한 줄로(0 이하면 비움 — 예약 금액 칸은 마이너스를 못 적음) — qrSave 안 한 줄(▼BUY1221 표시).
+   매입가 줄 = 부품 칸에 「매입」이 든 줄 중 금액이 마이너스인 첫 줄(손으로 적은 매입 줄도 같이 봄). 잠긴 견적서에서 넣으면 다른 빠른 단추처럼 바로 저장. */
+(function(){
+  if(typeof qrQuickHtml!=='function'||typeof qrSite!=='function'||typeof qtRowCalc!=='function'||typeof qtRender!=='function'||typeof qrRecalcPay!=='function'||typeof qtRecalc!=='function')return;
+  var KN={'억':100000000,'만':10000}, KS={'천':1000,'백':100,'십':10}, BAD='못 읽었어요 — 예) 10만 · 10만7천 · 100,000원', BIG='1억 넘는 금액은 못 넣어요';
+  var parse=function(v){ var s=String(v==null?'':v);
+    ['원',',',' ','−','–','-','+',String.fromCharCode(160),String.fromCharCode(9)].forEach(function(c){ s=s.split(c).join(''); });
+    if(!s)return 0;
+    if(/^[0-9.억만천백십]+$/.test(s)){ var tot=0, grp=0, cur='';
+      for(var k=0;k<s.length;k++){ var c=s.charAt(k); if((c>='0'&&c<='9')||c==='.'){ cur+=c; continue; }
+        var n=(cur==='')?NaN:parseFloat(cur); cur='';
+        if(KS[c]){ grp+=(isFinite(n)?n:1)*KS[c]; } else { var g=grp+(isFinite(n)?n:0); if(!g)g=1; tot+=g*KN[c]; grp=0; } }
+      if(cur!==''){ var n2=parseFloat(cur); if(!isFinite(n2))return NaN; grp+=n2; }
+      tot+=grp; return isFinite(tot)?Math.round(tot):NaN; }
+    if(typeof rsvParseWon==='function'){ var r=rsvParseWon(v); return (r>0)?Math.round(r):NaN; }   /* 한글로 쓴 금액(오만원 등)은 예약 금액 칸과 같은 읽기로 */
+    return NaN; };
+  var idx=function(rows){ var i=-1; (rows||[]).forEach(function(x,j){ if(i<0&&x&&x.kind!=='align'&&/매입/.test(String(x.part||''))&&qtRowCalc(x).sum<0)i=j; }); return i; };
+  var amt=function(rows){ var i=idx(rows); return (i>=0)?Math.max(0,-qtRowCalc(rows[i]).sum):0; };
+  window.qrBuyHas=function(rows){ try{ return idx(rows)>=0; }catch(e){ console.error('BUY1221 매입가 줄 찾기',e); return false; } };
+  window.qrBuyParse=parse;
+  var peek=function(t,bad){ var e=document.getElementById('qr-buy-peek'); if(!e)return; e.textContent=t||''; e.style.color=bad?'#b45309':'#b91c1c'; };
+  window.qrBuyPeek=function(v){ var s=String(v==null?'':v).trim();
+    if(!s){ peek((qtCur&&idx(qtCur.rows)>=0)?'→ 매입가 줄 빼기':''); return; }
+    var n=parse(s); if(!(n>0)){ peek(BAD,1); return; } if(n>=100000000){ peek(BIG,1); return; }
+    peek('→ '+n.toLocaleString()+'원 빼기'); };
+  var commit=function(v,render){ if(!qtCur||!qtCur.rows)return; var s=String(v==null?'':v).trim(), n=s?parse(s):0;
+    if(s&&!(n>0)){ peek(BAD,1); return; }
+    if(n>=100000000){ peek(BIG,1); return; }
+    var rows=qtCur.rows, i=idx(rows), cur=(i>=0)?Math.max(0,-qtRowCalc(rows[i]).sum):0;
+    if(n===cur)return;
+    if(!n){ rows.splice(i,1); }
+    else if(i>=0){ var row=rows[i]; row.qty='1'; row.unit=String(-n); row.labor=''; row.lunit=''; row.pamt=''; row.last=''; row.llast=''; }
+    else { var blank=-1; rows.forEach(function(x,j){ if(blank<0&&x&&x.kind!=='align'&&!(x.part||x.pat||x.work||x.qty||x.unit||x.labor))blank=j; });
+      var nr={part:'매입가',pat:'',out:'',work:'매입 (총액에서 뺌)',qty:'1',unit:String(-n),labor:''}; if(blank>=0)rows[blank]=nr; else rows.push(nr); }
+    if(typeof qrEditable==='function'&&!qrEditable()){ qtRender(); qrSave(); return; }   /* 잠긴 견적서 = 다른 빠른 단추처럼 바로 저장 */
+    if(render)qtRender(); else qtRecalc(); };
+  window.qrBuyKey=function(ev,el){ if(ev&&ev.key==='Enter'){ ev.preventDefault(); try{ commit(el.value,true); }catch(e){ console.error('BUY1221 매입가 넣기',e); peek('넣지 못했어요: '+(e&&e.message||e),1); } } };
+  window.qrBuyBlur=function(ev,el){ var rt=ev&&ev.relatedTarget; try{ commit(el.value,!!el.isConnected&&!(rt&&rt.tagName==='BUTTON')); }catch(e){ console.error('BUY1221 매입가 넣기',e); peek('넣지 못했어요: '+(e&&e.message||e),1); } };   /* 단추를 바로 누른 경우·화면이 새로 그려지는 중엔 다시 그리지 않고 값만 넣음(그 단추가 눌리게) */
+  var html=function(d){ var cur=amt((d&&d.rows)||[]);
+    return '<div class="qr-buy" style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;background:#fff7ed;border:1px solid #fcd9a8;border-radius:9px;padding:6px 8px;margin:6px 0">'
+      +'<span style="font-size:11.5px;font-weight:800;color:#8a4b12;margin-right:2px">💵 매입가</span>'
+      +'<input id="qr-buy-in" value="'+(cur?qtFmt(cur):'')+'" placeholder="예) 10만 · 10만7천 · 100,000원" autocomplete="off" oninput="qrBuyPeek(this.value)" onkeydown="qrBuyKey(event,this)" onblur="qrBuyBlur(event,this)" style="width:170px;max-width:55%;padding:5px 9px;font-size:13px;font-weight:800;border:1.5px solid #fcd9a8;border-radius:8px;background:#fff;color:#b91c1c">'
+      +'<span id="qr-buy-peek" style="font-size:12px;font-weight:800;color:#b91c1c">'+(cur?('− '+qtFmt(cur)+'원'):'')+'</span>'
+      +'<span style="font-size:10.5px;color:#94a3b8;margin-left:2px">손님 물건을 사들인 값 · 총 합계에서 빠짐 · 매입가 줄로 들어감 · 칸을 비우면 빼기</span></div>'; };
+  var red=function(){ if(!qtCur||!qtCur.rsv)return; ['qr-site','qr-site2','qt-grand'].forEach(function(id){ var e=document.getElementById(id); if(!e)return; var neg=String(e.textContent||'').trim().charAt(0)==='-'; e.style.color=neg?'#b91c1c':''; }); };
+  var sync=function(){ if(!qtCur||!qtCur.rsv)return; var e=document.getElementById('qr-buy-in'); if(!e||document.activeElement===e)return; var cur=amt(qtCur.rows), want=cur?qtFmt(cur):''; if(e.value!==want){ e.value=want; peek(cur?('− '+qtFmt(cur)+'원'):''); } };
+  var h0=qrQuickHtml; qrQuickHtml=function(d){ var h=h0.apply(this,arguments); try{ h+=html(d); }catch(e){ console.error('BUY1221 매입가 칸',e); } return h; }; window.qrQuickHtml=qrQuickHtml;
+  var s0=qrSite; qrSite=function(d,t){ var v=s0.apply(this,arguments); try{ if(d&&d.rsv&&d.rsv.depMode!=='add'&&t&&idx(d.rows)>=0)return t.sum-qtNum(d.rsv.deposit); }catch(e){ console.error('BUY1221 현장 결제',e); } return v; }; window.qrSite=qrSite;
+  var p0=qrRecalcPay; qrRecalcPay=function(){ var r=p0.apply(this,arguments); try{ red(); sync(); }catch(e){ console.error('BUY1221',e); } return r; }; window.qrRecalcPay=qrRecalcPay;
+  var r0=qtRender; qtRender=function(){ var r=r0.apply(this,arguments); try{ red(); }catch(e){ console.error('BUY1221',e); } return r; }; window.qtRender=qtRender;
+})();
+/* ▲BUY1221 */
 /* ▼TSC1221 (12/21 호준님 「이거왜 출고처에 넥센물류가없지 추가해줘 추가를 내가 직접하는것도 가능하게해줘 출고처 칩 추가」 — 거래처 양식(폰·트레이드 앱 화면) 출고처 칩
    ① 넥센물류 칩(한타물류 바로 뒤) — 입고방 거래처 이름은 지금처럼 출고지 사전(TG_SRC_DICT 넥센물류→넥센)으로.
    ② [＋ 칩 추가]는 대표만 보임 → 그 줄 아래 작은 칸: 이름 적고 [추가] · 직접 넣은 칩을 누르면 빼기 · [닫기]. 저장은 설정 표 'trade_src_chips'(모든 기기·트레이드 앱에 같이 보임 · 넣고 뺄 때 DB에서 다시 읽고 고침).
