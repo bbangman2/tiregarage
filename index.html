@@ -52706,5 +52706,114 @@ function ulInit(){
 try{ ulInit(); }catch(e){ console.warn('[미연결] 시작 실패',e); }
 </script>
 <!-- ▲ ul-block end -->
+<script>
+/* ▼TPC1222 (12/22 호준님 「송장번호가 나온거라면 그것과 관련되어있는 직배송카드가 접어서 들어가는거지 코스에 새로 안들어가게끔」 · 「그게 주문방에서한거든 택배방에서한거든 상관없이」 · 「이미 호차카드로 옮긴것도 만들어 · 완료처리된건 내비두고」)
+   주문 줄에 송장이 붙으면(경동 접수 · 송장 칸 직접 · 경동 송장 채우기 · 다시 등록 — 전부 jhOrdWrite를 지남) 그 줄이 직배송방으로 보낸 카드를 택배전환 탭 「✓ 확인됨(송장 자동)」으로.
+   · 사람이 직배송방에서 [📦 택배전환] → [확인]을 누른 것과 같은 칸만 바꿈(탭 · 순서 · 확인) — 재고 연결은 그대로(타이어는 택배로 나감)
+   · 대기 · 호차 · 미출고 카드 모두 / 직배송 완료 카드는 그대로 두고 크게 경고 / 회수 카드 · 취소 카드는 안 건드림 / 직배송방 카드에서 경동 접수한 송장(채우기로 줄에 옮겨 온 것)은 원래 길(출력 성공 자동 확인) 그대로
+   · 송장이 모두 취소되어 줄에 송장이 0장이 되면, 이 기능이 확인한 카드만 확인을 풀어 택배전환 탭에 다시 펼침(지금 경동 발송취소와 같게)
+   · 기록: 설정 tpc:카드뿌리(원래 자리 · 송장 · 누가 · 언제) · 직배송방 기록 · 감사 기록 / 호차에서 뺀 카드는 직배송방 기간 줄 끝 빨간 단추로 모아 보임([✓ 기사님께 알렸어요]까지)
+   빼기: py -I -X utf8 tpc1222_적용.py undo test (덩어리만 빠짐 · 이미 옮긴 카드는 그대로 — 카드 되돌리기는 tpc1222_db되돌리기.py) */
+(function(){ if(window._tpc1222)return; window._tpc1222=true;
+  var NL=String.fromCharCode(10);
+  var T=window.TPC={busy:{},again:{},q:[],t:null,warned:{},recs:null,at:0,p:null,err:''};
+  var who=function(){ return (typeof me!=='undefined'&&me&&me.name)||'?'; };
+  var iso=function(){ return new Date().toISOString(); };
+  var id8=function(x){ return String(x||'').slice(0,8); };
+  var carN=function(c){ var n=c&&c.car; return (typeof dlvCarNorm==='function')?dlvCarNorm(n):(n||1); };
+  var place=function(c){ if(!c)return '?'; if(c.tab==='parcel')return '택배전환'; if(c.tab==='hold')return '미출고'; var n=carN(c); return n===1?'대기':dlvCarName(n); };
+  var isCar=function(c){ return !!c&&c.tab==='deliv'&&carN(c)!==1; };
+  var lab=function(o,c){ var nm=(c&&(c.recv||c.tire))||(o&&o.recv)||''; return [(o&&o.platform)||'',(o&&o.order_no)?('주문 '+o.order_no):'',nm].filter(Boolean).join(' · '); };
+  var sendOf=function(o){ var L=Array.isArray(o&&o.logs)?o.logs:[], id=null; for(var i=0;i<L.length;i++){ var l=L[i]; if(!l)continue; if(l.t==='직배송방으로 보냄'&&l.dlv_id)id=l.dlv_id; else if(l.t==='직배송방에서 되돌림')id=null; } return id; };
+  var lastWb=function(o){ var L=Array.isArray(o&&o.logs)?o.logs:[]; for(var i=L.length-1;i>=0;i--){ if(L[i]&&L[i].t==='송장')return L[i]; } return null; };
+  var nosOf=function(g){ return ((g&&Array.isArray(g.nos))?g.nos:[]).map(function(n){ return String(n).trim(); }).filter(Boolean); };
+  function note(k,m){ T.q.push({k:k,m:m}); clearTimeout(T.t); T.t=setTimeout(flush,2000); }   /* 경동 접수 여러 줄 → 다 끝난 뒤 한 번에 */
+  function flush(){ if(Object.keys(T.busy).length){ clearTimeout(T.t); T.t=setTimeout(flush,700); return; } var q=T.q; T.q=[]; if(!q.length)return; var loud=q.some(function(x){ return x.k!=='ok'; }), txt=q.map(function(x){ return x.m; }).join(NL+NL);
+    if(loud||typeof stkToast!=='function'){ try{ alert(txt); }catch(e){} } else stkToast(q.map(function(x){ return x.m; }).join(' / ')); }
+  async function chainOf(did){ var r=await sb.from('deliveries').select('id,origin_id').eq('id',did).maybeSingle(); if(r&&r.error)throw new Error(r.error.message); if(!r||!r.data)return null;
+    var root=r.data.origin_id||r.data.id, ch=await sb.from('deliveries').select('*').or('id.eq.'+root+',origin_id.eq.'+root); if(ch&&ch.error)throw new Error(ch.error.message);
+    var L=((ch&&ch.data)||[]).filter(function(x){ return x&&!x.cancelled; }); L.sort(function(a,b){ return String(a.date_str||'').localeCompare(String(b.date_str||''))||String(a.created_at||'').localeCompare(String(b.created_at||'')); });
+    return {root:root,live:L.length?L[L.length-1]:null}; }
+  async function recGet(root){ var r=await sb.from('settings').select('value').eq('key','tpc:'+root).maybeSingle(); if(r&&r.error)throw new Error(r.error.message); return (r&&r.data&&r.data.value)||null; }
+  async function recPut(root,v){ var w=await sb.from('settings').upsert({key:'tpc:'+root,value:v,updated_at:iso()},{onConflict:'key'}); if(w&&w.error)throw new Error(w.error.message); T.recs=null; T.at=0; }
+  async function dlog(c,text){ try{ await sb.from('delivery_logs').insert({room_id:c.room_id,date_str:c.date_str||getTodayISO(),text:text+' ('+(c.recv||c.tire||'')+') [#'+id8(c.id)+']',user_name:who()}); }catch(e){} }
+  function cacheSet(o,c,root,on,moved){ try{ ((typeof deliveriesCache!=='undefined'&&deliveriesCache)||[]).forEach(function(x){ if(!x)return; if(moved&&x.id===c.id){ x.tab='parcel'; x.done=false; x.need_done=false; } if(x.id===root||x.origin_id===root)x.confirmed=on; }); }catch(e){}
+    try{ [(typeof OM!=='undefined'&&OM&&OM.mirror)||{},(typeof PM!=='undefined'&&PM&&PM.mirror)||{}].forEach(function(M){ var d=M[o.id]; if(d&&(d.id===c.id||d.id===root||d.origin_id===root)){ if(moved)d.tab='parcel'; d.confirmed=on; } }); }catch(e){} }
+  async function apply(o,c,root,nos,g){
+    if(c.done){ var wk=root+'|'+nos.join(','); if(!T.warned[wk]){ T.warned[wk]=1; note('warn','⚠ '+lab(o,c)+NL+'직배송방 카드가 이미 「직배송 완료」('+place(c)+' · '+(c.date_str||'')+')인데 송장 '+nos.length+'장이 나왔어요 — 두 번 나가는지 꼭 확인해 주세요 (카드는 그대로 뒀어요)'); try{ logAudit('⚠ 직배송 완료 카드에 송장',lab(o,c),place(c)+' 완료 · '+(c.date_str||''),'송장 '+nos.join(',')); }catch(e){} } return; }
+    if(c.tab==='parcel'&&c.confirmed)return;
+    var at=iso(), by=who(), car=isCar(c), was=place(c), moved=(c.tab!=='parcel'), old=null; try{ old=await recGet(root); }catch(e){ old=null; }
+    var from=(old&&old.from&&old.from.tab!=='parcel')?old.from:{tab:c.tab,car:c.car||null,date:c.date_str||'',id:c.id,place:was};
+    if(moved){ var mx=await sb.from('deliveries').select('sort_order').eq('room_id',c.room_id).eq('date_str',c.date_str).eq('tab','parcel').not('sort_order','is',null).order('sort_order',{ascending:false}).limit(1); if(mx&&mx.error)throw new Error(mx.error.message);
+      var so=((mx&&mx.data&&mx.data[0]&&mx.data[0].sort_order)||0)+1;
+      var u=await sb.from('deliveries').update({tab:'parcel',done:false,need_done:false,sort_order:so}).eq('id',c.id).eq('tab',c.tab).not('done','is',true).not('cancelled','is',true).select('id'); if(u&&u.error)throw new Error(u.error.message);
+      if(!(u&&u.data&&u.data.length))throw new Error('그 사이 카드가 바뀌었어요(다른 화면에서 옮기거나 완료·취소함)'); }
+    var cu={confirmed:true,confirmed_at:at,confirmed_by:by+'(송장 자동)'}, w=await sb.from('deliveries').update(cu).or('id.eq.'+root+',origin_id.eq.'+root);
+    if(w&&w.error&&/confirmed_(at|by)/.test(String(w.error.message||'')))w=await sb.from('deliveries').update({confirmed:true}).or('id.eq.'+root+',origin_id.eq.'+root);
+    if(w&&w.error)throw new Error((moved?'택배전환 탭으로는 옮겼는데 확인 표시를 못 했어요: ':'')+w.error.message);
+    try{ await dlvCfMark(root,true,by+' 송장 자동',true,at); }catch(e){}
+    var rec={at:at,by:by,order_id:o.id,lab:lab(o,c),nos:nos.slice(),how:String((g&&g.how)||''),from:from,card:c.id,room:c.room_id,ack:(old&&old.ack)||null,undone:null,n:((old&&old.n)||0)+1};
+    try{ await recPut(root,rec); }catch(e){ note('fail','⚠ '+lab(o,c)+' — 카드는 택배전환으로 옮겼지만 옮긴 기록(원래 자리)을 못 남겼어요: '+String(e&&e.message||e)); try{ logAudit('⚠ 송장→택배전환 기록 실패',lab(o,c),'',String(e&&e.message||e)); }catch(_e){} }
+    await dlog(c,'📦 송장 '+nos.length+'장 나옴 → '+(moved?was+'에서 택배전환 「확인됨」으로':'택배전환 카드 「확인됨」으로')+' (송장 자동 · '+by+')');
+    try{ logAudit('📦 송장 → 직배송 카드 택배전환',lab(o,c),was+(c.date_str?' · '+c.date_str:''),'송장 '+nos.join(',')+' · 카드 #'+id8(c.id)+(g&&g.how?' · '+g.how:'')); }catch(e){}
+    cacheSet(o,c,root,true,moved);
+    note(car?'car':'ok','📦 '+lab(o,c)+' — 송장이 나와서 '+(moved?'직배송방 카드를 '+was+'에서 택배전환 「확인됨」으로 옮겼어요':'직배송방 택배전환 카드를 「확인됨」으로 접었어요')+(car?NL+'⚠ '+was+' 코스에서 빠졌어요 — 기사님께 꼭 알려 주세요 (직배송방 위 빨간 단추에도 떠요)':''));
+  }
+  async function unapply(o,c,root){
+    var v=await recGet(root); if(!v||v.undone)return; if(!(c.tab==='parcel'&&c.confirmed))return;
+    var at=iso(), by=who(), w=await sb.from('deliveries').update({confirmed:false}).or('id.eq.'+root+',origin_id.eq.'+root); if(w&&w.error)throw new Error(w.error.message);
+    try{ await dlvCfMark(root,false,by+' 송장 취소 자동',true,at); }catch(e){}
+    var fp=(v.from&&v.from.place)||'?'; v.undone={at:at,by:by};
+    try{ await recPut(root,v); }catch(e){ note('fail','⚠ '+lab(o,c)+' — 카드 확인은 풀었지만 기록을 못 고쳤어요: '+String(e&&e.message||e)); }
+    await dlog(c,'↩ 송장이 모두 취소됨 → 택배전환 카드 확인을 풀어 다시 펼침 (원래 '+fp+')');
+    try{ logAudit('↩ 송장 취소 → 택배전환 확인 풀림',lab(o,c),'원래 '+fp,'카드 #'+id8(c.id)); }catch(e){}
+    cacheSet(o,c,root,false,false);
+    note('warn','↩ '+lab(o,c)+' — 송장이 모두 취소되어 직배송방 택배전환 카드의 확인을 풀었어요(원래 '+fp+'). 택배로 다시 접수할지, 직배송으로 되돌릴지 정해 주세요');
+  }
+  async function run(o){ var k=String((o&&o.id)||''); if(!k)return; if(T.busy[k]){ T.again[k]=o; return; } T.busy[k]=1;
+    try{ var did=sendOf(o); if(!did)return; var g=lastWb(o), nos=nosOf(g);
+      if(nos.length&&/직배송방 카드/.test(String((g&&g.how)||'')))return;   /* 직배송방 카드에서 접수한 송장 — 원래 길(출력 성공 자동 확인) 그대로 */
+      var ch=await chainOf(did); if(!ch){ if(nos.length)note('warn','⚠ '+lab(o)+' — 송장이 나왔는데 이 주문이 보낸 직배송방 카드를 못 찾았어요(지워짐?) — 직배송방에서 확인해 주세요'); return; }
+      var c=ch.live; if(!c)return;
+      try{ if(typeof rcvIs==='function'&&rcvIs(c))return; }catch(e){}
+      if(nos.length)await apply(o,c,ch.root,nos,g); else await unapply(o,c,ch.root); }
+    catch(e){ console.error('TPC1222',e); note('fail','⚠ '+lab(o)+NL+'송장 기록은 저장됐지만 직배송방 카드를 '+(nosOf(lastWb(o)).length?'택배전환으로 못 바꿨어요':'다시 펼치지 못했어요')+': '+String(e&&e.message||e)+NL+'직배송방에서 손으로 [📦 택배전환] → [확인]을 눌러 주세요'); try{ logAudit('⚠ 송장→택배전환 실패',lab(o),'',String(e&&e.message||e)); }catch(_e){} }
+    finally{ delete T.busy[k]; var a=T.again[k]; delete T.again[k]; if(a)await run(a); } }
+  if(typeof jhOrdWrite==='function'){ var W0=jhOrdWrite; jhOrdWrite=async function(o,entries){ var r=await W0.apply(this,arguments);
+      try{ if(r===true&&o&&Array.isArray(entries)&&entries.some(function(e){ return e&&(e.t==='송장'||e.t==='송장 취소'); }))await run(o); }catch(e){ console.error('TPC1222',e); }
+      return r; }; }
+  else console.error('TPC1222: jhOrdWrite 없음 — 송장→택배전환이 안 붙음');
+  /* 직배송방 위 빨간 단추 — 그릴 때마다 붙이고 기록은 1분마다 새로 읽음(읽은 뒤 바뀌었으면 단추만 다시) */
+  function loadRecs(force){ if(T.p)return T.p; if(!force&&T.recs&&Date.now()-T.at<60000)return Promise.resolve(T.recs);
+    T.p=(async function(){ try{ var r=await sb.from('settings').select('key,value').like('key','tpc:%').gte('updated_at',new Date(Date.now()-3*86400000).toISOString()).order('updated_at',{ascending:true}).limit(500); if(r&&r.error)throw new Error(r.error.message);
+        T.recs=((r&&r.data)||[]).map(function(x){ return Object.assign({key:x.key},x.value||{}); }); T.err=''; }catch(e){ T.err=String(e&&e.message||e); if(!T.recs)T.recs=[]; }
+      T.at=Date.now(); T.p=null; return T.recs; })();
+    return T.p; }
+  function barItems(){ var rid=(typeof curRoom!=='undefined'&&curRoom&&curRoom.id)||''; return (T.recs||[]).filter(function(v){ return v&&v.from&&v.from.tab==='deliv'&&v.from.place&&v.from.place!=='대기'&&!v.ack&&!v.undone&&(!rid||!v.room||v.room===rid); }); }
+  function barHtml(){ var n=barItems().length; if(!n&&!T.err)return '';
+    return '<button id="tpc-bar" onclick="tpcList()" style="margin-left:6px;min-height:30px;padding:3px 10px;border-radius:8px;border:2px solid #dc2626;background:#fef2f2;color:#b91c1c;font-weight:900;font-size:13px;cursor:pointer" title="송장이 나와서 택배전환으로 옮긴 직배송 카드 중 호차 코스에 있던 것 — 기사님께 알린 뒤 눌러서 [✓ 기사님께 알렸어요]">'+(n?'📦 송장 나와 코스에서 뺀 카드 '+n+'장':'⚠ 코스에서 뺀 카드 기록을 못 읽음')+'</button>'; }
+  function paintBar(){ var bx=document.getElementById('dlv-spanbar'); if(!bx)return; var x=document.getElementById('tpc-bar'); if(x)x.remove(); var h=barHtml(); if(h)bx.insertAdjacentHTML('beforeend',h); }
+  var sig=function(){ return barItems().map(function(v){ return v.key; }).join(',')+'|'+T.err; };
+  if(typeof _renderDeliveryCore==='function'){ var R0=_renderDeliveryCore; _renderDeliveryCore=function(){ var r=R0.apply(this,arguments); try{ paintBar(); var s0=sig(); loadRecs(false).then(function(){ if(sig()!==s0)paintBar(); }); }catch(e){ console.error('TPC1222 단추',e); } return r; }; }
+  window.tpcList=async function(){ try{ await loadRecs(true); }catch(e){} var L=barItems(), old=document.getElementById('tpc-ov'); if(old)old.remove();
+    var BT='min-height:34px;padding:4px 11px;border-radius:9px;border:1.5px solid #94a3b8;background:#fff;color:#0f172a;font-size:13px;font-weight:800;cursor:pointer';
+    var ov=document.createElement('div'); ov.id='tpc-ov'; ov.style.cssText='position:fixed;left:0;top:0;right:0;bottom:0;z-index:100350;background:rgba(15,23,42,.55);overflow:auto;padding:10px;box-sizing:border-box';
+    var h='<div style="background:#fff;color:#111;max-width:620px;margin:0 auto;border-radius:14px;padding:14px;box-sizing:border-box;font-size:14px"><div style="display:flex;align-items:center;gap:8px"><div style="flex:1;font-size:17px;font-weight:900;color:#b91c1c">📦 송장 나와 코스에서 뺀 카드 '+L.length+'장</div><button data-tpc="close" style="'+BT+'">닫기</button></div>'
+      +'<div style="font-size:12.5px;color:#64748b;margin:3px 0 10px">주문방·택배방에서 송장이 나와서, 호차 코스에 있던 직배송 카드를 택배전환 「✓ 확인됨」으로 옮긴 것이에요. 기사님이 두 번 싣지 않게 알린 뒤 [✓ 기사님께 알렸어요]를 눌러 주세요.</div>';
+    if(T.err)h+='<div style="border:2px solid #dc2626;border-radius:9px;padding:7px 10px;margin-bottom:8px;color:#b91c1c;font-weight:800">⚠ 기록을 못 읽었어요: '+esc(T.err)+'</div>';
+    if(!L.length)h+='<div style="color:#64748b;padding:10px 0">남은 것이 없어요.</div>';
+    L.forEach(function(v){ h+='<div style="border:1.5px solid #fecaca;border-radius:10px;padding:8px 10px;margin-bottom:7px"><div style="font-weight:900">'+esc(v.lab||'')+'</div><div style="font-size:12.5px;color:#475569;margin-top:2px">'+esc((v.from&&v.from.place)||'')+(v.from&&v.from.date?' ('+esc(v.from.date)+')':'')+' → 택배전환 확인됨 · 송장 '+esc((v.nos||[]).join(', '))+' · '+esc(kstMDHMof(v.at))+' '+esc(v.by||'')+'</div><div style="margin-top:6px"><button data-tpc-ack="'+esc(v.key)+'" style="'+BT+';border-color:#16a34a;color:#166534">✓ 기사님께 알렸어요</button></div></div>'; });
+    ov.innerHTML=h+'</div>'; document.body.appendChild(ov);
+    ov.onclick=async function(ev){ var b=ev.target&&ev.target.closest&&ev.target.closest('button'); if(ev.target===ov||(b&&b.dataset.tpc==='close')){ ov.remove(); return; } var k=b&&b.dataset.tpcAck; if(!k||b.disabled)return; b.disabled=true; b.textContent='저장 중…';
+      try{ var r=await sb.from('settings').select('value').eq('key',k).maybeSingle(); if(r&&r.error)throw new Error(r.error.message); var v=r&&r.data&&r.data.value; if(!v)throw new Error('기록이 없어요');
+        if(!v.ack){ v.ack={by:who(),at:iso()}; var w=await sb.from('settings').upsert({key:k,value:v,updated_at:iso()},{onConflict:'key'}); if(w&&w.error)throw new Error(w.error.message);
+          try{ logAudit('📦 코스에서 뺀 카드 — 기사님께 알림',v.lab||k,(v.from&&v.from.place)||'',''); }catch(e){}
+          try{ if(v.room)await sb.from('delivery_logs').insert({room_id:v.room,date_str:(v.from&&v.from.date)||getTodayISO(),text:who()+'님이 「송장 나와 코스에서 뺀 카드」를 기사님께 알렸어요 ('+(v.lab||'')+') [#'+id8(v.card)+']',user_name:who()}); }catch(e){} }
+        T.recs=null; T.at=0; await loadRecs(true); paintBar(); window.tpcList(); }
+      catch(e){ b.disabled=false; b.textContent='✓ 기사님께 알렸어요'; alert('저장 못 했어요: '+String(e&&e.message||e)); } }; };
+  window.TPC_T={run:run,sendOf:sendOf,loadRecs:loadRecs,barItems:barItems,barHtml:barHtml,paintBar:paintBar,flush:flush,place:place};
+})();
+/* ▲TPC1222 */
+</script>
 </body>
 </html>
