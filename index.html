@@ -30399,7 +30399,7 @@ function lzMore(k){ LZ[k]=lzSig(k); if(k==='om')omDrawBody(); else pmDrawBody();
 })();
 /* ▲AUK1202 */
 /* ▼VER1202 (12/2 호준님 "전부 다 테스트에") 지금 화면이 어느 판인지 방 목록 맨 아래에 보이고, 켜 둔 화면보다 새 판이 사이트에 올라오면 알려 줌(10분마다 + 화면으로 돌아올 때 · 파일 머리 정보만 물음) */
-var TG_BUILD='2026-12-21 BUY1221';
+var TG_BUILD='2026-12-22 BRN1222';
 (function(){ if(window._verOn)return; window._verOn=1; var V={base:null,newer:false,busy:false,err:''}; window.TG_VER=V;
   var sigOf=async function(){ if(!/^https?:$/.test(location.protocol))return null; var r=await fetch(location.pathname+'?_v='+Date.now(),{method:'HEAD',cache:'no-store'}); if(!r||!r.ok)throw new Error('사이트 응답 '+(r?r.status:'없음'));
     var e=String(r.headers.get('etag')||''); if(e.slice(0,2)==='W/')e=e.slice(2); return e||null; };   /* (12/16 VSG1216) 내용 지문만 봄 — 「고친 때」·「길이」는 사이트가 내용은 그대로인데도 바꿔서 헛알림이 떴음(12/16 10시대 32번) · 3분 확인(jhVersionCheck)과 같은 기준 */
@@ -30623,6 +30623,53 @@ var PN_MARK='', PN_REST='', PNM_OLD_BUILD=null;
     tfmOpen=function(){ try{ if(tfmCan()&&!dlvEditable())goToday(); }catch(e){ console.error(e); } return _to.apply(this,arguments); }; }
 })();
 /* ▲TFD1203 */
+/* ▼BRN1222 (12/22 호준님 「이거왜이렇게 들어간거지?? 넥센타이어로 되어있어야하는데」·「정본에서 바로수정해」) 주문 상품명으로 브랜드 정하기 두 군데:
+   ① jhFindBrand — 원래 것(한글 브랜드 이름 15개)으로 못 찾으면 그 브랜드들의 영어 이름(NEXEN·HANKOOK·KUMHO…)과 재고에 있는 브랜드 8개(레이다·요코하마·트라이앵글·웨스트레이크·윈런·파이어스톤·맥시스·안나이트 — 한글·영어)도 찾음(글자 앞쪽에 있는 것 · 영어는 낱말 경계).
+   ② jhName2Brand — 재고 상품명 낱말이 주문 상품명 안에 글자로 들어 있기만 하면 「재고 목록 맨 앞 상품」의 브랜드를 쓰던 것을
+      (a) 낱말 경계 — 낱말 끝 글자와 그 바로 앞뒤 글자가 둘 다 영어이거나 둘 다 숫자이면 안 침(11번가 「NEXEN iQ Series 1」에 굿이어 상품 「E. LS EXE」의 「EXE」가 걸려 굿이어가 되던 것 · 「TA51EV」의 TA51은 숫자→영어라 인정) · 재고 상품명은 괄호·쉼표도 나눔(「(RF12)」→RF12)
+      (b) 걸린 상품 중 「겹치는 낱말 수 → 그 상품 이름을 덮은 비율 → 겹친 글자 수 → 재고 목록 순서」로 가장 잘 맞는 상품의 브랜드.
+      정본 재고 8,756개 · 정본 주문방 상품명 4,915가지로 견줌(핑 줄은 핑 자료에 적힌 브랜드가 정답): 옛 방법 91.5% → 99.6% 맞음. 3글자 이상·숫자만은 빼기는 원래대로 · 같은 이름은 기억(재고 목록이 바뀌면 비움). */
+(function(){
+  if(typeof jhFindBrand!=='function'||typeof jhName2Brand!=='function')return;
+  var EN=[['NEXEN','넥센'],['HANKOOK','한국'],['KUMHO','금호'],['MICHELIN','미쉐린'],['PIRELLI','피렐리'],['SAILUN','사일룬'],['LAUFENN','라우펜'],['DUNLOP','던롭'],['CONTINENTAL','콘티넨탈'],['GOODYEAR','굿이어'],['BRIDGESTONE','브리지스톤'],['HABILEAD','하빌리드'],['KAPSEN','캡센'],['KENDA','켄다'],
+    ['레이다','레이다'],['RADAR','레이다'],['요코하마','요코하마'],['YOKOHAMA','요코하마'],['트라이앵글','트라이앵글'],['TRIANGLE','트라이앵글'],['웨스트레이크','웨스트레이크'],['WESTLAKE','웨스트레이크'],['윈런','윈런'],['WINRUN','윈런'],['파이어스톤','파이어스톤'],['FIRESTONE','파이어스톤'],['맥시스','맥시스'],['MAXXIS','맥시스'],['안나이트','안나이트'],['ANNAITE','안나이트']];
+  var DIG=/^[0-9]+$/;
+  var isL=function(ch){ return !!ch&&ch>='A'&&ch<='Z'; }, isD=function(ch){ return !!ch&&ch>='0'&&ch<='9'; };
+  var same=function(a,b){ return (isL(a)&&isL(b))||(isD(a)&&isD(b)); };
+  var cut=function(s){ return s.split('(').join(' ').split(')').join(' ').split('[').join(' ').split(']').join(' ').split(',').join(' '); };
+  var SP=new RegExp('['+String.fromCharCode(32,9,10,11,12,13,47,160,5760,8192,8193,8194,8195,8196,8197,8198,8199,8200,8201,8202,8232,8233,8239,8287,12288,65279)+']+');   /* 원래 나누기(공백 전부·빗금)와 같은 글자들 */
+  var at=function(up,w){ var k=up.indexOf(w), f=w.charAt(0), l=w.charAt(w.length-1);
+    while(k>=0){ if(!(k>0&&same(up.charAt(k-1),f))&&!same(up.charAt(k+w.length),l))return k; k=up.indexOf(w,k+1); } return -1; };
+  window.jhBrandAt=at;
+  var f0=jhFindBrand;
+  jhFindBrand=function(name){ var r=f0.apply(this,arguments); if(r)return r;
+    try{ var up=String(name||'').toUpperCase(), best=-1, br='';
+      for(var i=0;i<EN.length;i++){ var k=at(up,EN[i][0]); if(k>=0&&(best<0||k<best)){ best=k; br=EN[i][1]; } }
+      return br; }catch(e){ console.error('BRN1222 영어 브랜드',e); return ''; } };
+  window.jhFindBrand=jhFindBrand;
+  var C={arr:null,len:-1};
+  var prep=function(L){ if(C.arr===L&&C.len===L.length)return; C.arr=L; C.len=L.length; C.map=Object.create(null); C.words=[]; C.cnt=[]; C.memo=Object.create(null); C.memoN=0;
+    for(var i=0;i<L.length;i++){ var p=L[i]; if(!p||!p.name||!p.br)continue; var seen=Object.create(null), ws=cut(String(p.name).toUpperCase()).split(SP), n=0;
+      for(var w=0;w<ws.length;w++){ var x=ws[w]; if(x.length>=3&&!DIG.test(x)&&!seen[x]){ seen[x]=1; n++; if(!C.map[x]){ C.map[x]=[]; C.words.push(x); } C.map[x].push(i); } }
+      C.cnt[i]=n; } };
+  jhName2Brand=function(name){
+    if(!name)return'';
+    var L=stkP||[]; prep(L);
+    var key=String(name), hit=C.memo[key]; if(hit!==undefined)return hit;
+    var up=key.toUpperCase(), sc=Object.create(null), ids=[];
+    for(var j=0;j<C.words.length;j++){ var x=C.words[j]; if(up.indexOf(x)<0||at(up,x)<0)continue; var q=C.map[x];
+      for(var k=0;k<q.length;k++){ var i=q[k], s=sc[i]; if(!s){ s=sc[i]=[0,0]; ids.push(i); } s[0]++; s[1]+=x.length; } }
+    var b=-1, bs=null;
+    for(var m=0;m<ids.length;m++){ var i2=ids[m], s2=sc[i2]; if(b<0){ b=i2; bs=s2; continue; }
+      var c1=s2[0]/C.cnt[i2], c0=bs[0]/C.cnt[b];
+      if(s2[0]>bs[0]||(s2[0]===bs[0]&&(c1>c0||(c1===c0&&(s2[1]>bs[1]||(s2[1]===bs[1]&&i2<b)))))){ b=i2; bs=s2; } }
+    var r=b>=0?L[b].br:'';
+    if(C.memoN>20000){ C.memo=Object.create(null); C.memoN=0; } C.memo[key]=r; C.memoN++;
+    return r;
+  };
+  window.jhName2Brand=jhName2Brand;
+})();
+/* ▲BRN1222 */
 /* ▼BUY1221 (12/21 호준님 「손님한태서 매입해서 무언가를 받고 그금액만큼 전체금액에서 할인 … 네줄의 버튼 아래 하나더 · 직접 숫자로 · 10만 100000 100,000원 10만원 10만7천 · 현장결제금액이없는경우는 마이너스로 · 이름은 매입가」 → 「정본에도 해줘」)
    견적서(예약) 빠른 단추 네 줄 아래 「💵 매입가」 칸: 적은 금액을 읽어(10만·10만7천·100,000원·1.5만·만원·오만원 등) 견적 표에 「매입가」 줄(수량 1 · 단가 −금액)로 넣음 → 총 합계에서 빠짐 · 칸을 비우면 그 줄 빠짐 · Enter나 칸을 벗어나면 들어감.
    매입가 줄이 있으면 현장 결제는 0에서 멈추지 않고 마이너스까지 보임(빨간 글씨 = 손님께 드릴 돈). 매입가 줄이 없으면 지금과 같음.
