@@ -30399,7 +30399,7 @@ function lzMore(k){ LZ[k]=lzSig(k); if(k==='om')omDrawBody(); else pmDrawBody();
 })();
 /* ▲AUK1202 */
 /* ▼VER1202 (12/2 호준님 "전부 다 테스트에") 지금 화면이 어느 판인지 방 목록 맨 아래에 보이고, 켜 둔 화면보다 새 판이 사이트에 올라오면 알려 줌(10분마다 + 화면으로 돌아올 때 · 파일 머리 정보만 물음) */
-var TG_BUILD='2026-12-22 BRN1222';
+var TG_BUILD='2026-12-22 SDU1222';
 (function(){ if(window._verOn)return; window._verOn=1; var V={base:null,newer:false,busy:false,err:''}; window.TG_VER=V;
   var sigOf=async function(){ if(!/^https?:$/.test(location.protocol))return null; var r=await fetch(location.pathname+'?_v='+Date.now(),{method:'HEAD',cache:'no-store'}); if(!r||!r.ok)throw new Error('사이트 응답 '+(r?r.status:'없음'));
     var e=String(r.headers.get('etag')||''); if(e.slice(0,2)==='W/')e=e.slice(2); return e||null; };   /* (12/16 VSG1216) 내용 지문만 봄 — 「고친 때」·「길이」는 사이트가 내용은 그대로인데도 바꿔서 헛알림이 떴음(12/16 10시대 32번) · 3분 확인(jhVersionCheck)과 같은 기준 */
@@ -42326,8 +42326,11 @@ async function stsPollTick(force){
    못 보는 것: 자동 기록이 한 번도 없던 재고 줄 · 상품 등록/삭제/합치기 묶음의 합(이어짐으로만 봄) · 「시작값」 칸
    쓰는 것: 대표가 [확인함]을 누를 때 settings 표의 'sdx_ack' 한 칸, 창을 열 때 감사 기록 한 줄. 그 밖엔 읽기만.
    대표가 아니면: 3초마다 이름만 견주고 끝(띠 없음 · 읽기 없음).
+   12/22 SDU1222 (호준님 「누가 뭘 했는지 시간이랑 알 수 있게 더 상세하게」): 편집모드 [↩ 직전 저장 통째 취소]로 바뀐 것을 그 되돌리기 기록과 짝지어
+         「되돌리기로 지워짐 — 확인해 볼 것」으로 보임 · 지금 없는 상품의 이름을 상품 자동 기록에서 찾음 · 「실제」 줄을 풀어 씀(연식 · 미배치 · 실물 확인한 줄)
+         이 고침만 빼기 patch_sdu1222.py undo 테스트|정본 (덩어리 통째로 빼기는 그 뒤에 sdx_apply.py undo)
    끄기 SDX1216.off=true · 빼기 sdx_apply.py undo test|prod (이 덩어리 하나뿐 · 다른 줄은 안 고침) */
-var SDX1216={off:false, ver:'1216a', GAP:6000, EVERY:900000, DAYS:7, FIRST:'2026-10-20T15:00:00Z', KEY:'sdx_ack', busy:false, lastRun:0, res:null, err:'', ackErr:'', days:7, ack:{}, ackLoaded:false, prog:'', names:{}, showAck:false, showInfo:false, timer:null};
+var SDX1216={off:false, ver:'1222a', GAP:6000, EVERY:900000, DAYS:7, FIRST:'2026-10-20T15:00:00Z', KEY:'sdx_ack', busy:false, lastRun:0, res:null, err:'', ackErr:'', days:7, ack:{}, ackLoaded:false, prog:'', names:{}, gone:{}, nameErr:'', showAck:false, showInfo:false, timer:null};
 var SDX_MINUS={'출고':1,'주문출고':1,'장착출고':1,'편입취소':1}, SDX_PLUS={'재고편입':1,'재고복구':1,'출고취소':1}, SDX_SETV={'수량변경':1,'실사조정':1}, SDX_ZERO={}, SDX_OTHER={};
 ['이동','분리','합치기','줄이동','배치','실물확인','실물확인 취소','정보수정','목표수량','할인율추가','할인율수정','할인율삭제','다운로드','계산식변경','권한변경','마감대조','내림'].forEach(function(k){ SDX_ZERO[k]=1; });
 ['연식삭제','행삭제(편집모드)','상품삭제','상품추가','신규(편집모드)','일괄등록','상품합침','상품분리(일반표)','안전전환','업로드해제'].forEach(function(k){ SDX_OTHER[k]=1; });
@@ -42358,7 +42361,7 @@ function sdxCompute(logs,auds,lots,opt){
   L.sort(function(a,b){ return (a.t-b.t)||((a.id>b.id)?1:((a.id<b.id)?-1:0)); }); st.logs=L.length;
   var one=function(r,tab,kind,lot,bo,co,bad){ var bq=(bo&&bo.qty!=null)?bo.qty:null, cq=(co&&co.qty!=null)?co.qty:null;
     var d=(kind==='추가')?(cq||0):((kind==='삭제')?-(bq||0):((cq!=null&&bq!=null)?(cq-bq):0)), hasq=!!(co&&('qty' in co)), pid=(bo&&bo.product_id)||(co&&co.product_id)||null;
-    return {id:r.id,t:sdxMs(r.at),w:r.who||'',room:String(r.room||''),tab:tab,kind:kind,lot:String(lot||''),p:(pid==null?null:String(pid)),bq:bq,cq:cq,d:d,hasq:hasq,multi:String(lot||'').indexOf(',')>=0,bad:!!bad,nob:(kind==='수정'&&hasq&&bq==null),hard:((kind==='수정'&&hasq&&bq==null)||(!!bad&&!(kind==='수정'&&co&&!hasq))),loc:(bo&&bo.loc)||(co&&co.loc)||'',dot:(bo&&bo.dot)||(co&&co.dot)||''}; };
+    return {id:r.id,t:sdxMs(r.at),w:r.who||'',room:String(r.room||''),tab:tab,kind:kind,lot:String(lot||''),p:(pid==null?null:String(pid)),bq:bq,cq:cq,d:d,hasq:hasq,multi:String(lot||'').indexOf(',')>=0,bad:!!bad,nob:(kind==='수정'&&hasq&&bq==null),hard:((kind==='수정'&&hasq&&bq==null)||(!!bad&&!(kind==='수정'&&co&&!hasq))),loc:(bo&&bo.loc)||(co&&co.loc)||'',dot:(bo&&bo.dot)||(co&&co.dot)||'',ck:(bo&&bo.checked_at)||'',ckb:(bo&&bo.checked_by)||''}; };
   (auds||[]).forEach(function(r){ var act=String(r.action||''), kind=(act.indexOf('추가')>=0)?'추가':((act.indexOf('삭제')>=0)?'삭제':'수정'), tab=(act.indexOf(' · ')>=0)?act.split(' · ')[0]:'';
     var tg=String(r.target||''), k=tg.indexOf('#'), lot=(k>=0)?tg.slice(k+1):'';
     var b=sdxJ(r.before_val), c=sdxJ(r.after_val); if(kind==='삭제'&&c===undefined)c=null; if(kind==='추가'&&b===undefined)b=null; /* 지운 줄의 「후」·새 줄의 「전」은 글자일 수 있음 — 셈에 안 씀 */
@@ -42435,7 +42438,27 @@ function sdxCompute(logs,auds,lots,opt){
   gone.forEach(function(g){ if(!g.v)return; var cx3=g.a.p?ctxOf(g.a.p,g.a.t+GAP,Infinity):[], mv=cx3.some(function(x){ return !!SDX_MV[x.a]; }); finds.push({key:'G'+String(g.lot).slice(-8),sev:(mv?'I':'R'),kind:'gone',title:(mv?'자동 기록 없이 없어진 재고 줄(합치기·삭제 기록은 있음)':'자동 기록 없이 재고 줄이 없어짐'),t:g.a.t,who:'(모름)',p:g.a.p,dot:g.a.dot,L:cx3,A:[g.a],
       say:'마지막 자동 기록('+sdxKst(g.a.t)+')에는 '+g.v+'개였는데 지금은 이 재고 줄이 없습니다. 지운 자동 기록은 없습니다. '+(mv?'그 뒤 이 상품에 합치기·삭제 기록이 있습니다(아래).':'그 뒤 이 상품에 합치기·삭제 기록도 없습니다.')}); });
   F.diff.forEach(function(f){ finds.push({key:'D'+idsOf(f.L),sev:'R',kind:'diff',title:'기록과 실제가 다름',t:f.L[0].t,who:f.L[0].u,p:f.p,dot:f.L[0].dot,L:f.L,A:f.A,say:'재고방 기록의 합은 '+sdxSg(f.dE)+'개인데, 서버 수량은 '+sdxSg(f.dA)+'개 바뀌었습니다.'}); });
-  leftAo.forEach(function(f){ var a=f.A[0], z=(f.dA===0); finds.push({key:'A'+String(a.id).slice(0,8)+'.'+Math.round(a.t),sev:(z?'Y':'R'),kind:'nolog',title:(z?'재고방 기록 없이 수량이 바뀌었다가 돌아옴':'재고방 기록 없이 수량이 바뀜'),t:a.t,who:a.w,p:f.p,dot:a.dot,L:[],A:f.A,say:(z?'서버 수량이 바뀌었다가 6초 안에 제자리로 돌아왔는데(합 0 · 자동 기록은 있음) 재고방 기록이 없습니다.':'서버 수량이 '+sdxSg(f.dA)+'개 바뀌었는데(자동 기록은 있음) 재고방 기록이 없습니다.')}); });
+  /* SDU1222: 편집모드 [↩ 직전 저장 통째 취소] — 그 재고방 기록(↩️편집저장취소)에는 지운 상품 번호가 안 적혀 짝을 못 지었음.
+     같은 사람 · 자동 기록 뒤 2분 안(앞 15초까지) · 되돌린 종류가 맞으면 그 되돌리기로 봄(파이썬 대조 규칙 py 에서는 안 함) */
+  var UND=[]; if(!py)L.forEach(function(g){ if(g.a==='편집저장취소'&&!g.p&&g.note.indexOf('편집모드 직전 저장(')===0)UND.push(g); });
+  var undoOf=function(f){ if(!UND.length)return null; var a=f.A[0], best=null, bd=0;
+    UND.forEach(function(u){ if(u.u!==a.w)return; var dt=u.t-a.t; if(dt<-15000||dt>120000)return; if(best&&Math.abs(dt)>=bd)return; best=u; bd=Math.abs(dt); });
+    if(!best)return null;
+    var cnt=function(k){ var i=best.note.indexOf(k+' '); if(i<0)return 0; var m=/^([0-9]+)/.exec(best.note.slice(i+k.length+1)); return m?parseInt(m[1],10):0; };
+    var w={prod:cnt('상품 수정'),lots:cnt('연식/수량'),dels:cnt('삭제행 복구'),news:cnt('추가상품 제거'),splits:cnt('분리 되돌림')}, ks={};
+    f.A.forEach(function(x){ ks[x.kind]=1; });
+    if((ks['삭제']&&!(w.news||w.splits||w.lots))||(ks['추가']&&!(w.dels||w.splits||w.lots))||(ks['수정']&&!(w.lots||w.splits)))return null;
+    var mm=/^편집모드 직전 저장[(]([^)]*)[)]/.exec(best.note), pp=mm?mm[1].split(' · '):[], dsum=0;
+    f.A.forEach(function(x){ if(x.kind==='삭제')dsum+=(x.bq||0); });
+    var rel=[]; L.forEach(function(g){ if(g===best||g.a!=='편집저장취소'||g.u!==best.u||Math.abs(g.t-best.t)>10000)return;
+      if(g.p?(g.p===f.p):(dsum>0&&g.q===dsum&&g.note.indexOf('추가했던 상품을 지움')>=0))rel.push(g); });
+    f.A.forEach(function(x){ if(!x.ck||x.ckn!=null)return; var tc=sdxMs(x.ck); L.forEach(function(g){ if(x.ckn!=null||g.p!==f.p||g.a!=='실물확인'||Math.abs(g.t-tc)>5000)return; var m2=/([0-9]+)개 맞음/.exec(g.note); if(m2)x.ckn=parseInt(m2[1],10); }); });
+    return {u:best,rel:rel.slice(0,6),w:w,ow:pp[0]||'',owhen:pp.slice(1).join(' · ')}; };
+  leftAo.forEach(function(f){ var a=f.A[0], z=(f.dA===0), key='A'+String(a.id).slice(0,8)+'.'+Math.round(a.t), un=undoOf(f);
+    if(un){ var ks={}, nk=0; f.A.forEach(function(x){ if(!ks[x.kind]){ ks[x.kind]=1; nk++; } });
+      finds.push({key:key,sev:'Y',kind:'undo',title:'되돌리기로 '+((nk===1&&ks['삭제'])?'지워짐':((nk===1&&ks['추가'])?'재고 줄이 다시 생김':((nk===1&&ks['수정'])?'수량이 바뀜':'바뀜')))+' — 확인해 볼 것',t:a.t,who:a.w,p:f.p,dot:a.dot,L:[un.u].concat(un.rel),A:f.A,undo:un,
+        say:'편집모드 [↩ 직전 저장 통째 취소]로 바뀜(재고 '+sdxSg(f.dA)+'개). 그 되돌리기 기록에 상품 번호가 안 적혀 짝을 못 지었던 것입니다.'}); return; }
+    finds.push({key:key,sev:(z?'Y':'R'),kind:'nolog',title:(z?'재고방 기록 없이 수량이 바뀌었다가 돌아옴':'재고방 기록 없이 수량이 바뀜'),t:a.t,who:a.w,p:f.p,dot:a.dot,L:[],A:f.A,say:(z?'서버 수량이 바뀌었다가 6초 안에 제자리로 돌아왔는데(합 0 · 자동 기록은 있음) 재고방 기록이 없습니다.':'서버 수량이 '+sdxSg(f.dA)+'개 바뀌었는데(자동 기록은 있음) 재고방 기록이 없습니다.')}); });
   var lotsByP=new Map(), audLotsByP=new Map(); if(lmAll)lmAll.forEach(function(l){ if(l.product_id==null)return; var p=String(l.product_id), a=lotsByP.get(p); if(!a){ a=[]; lotsByP.set(p,a); } a.push(l); });
   by.forEach(function(rs,lot){ rs.forEach(function(a){ if(!a.p)return; var m=audLotsByP.get(a.p); if(!m){ m={}; audLotsByP.set(a.p,m); } m[lot]=1; }); });
   var steady=function(p,t){ if(!lmAll||!opt.fullLots||!p)return 0; var ids={}; (lotsByP.get(p)||[]).forEach(function(l){ ids[String(l.id)]=1; }); var m=audLotsByP.get(p)||{}; Object.keys(m).forEach(function(k){ ids[k]=1; });
@@ -42449,7 +42472,7 @@ function sdxCompute(logs,auds,lots,opt){
     if(sn>0){ finds.push({key:'N'+idsOf(f.L),sev:'R',kind:'nochange',title:'기록은 있는데 실제로는 안 바뀜',t:f.L[0].t,who:f.L[0].u,p:f.p,dot:f.L[0].dot,L:f.L,A:[],say:'재고방 기록('+sdxSg(f.dE)+'개)은 있는데, 이 상품의 재고 줄 '+sn+'개는 그 앞뒤로 수량이 그대로입니다(자동 기록으로 확인). 그 저장이 실제로는 안 된 것으로 보입니다(자동 기록이 한 번도 없던 재고 줄이 그사이 없어졌다면 다를 수 있음).'}); return; }
     finds.push({key:'N'+idsOf(f.L),sev:'Y',kind:'noaud_unk',title:'자동 기록이 없음 · 실제로 바뀌었는지 모름',t:f.L[0].t,who:f.L[0].u,p:f.p,dot:f.L[0].dot,L:f.L,A:[],say:'재고방 기록('+sdxSg(f.dE)+'개)은 있는데 그 저장의 자동 기록이 없습니다. 실제로 수량이 바뀌었는지 확인할 자료가 없습니다.'+(partial?' 기간을 「전체」로 넓히면 가려질 수 있습니다.':'')}); }); });
   F.unk.forEach(function(f){ var k=f.L.length?('U'+idsOf(f.L)):('U'+String(f.A[0].id).slice(0,8)); finds.push({key:k,sev:'I',kind:'unk',title:'셈할 수 없는 묶음',t:(f.L[0]||f.A[0]).t,who:(f.L[0]?f.L[0].u:f.A[0].w),p:f.p,dot:(f.L[0]?f.L[0].dot:f.A[0].dot),L:f.L,A:f.A,say:'이 묶음은 합을 견줄 수 없습니다 — '+f.why+'.'}); });
-  var hint=new Map(); L.forEach(function(g){ if(g.p&&g.note)hint.set(g.p,g.note); }); finds.forEach(function(f){ f.hint=(f.p&&hint.get(f.p))||''; });
+  var hint=new Map(); L.forEach(function(g){ if(g.p&&g.note)hint.set(g.p,g); }); finds.forEach(function(f){ var hg=(f.p&&hint.get(f.p))||null; f.hintG=hg; f.hint=hg?hg.note:''; });   /* SDU1222: 누가 · 언제 · 무슨 동작의 글인지도 보이게 */
   finds.sort(function(a,b){ return b.t-a.t; });
   return {st:st,finds:finds,nL:L.length,nA:A.length};
 }
@@ -42470,8 +42493,19 @@ async function sdxFetch(fromMs,onProg,par){ var T0=Date.now(), days=[], STEP=864
   var have={}, pset={}; lots.forEach(function(l){ have[String(l.id)]=1; }); logs.forEach(function(g){ if(g.product_id!=null)pset[String(g.product_id)]=1; }); var pl=Object.keys(pset);
   for(var j=0;j<pl.length;j+=100){ var q2=await sdxPages(function(a,b){ return sb.from('ping_lots').select('id,product_id,dot,qty,loc,updated_at').in('product_id',pl.slice(j,j+100)).order('id',{ascending:true}).range(a,b); },1000); q2.forEach(function(l){ if(!have[String(l.id)]){ have[String(l.id)]=1; lots.push(l); } }); if(onProg)onProg('지금 재고 줄 읽는 중 '+Math.min(j+100,pl.length)+'/'+pl.length); }
   return {auds:auds,logs:logs,lots:lots,T0:T0}; }
-async function sdxNames(pids){ var need=[], seen={}; pids.forEach(function(p){ if(p&&!SDX1216.names[p]&&!seen[p]){ seen[p]=1; need.push(p); } });
-  for(var i=0;i<need.length;i+=100){ var q=await sb.from('ping_products').select('id,brand,name,size').in('id',need.slice(i,i+100)); if(q&&!q.error)(q.data||[]).forEach(function(x){ SDX1216.names[String(x.id)]=[x.brand,x.name,x.size].filter(Boolean).join(' '); }); } }
+function sdxNm(x){ return [x.brand,x.name,x.size].filter(Boolean).join(' ')+(x.code?' ('+x.code+')':''); }
+async function sdxNames(pids){ var need=[], seen={}; pids.forEach(function(p){ if(p&&!SDX1216.names[p]&&!seen[p]){ seen[p]=1; need.push(p); } }); SDX1216.nameErr='';
+  for(var i=0;i<need.length;i+=100){ var q=null; try{ q=await sb.from('ping_products').select('id,brand,name,size,code').in('id',need.slice(i,i+100)); }catch(e){ q={error:e}; }
+    if(!q||q.error){ SDX1216.nameErr='상품 이름을 못 읽음 — '+String((q&&q.error&&q.error.message)||'읽기 실패').slice(0,100); return; }
+    (q.data||[]).forEach(function(x){ SDX1216.names[String(x.id)]=sdxNm(x); }); }
+  /* SDU1222: 지금 없는 상품 — 상품 자동 기록(ping_products#번호)의 등록 「후」 · 삭제 「전」 값에서 이름 · 지운 때 · 지운 사람 */
+  var miss=need.filter(function(p){ return !SDX1216.names[p]; });
+  for(var j=0;j<miss.length;j+=50){ var tg=miss.slice(j,j+50).map(function(p){ return 'ping_products#'+p; }), q2=null;
+    try{ q2=await sb.from('audit_logs').select('target,action,before_val,after_val,at,who').in('target',tg).order('at',{ascending:true}).limit(1000); }catch(e){ q2={error:e}; }
+    if(!q2||q2.error){ SDX1216.nameErr='지금 없는 상품의 이름을 못 읽음 — '+String((q2&&q2.error&&q2.error.message)||'읽기 실패').slice(0,100); return; }
+    (q2.data||[]).forEach(function(r){ var p=String(r.target||'').split('#')[1]||'', act=String(r.action||''), del=act.indexOf('삭제')>=0, add=act.indexOf('추가')>=0; if(!p||!(del||add))return;
+      var v=sdxJ(del?r.before_val:r.after_val); if(v&&typeof v==='object'&&!Array.isArray(v)&&(v.name||v.brand))SDX1216.names[p]=sdxNm(v);
+      if(del)SDX1216.gone[p]={t:sdxMs(r.at),w:r.who||''}; }); } }
 async function sdxAckLoad(){ var r=await sb.from('settings').select('value').eq('key',SDX1216.KEY).maybeSingle(); if(r&&r.error)throw new Error(r.error.message||'읽기 실패');
   var v=(r&&r.data)?r.data.value:null; if(typeof v==='string'){ try{ v=JSON.parse(v); }catch(e){ v=null; } } SDX1216.ack=(v&&typeof v==='object'&&!Array.isArray(v))?v:{}; SDX1216.ackLoaded=true; SDX1216.ackErr=''; }
 /* 확인함 · 확인 취소 — 저장 직전에 서버 것을 다시 읽어 그 한 건만 바꿈(다른 컴퓨터에서 누른 것을 덮지 않게) */
@@ -42498,11 +42532,11 @@ async function sdxRun(days,manual){ if(SDX1216.busy||SDX1216.off||!sdxIsBoss())r
   }catch(e){ SDX1216.err=String((e&&e.message)||e).slice(0,160); }
   SDX1216.busy=false; SDX1216.lastRun=Date.now(); SDX1216.prog=''; sdxPaint(); }
 /* 그리기 */
-function sdxCount(){ var r=SDX1216.res, o={r:0,y:0,i:0,a:0}; if(!r)return o; r.finds.forEach(function(f){ if(SDX1216.ack[f.key]){ o.a++; return; } if(f.sev==='R')o.r++; else if(f.sev==='Y')o.y++; else o.i++; }); return o; }
+function sdxCount(){ var r=SDX1216.res, o={r:0,y:0,i:0,a:0,u:0}; if(!r)return o; r.finds.forEach(function(f){ if(SDX1216.ack[f.key]){ o.a++; return; } if(f.kind==='undo')o.u++; else if(f.sev==='R')o.r++; else if(f.sev==='Y')o.y++; else o.i++; }); return o; }
 function sdxSpan(r){ if(!r)return ''; return (r.days>0)?('최근 '+r.days+'일'):'10/21부터 전체'; }
 function sdxPaintBar(){ var bar=document.getElementById('sdx-bar'); if(!bar)return; var r=SDX1216.res, c=sdxCount(), h='', bg='#f9fafb', bd='#e5e7eb', fg='#4b5563';
-  if(r){ if(c.r>0){ bg='#fef2f2'; bd='#dc2626'; fg='#991b1b'; h='⚠ 기록과 실제 수량이 어긋난 곳 <b>'+c.r+'건</b>'+(c.y?' · 기록 빠짐 '+c.y+'건':''); }
-    else if(c.y>0){ bg='#fffbeb'; bd='#f59e0b'; fg='#92400e'; h='🧾 기록 대조 · 어긋난 곳 없음 · 기록 빠짐 <b>'+c.y+'건</b>'; }
+  if(r){ if(c.r>0){ bg='#fef2f2'; bd='#dc2626'; fg='#991b1b'; h='⚠ 기록과 실제 수량이 어긋난 곳 <b>'+c.r+'건</b>'+(c.y?' · 기록 빠짐 '+c.y+'건':'')+(c.u?' · 되돌리기 '+c.u+'건(확인해 볼 것)':''); }
+    else if(c.y>0||c.u>0){ bg='#fffbeb'; bd='#f59e0b'; fg='#92400e'; h='🧾 기록 대조 · 어긋난 곳 없음'+(c.y?' · 기록 빠짐 <b>'+c.y+'건</b>':'')+(c.u?' · 되돌리기 <b>'+c.u+'건</b>(확인해 볼 것)':''); }
     else h='🧾 기록 대조 · 어긋난 곳 없음';
     h+=' <span style="font-weight:600;opacity:.8">('+sdxEsc(sdxSpan(r))+' · '+sdxEsc(sdxKst(r.at).slice(6))+' 확인)</span>'; }
   else if(SDX1216.err){ bg='#fef2f2'; bd='#dc2626'; fg='#991b1b'; h='⚠ 기록 대조를 못 했습니다 — '+sdxEsc(SDX1216.err); }
@@ -42512,15 +42546,42 @@ function sdxPaintBar(){ var bar=document.getElementById('sdx-bar'); if(!bar)retu
   h='<span style="flex:1;min-width:0">'+h+' <span style="font-weight:600;opacity:.65">· 대표만 보임</span></span><button onclick="sdxOpen()" style="border:1px solid '+bd+';background:#fff;color:'+fg+';border-radius:6px;padding:3px 12px;font-weight:800;cursor:pointer;font-size:12.5px">열기</button>';
   if(bar._h!==h){ bar._h=h; bar.innerHTML=h; } bar.style.background=bg; bar.style.borderColor=bd; bar.style.color=fg; }
 function sdxLine(tag,col,t){ return '<div style="display:flex;gap:6px;font-size:12.5px;line-height:1.5;margin-top:2px"><span style="flex:0 0 34px;color:'+col+';font-weight:800">'+tag+'</span><span style="flex:1;min-width:0;word-break:break-all">'+t+'</span></div>'; }
-function sdxItem(f){ var ack=SDX1216.ack[f.key], col=(f.sev==='R')?'#dc2626':((f.sev==='Y')?'#d97706':'#6b7280'), nm=(f.p&&SDX1216.names[f.p])||(f.p?('(지금은 없는 상품)'+(f.hint?' 기록의 글: '+String(f.hint).slice(0,60):'')):'(상품 번호 없음)');
+/* SDU1222: 「실제」 줄 풀어 쓰기 — 연식 · 자리(U=미배치) · 줄을 통째로 지웠는지 · 재고가 몇 개 바뀌었는지 · 실물 확인한 줄인지 */
+function sdxLocTxt(l){ return (String(l)==='U')?'미배치':String(l||''); }
+function sdxDotTxt(d){ return d?(String(d)+'년'):'DOT누락'; }
+function sdxQTxt(v){ return (v==null)?'수량 모름':(v+'개'); }
+function sdxCkTxt(x){ return x.ck?(' · ✔ '+sdxKst(sdxMs(x.ck))+' '+(x.ckb||'')+' 님이 실물 확인'+(x.ckn!=null?'('+x.ckn+'개 맞음)':'')+'한 줄'):''; }
+function sdxActTxt(a){ var w=sdxDotTxt(a.dot)+(a.loc?' · '+sdxLocTxt(a.loc):'');
+  if(a.kind==='추가')return '<b>새 재고 줄을 만듦</b> ('+sdxEsc(w+' · '+sdxQTxt(a.cq)+(a.cq!=null?' → 재고 '+sdxSg(a.cq)+'개':''))+')';
+  if(a.kind==='삭제')return '<b>재고 줄을 통째로 지움</b> ('+sdxEsc(w+' · 그 줄에 '+sdxQTxt(a.bq)+' 있었음'+(a.bq!=null?' → 재고 '+sdxSg(-a.bq)+'개':''))+')'+sdxEsc(sdxCkTxt(a));
+  if(a.hasq)return '<b>수량 '+sdxEsc(sdxQTxt(a.bq))+' → '+sdxEsc(sdxQTxt(a.cq))+'</b> ('+sdxEsc(w+((a.bq!=null&&a.cq!=null)?' · 재고 '+sdxSg(a.cq-a.bq)+'개':''))+')'+sdxEsc(sdxCkTxt(a));
+  return '<b>수량은 그대로('+sdxEsc(sdxQTxt(a.bq))+')</b> ('+sdxEsc(w)+' · 다른 칸만 바뀜)'; }
+/* SDU1222: 되돌리기로 바뀐 것 — 누가 · 언제 · 어느 화면에서 무엇을 눌렀고 · 무엇이 되돌려졌고 · 그 바람에 재고가 어떻게 됐는지 · 실물 확인한 줄이었는지 */
+function sdxUndoLines(f){ var un=f.undo, a=f.A[0], o=[], nm=(f.p&&SDX1216.names[f.p])||'', base=nm.split(' (')[0], gn=f.p&&SDX1216.gone[f.p];
+  o.push(sdxEsc(sdxKst(a.t,true)+' · '+a.w+' 님 · '+a.room+(a.tab?' '+a.tab:''))+' · 편집모드 <b>[↩ 직전 저장 통째 취소]</b>를 누름');
+  var ws=[]; if(un.w.news)ws.push('새로 등록한 상품 '+un.w.news+'개 지움'); if(un.w.dels)ws.push('지웠던 재고 줄 '+un.w.dels+'개 다시 살림'); if(un.w.lots)ws.push('연식·수량 '+un.w.lots+'건 원래대로'); if(un.w.prod)ws.push('상품 정보 '+un.w.prod+'개 원래대로'); if(un.w.splits)ws.push('나눈 상품 '+un.w.splits+'개 다시 합침');
+  o.push(sdxEsc('→ '+(un.owhen?un.owhen+' ':'')+(un.ow?un.ow+' 님이 ':'')+'편집모드에서 저장한 것을 통째로 되돌림'+(ws.length?' ('+ws.join(' · ')+')':'')));
+  var newP=(un.rel||[]).some(function(g){ return !g.p&&(!base||String(g.note).indexOf(base)===0); });
+  var dl=f.A.filter(function(x){ return x.kind==='삭제'; }), up=f.A.filter(function(x){ return x.kind==='수정'&&x.hasq; }), ad=f.A.filter(function(x){ return x.kind==='추가'; });
+  var lt=function(x,v){ return sdxDotTxt(x.dot)+(x.loc?' · '+sdxLocTxt(x.loc):'')+' · '+sdxQTxt(v); };
+  if(dl.length){ var sum=0; dl.forEach(function(x){ sum+=(x.bq||0); });
+    o.push(sdxEsc('→ 그 바람에 '+(newP?'이 상품'+(nm?' 「'+nm+'」':'')+'('+(un.owhen?un.owhen+' ':'')+'그 저장에서 새로 등록한 것)과 ':'')+'재고 줄 '+dl.length+'개('+dl.map(function(x){ return lt(x,x.bq); }).join(' / ')+')가 '+(newP?'함께 ':'')+'지워짐 · 재고 '+(gn?(sum+'개 → 0개'):(sum+'개 줄어듦')))); }
+  if(up.length)o.push(sdxEsc('→ 그 바람에 수량이 바뀜: '+up.map(function(x){ return sdxDotTxt(x.dot)+(x.loc?' · '+sdxLocTxt(x.loc):'')+' · '+sdxQTxt(x.bq)+' → '+sdxQTxt(x.cq); }).join(' / ')));
+  if(ad.length)o.push(sdxEsc('→ 그 바람에 재고 줄이 다시 생김: '+ad.map(function(x){ return lt(x,x.cq); }).join(' / ')));
+  dl.concat(up).forEach(function(x){ if(x.ck)o.push(sdxEsc('· 이 줄'+(x.ckn!=null?'의 '+x.ckn+'개':'')+'는 '+sdxKst(sdxMs(x.ck))+' '+(x.ckb||'')+' 님이 실물 확인'+(x.ckn!=null?'(✔ '+x.ckn+'개 맞음)':'(✔)')+'한 것')); });
+  o.push('<span style="color:#6b7280">'+sdxEsc('이 되돌리기는 재고방 기록에 남았지만 지운 상품 번호가 안 적혀, 전에는 「재고방 기록 없이 수량이 바뀜」으로 잡혔습니다. 실수로 누른 것은 아닌지 확인해 보세요.')+'</span>');
+  return o; }
+function sdxItem(f){ var ack=SDX1216.ack[f.key], col=(f.sev==='R')?'#dc2626':((f.sev==='Y')?'#d97706':'#6b7280'), gn=f.p&&SDX1216.gone[f.p], nm=(f.p&&SDX1216.names[f.p])||(f.p?'(지금은 없는 상품 · 이름을 못 찾음)':'(상품 번호 없음)');
   var h='<div style="border:1px solid #e5e7eb;border-left:5px solid '+col+';border-radius:8px;padding:8px 10px;margin-top:8px;background:'+(ack?'#f9fafb':'#fff')+'">';
   h+='<div style="display:flex;gap:8px;align-items:flex-start"><div style="flex:1;min-width:0"><div style="font-size:13.5px"><b style="color:'+col+'">'+sdxEsc(f.title)+'</b> <span style="color:#374151;font-weight:700">· '+sdxEsc(sdxKst(f.t))+' · '+sdxEsc(f.who)+'</span></div>';
-  h+='<div style="font-weight:800;font-size:14px;margin-top:2px">'+sdxEsc(nm)+(f.dot?' <span style="font-weight:600;color:#6b7280">· '+sdxEsc(f.dot)+'</span>':'')+'</div>';
-  h+='<div style="font-size:13px;margin-top:3px;color:#111827">'+sdxEsc(f.say)+'</div></div>';
+  h+='<div style="font-weight:800;font-size:14px;margin-top:2px">'+sdxEsc(nm)+(f.dot?' <span style="font-weight:600;color:#6b7280">· '+sdxEsc(f.dot)+'</span>':'')+(gn?' <span style="font-weight:700;color:#b91c1c;font-size:12.5px">· 지금은 지워진 상품('+sdxEsc(sdxKst(gn.t)+' '+gn.w)+' 님이 지움)</span>':'')+'</div>';
+  if(f.p&&!SDX1216.names[f.p]&&f.hintG){ var hg=f.hintG; h+='<div style="font-size:12.5px;color:#6b7280;margin-top:1px">'+sdxEsc('이 상품의 마지막 재고방 기록: '+sdxKst(hg.t)+' · '+hg.u+' · '+hg.a+' · 「'+String(hg.note).slice(0,80)+'」')+'</div>'; }
+  var sayH=(f.kind==='undo'&&f.undo)?sdxUndoLines(f).map(function(t){ return '<div>'+t+'</div>'; }).join(''):sdxEsc(f.say);
+  h+='<div style="font-size:13px;margin-top:3px;color:#111827;line-height:1.55">'+sayH+'</div></div>';
   h+='<button data-k="'+sdxEsc(f.key)+'" onclick="sdxAckToggle(this.getAttribute(&quot;data-k&quot;))" style="flex:0 0 auto;border:1px solid #d1d5db;background:'+(ack?'#fff':'#111827')+';color:'+(ack?'#374151':'#fff')+';border-radius:6px;padding:4px 10px;font-weight:800;cursor:pointer;font-size:12.5px">'+(ack?'확인 취소':'확인함')+'</button></div>';
   if(ack)h+='<div style="font-size:11.5px;color:#6b7280;margin-top:2px">확인함 · '+sdxEsc(ack.by||'')+' · '+sdxEsc(ack.at?sdxKst(sdxMs(ack.at)):'')+'</div>';
-  (f.L||[]).forEach(function(g){ h+=sdxLine('기록','#1d4ed8',sdxEsc(sdxKst(g.t,true))+' · '+sdxEsc(g.u)+' · <b>'+sdxEsc(g.a)+(g.q!=null?' '+sdxEsc(g.q)+'개':'')+'</b>'+(g.x!=null?' 「'+g.x+'→'+g.y+'」':'')+(g.ch?' · '+sdxEsc(g.ch):'')+(g.note?' · <span style="color:#6b7280">'+sdxEsc(g.note.slice(0,70))+'</span>':'')); });
-  (f.A||[]).forEach(function(a){ h+=sdxLine('실제','#047857',sdxEsc(sdxKst(a.t,true))+' · '+sdxEsc(a.w)+' · '+sdxEsc(a.room)+(a.tab?'/'+sdxEsc(a.tab):'')+(a.loc?' · 자리 '+sdxEsc(a.loc):'')+' · <b>'+((a.kind==='추가')?('새 줄 '+sdxEsc(a.cq)+'개'):((a.kind==='삭제')?(sdxEsc(a.bq)+'개 줄 지움'):(a.hasq?(sdxEsc(a.bq)+' → '+sdxEsc(a.cq)+'개'):('수량 그대로('+sdxEsc(a.bq)+'개)'))))+'</b>'); });
+  (f.L||[]).forEach(function(g){ h+=sdxLine('기록','#1d4ed8',sdxEsc(sdxKst(g.t,true))+' · '+sdxEsc(g.u)+' · <b>'+sdxEsc(g.a)+(g.q!=null?' '+sdxEsc(g.q)+'개':'')+'</b>'+(g.x!=null?' 「'+g.x+'→'+g.y+'」':'')+(g.ch?' · '+sdxEsc(g.ch):'')+(g.note?' · <span style="color:#6b7280">'+sdxEsc(g.note.slice(0,140))+'</span>':'')); });
+  (f.A||[]).forEach(function(a){ h+=sdxLine('실제','#047857',sdxEsc(sdxKst(a.t,true)+' · '+a.w+' · '+a.room+(a.tab?' '+a.tab:''))+' · '+sdxActTxt(a)); });
   return h+'</div>'; }
 function sdxPaintDlg(){ var el=document.getElementById('sdx-dlg'); if(!el)return; var r=SDX1216.res, c=sdxCount(), bt=function(d,t){ var on=(SDX1216.days===d); return '<button onclick="sdxRun('+d+',true)" '+(SDX1216.busy?'disabled ':'')+'style="border:1px solid '+(on?'#111827':'#d1d5db')+';background:'+(on?'#111827':'#fff')+';color:'+(on?'#fff':'#374151')+';border-radius:6px;padding:4px 10px;font-weight:800;cursor:pointer;font-size:12.5px">'+t+'</button>'; };
   var h='<div style="display:flex;align-items:center;gap:8px"><div style="font-size:17px;font-weight:900;flex:1">🧾 재고 기록 대조 <span style="font-size:12px;color:#6b7280;font-weight:600">대표만 보임 · 보여 주기만 하고 수량은 안 고침</span></div><button onclick="sdxClose()" style="border:1px solid #d1d5db;background:#fff;border-radius:6px;padding:4px 12px;font-weight:800;cursor:pointer">닫기</button></div>';
@@ -42528,15 +42589,17 @@ function sdxPaintDlg(){ var el=document.getElementById('sdx-dlg'); if(!el)return
   h+='<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px">'+bt(7,'최근 7일')+bt(30,'최근 30일')+bt(0,'전체(10/21부터)')+'<span style="font-size:12.5px;color:#6b7280">'+(SDX1216.busy?sdxEsc(SDX1216.prog||'읽는 중…'):(r?(sdxEsc(sdxKst(r.at))+' 확인'):''))+'</span></div>';
   if(SDX1216.err)h+='<div style="margin-top:8px;background:#fef2f2;border:1px solid #dc2626;color:#991b1b;border-radius:8px;padding:8px 10px;font-weight:800;font-size:13px">⚠ 읽지 못했습니다 — '+sdxEsc(SDX1216.err)+(r?' (아래는 앞서 읽은 결과입니다)':'')+'</div>';
   if(SDX1216.ackErr)h+='<div style="margin-top:8px;background:#fef2f2;border:1px solid #dc2626;color:#991b1b;border-radius:8px;padding:8px 10px;font-weight:800;font-size:13px">⚠ '+sdxEsc(SDX1216.ackErr)+'</div>';
+  if(SDX1216.nameErr)h+='<div style="margin-top:8px;background:#fffbeb;border:1px solid #f59e0b;color:#92400e;border-radius:8px;padding:8px 10px;font-weight:800;font-size:13px">⚠ '+sdxEsc(SDX1216.nameErr)+'</div>';
   if(r){ var s=r.st;
     h+='<div style="margin-top:8px;background:#f9fafb;border:1px solid #e5e7eb;border-radius:8px;padding:8px 10px;font-size:12.5px;line-height:1.6;color:#374151">'
       +'<b>'+sdxEsc(sdxKst(r.from))+' ~ '+sdxEsc(sdxKst(r.at))+'</b> · 재고방 기록 '+s.logs+'줄 · 자동 기록 '+s.auds+'줄<br>'
       +'묶음 '+s.cl+'개 가운데 <b>맞음 '+(s.ok+s.zero+s.pair)+'개</b>(수량 바뀜 '+(s.ok+s.pair)+' · 수량 안 바뀌는 일 '+s.zero+') · 등록·삭제·합치기 '+s.struct+'묶음(합은 안 보고 이어짐만 봄) · 재고 줄 '+s.lots+'개의 이어짐 확인'
       +((s.head+s.tail)?'<br>기간 맨 앞·방금 저장 중인 묶음 '+(s.head+s.tail)+'개는 이번엔 빼고 다음에 봅니다.':'')+(s.badAud?'<br>상품을 알 수 없는 자동 기록 '+s.badAud+'줄(여러 줄을 한꺼번에 등록·수정한 것)은 견주지 못했습니다.':'')
-      +'<br><b style="color:#dc2626">어긋남 '+c.r+'건</b> · <b style="color:#d97706">기록 빠짐 '+c.y+'건</b> · 참고 '+c.i+'건 · 확인한 것 '+c.a+'건</div>';
-    var grp=function(sev){ return r.finds.filter(function(f){ return f.sev===sev&&!SDX1216.ack[f.key]; }); }, R=grp('R'), Y=grp('Y'), I=grp('I'), AK=r.finds.filter(function(f){ return !!SDX1216.ack[f.key]; });
+      +'<br><b style="color:#dc2626">어긋남 '+c.r+'건</b> · <b style="color:#d97706">기록 빠짐 '+c.y+'건</b>'+(c.u?' · <b style="color:#d97706">되돌리기 '+c.u+'건</b>':'')+' · 참고 '+c.i+'건 · 확인한 것 '+c.a+'건</div>';
+    var grp=function(sev){ return r.finds.filter(function(f){ return f.sev===sev&&f.kind!=='undo'&&!SDX1216.ack[f.key]; }); }, R=grp('R'), Y=grp('Y'), I=grp('I'), UN=r.finds.filter(function(f){ return f.kind==='undo'&&!SDX1216.ack[f.key]; }), AK=r.finds.filter(function(f){ return !!SDX1216.ack[f.key]; });
     var head=function(t,col){ return '<div style="margin-top:12px;font-weight:900;font-size:14px;color:'+col+'">'+t+'</div>'; };
     h+=head('어긋남 '+R.length+'건','#dc2626'); if(!R.length)h+='<div style="font-size:13px;color:#6b7280;margin-top:4px">이 기간에는 없습니다.</div>'; R.forEach(function(f){ h+=sdxItem(f); });
+    if(UN.length){ h+=head('되돌리기로 바뀐 것 '+UN.length+'건 <span style="font-size:12px;font-weight:600;color:#6b7280">(편집모드 [↩ 직전 저장 통째 취소] — 누가 무엇을 되돌렸는지 확인해 볼 것)</span>','#d97706'); UN.forEach(function(f){ h+=sdxItem(f); }); }
     h+=head('기록 빠짐 '+Y.length+'건 <span style="font-size:12px;font-weight:600;color:#6b7280">(자동 기록이나 재고방 기록 한쪽이 없음)</span>','#d97706'); if(!Y.length)h+='<div style="font-size:13px;color:#6b7280;margin-top:4px">이 기간에는 없습니다.</div>'; Y.forEach(function(f){ h+=sdxItem(f); });
     h+='<div style="margin-top:12px"><button onclick="SDX1216.showInfo=!SDX1216.showInfo;sdxPaintDlg()" style="border:0;background:none;color:#374151;font-weight:900;font-size:14px;cursor:pointer;padding:0">'+(SDX1216.showInfo?'▾':'▸')+' 참고 '+I.length+'건 (셈할 수 없는 묶음 · 없어진 재고 줄)</button></div>'; if(SDX1216.showInfo)I.forEach(function(f){ h+=sdxItem(f); });
     h+='<div style="margin-top:8px"><button onclick="SDX1216.showAck=!SDX1216.showAck;sdxPaintDlg()" style="border:0;background:none;color:#374151;font-weight:900;font-size:14px;cursor:pointer;padding:0">'+(SDX1216.showAck?'▾':'▸')+' 확인한 것 '+AK.length+'건</button></div>'; if(SDX1216.showAck)AK.forEach(function(f){ h+=sdxItem(f); });
@@ -42548,7 +42611,7 @@ function sdxOpen(){ if(!sdxIsBoss())return; var el=document.getElementById('sdx-
     var box=document.createElement('div'); box.style.cssText='background:#fff;border-radius:12px;max-width:980px;margin:0 auto;box-shadow:0 10px 40px rgba(0,0,0,.25);padding:14px 16px;box-sizing:border-box'; el.appendChild(box);
     el.addEventListener('click',function(ev){ if(ev.target===el)sdxClose(); }); document.body.appendChild(el); }
   sdxPaintDlg(); var r=SDX1216.res, c=sdxCount();
-  try{ logAudit('🧾 재고 기록 대조 창 열기',r?sdxSpan(r):'(아직 읽기 전)','',r?('어긋남 '+c.r+' · 기록 빠짐 '+c.y+' · 참고 '+c.i+' · 확인한 것 '+c.a):''); }catch(e){}
+  try{ logAudit('🧾 재고 기록 대조 창 열기',r?sdxSpan(r):'(아직 읽기 전)','',r?('어긋남 '+c.r+' · 기록 빠짐 '+c.y+' · 되돌리기 '+c.u+' · 참고 '+c.i+' · 확인한 것 '+c.a):''); }catch(e){}
   if(!r&&!SDX1216.busy)sdxRun(SDX1216.days,false); }
 function sdxClose(){ var el=document.getElementById('sdx-dlg'); if(el)el.remove(); }
 /* 3초마다: 대표가 재고방(창고 재고)을 보고 있을 때만 띠를 두고, 15분에 한 번 최근 7일을 스스로 봄 */
