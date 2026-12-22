@@ -52814,6 +52814,91 @@ try{ ulInit(); }catch(e){ console.warn('[미연결] 시작 실패',e); }
   window.TPC_T={run:run,sendOf:sendOf,loadRecs:loadRecs,barItems:barItems,barHtml:barHtml,paintBar:paintBar,flush:flush,place:place};
 })();
 /* ▲TPC1222 */
-</script>
+
+/* ▼KBN1222 (12/22 호준님 「기존에 정해진사이즈가 아닌데도 묶어서 배송료를 변경해서 택배로 보내려는것들이있는데 이런경우 묶어서 등록하는게 가능한 버튼을 … 경동등록하는 창에서 · 처음에 뜨는 창에서 선택해서 묶어서 배송가능하게」 → 「맞아, 만들어」)
+   경동 「올리기 전 확인」 창(처음 뜨는 창)에서 주문마다 [🔗 2개씩 묶기] — 누르면 묶음 배송료(2개 묶은 상자 하나에)를 적고, 그 주문을 2개씩 한 상자로 바꿈(홀수면 남는 1개는 낱개 상자 · 원래 배송료 그대로).
+   · 정해진 묶음 사이즈(DLV_BUNDLE)가 저절로 묶일 때와 같은 꼴의 줄을 만듦: 묶음 줄 = 수량(상자 수)·배송료(상자당) / 남는 1개 = 낱개 줄. 품목명·메모는 안 바꿈.
+   · 단추가 나오는 주문: 주문방·택배방 줄, 직배송방 택배전환 카드 가운데 「한 줄 · 수량 = 타이어 수 · 2개 이상」인 것. 이미 묶인 사이즈·수기 접수·다시 등록(그 창에 상자·운임 칸이 따로 있음)은 안 나옴.
+   · [↩ 묶기 풀기]로 그 자리에서 되돌림(묶기 전 줄 그대로). 올릴 때 감사기록 「🔗 경동 접수 손으로 묶음」.
+   · 고치는 것은 이 창이 쥔 줄 목록(rows·rmap·자동 메모·「배송료 모름」 표)뿐 — 경동·DB에는 전과 같이 [경동에 올리기]를 눌러야 감. 단추를 안 누르면 줄은 전과 똑같음. */
+(function(){
+  if(window._kbn1222)return; window._kbn1222=true;
+  var K={err:''}; window.KBN=K;
+  if(!(typeof KD_RCPT!=='undefined'&&KD_RCPT&&typeof kdRcptPre==='function'&&typeof kdRcptPreBody==='function'&&typeof kdRcptPreIdx==='function'&&typeof kdRcptPreApply==='function'&&typeof kdRcptPreKey==='function')){ K.err='경동 올리기 전 확인 창 함수를 못 찾음'; console.error('KBN1222: '+K.err+' — 묶기 단추 없음'); return; }
+  function P0(){ try{ return KD_RCPT.pre||null; }catch(e){ return null; } }
+  function num(v){ var s=String(v==null?'':v).replace(/[^0-9]/g,''); if(!s)return 0; var n=parseInt(s,10); return isNaN(n)?0:n; }
+  function won(n){ return Number(n||0).toLocaleString(); }
+  function nfMap(){ return (KD_RCPT.nf&&typeof KD_RCPT.nf==='object')?KD_RCPT.nf:{}; }
+  function feeOf(r){ return (r[18]===''||r[18]==null)?null:(parseInt(r[18],10)||0); }
+  function bad(m){ console.error('KBN1222: '+m); try{ alert('⚠ '+m); }catch(e){} }
+  /* 묶을 수 있는 주문인지 — 한 줄 · 수량 = 타이어 수 · 2개 이상(정해진 묶음 사이즈는 수량이 상자 수라 여기서 걸러짐) */
+  function can(P,ii){ try{ var it=P.items[ii]; if(!it||!it.card)return null; if(P.bnd&&P.bnd[ii])return null;
+      if(it.kind!=='pm'&&it.kind!=='dlv')return null; if(Array.isArray(it.rows)||it._rereg||it.card._kdRows)return null;
+      var idx=kdRcptPreIdx(P,ii); if(idx.length!==1)return null; var r=P.rows[idx[0]]; if(!Array.isArray(r))return null;
+      var n=parseInt(it.card.qty,10)||1, q=parseInt(r[11],10)||0; if(n<2||q!==n)return null;
+      return {ri:idx[0],n:n,pairs:Math.floor(n/2),rem:n%2,one:feeOf(r),unk:!!nfMap()[idx[0]]}; }catch(e){ console.error('KBN1222 묶을 수 있는지',e); return null; } }
+  /* 그 주문의 줄들을 새 줄들로 바꿔 끼움 — 줄 목록·주문 번호표·자동 메모·「배송료 모름」 표를 한꺼번에(자리 번호가 어긋나지 않게) */
+  function swap(P,ii,idx,rows2,auto2,nf2){ var m0=nfMap(), fl=P.rows.map(function(r,i){ return !!m0[i]; }), at=idx[0], k;
+    for(k=idx.length-1;k>=0;k--){ P.rows.splice(idx[k],1); P.rmap.splice(idx[k],1); P.auto.splice(idx[k],1); fl.splice(idx[k],1); }
+    for(k=0;k<rows2.length;k++){ P.rows.splice(at+k,0,rows2[k]); P.rmap.splice(at+k,0,ii); P.auto.splice(at+k,0,auto2[k]); fl.splice(at+k,0,!!nf2[k]); }
+    if(KD_RCPT.nf&&typeof KD_RCPT.nf==='object'){ var m={}; fl.forEach(function(v,i){ if(v)m[i]=1; }); KD_RCPT.nf=m; } }
+  function redraw(P){ var b=document.getElementById('kd-pre-body'); if(b){ var t0=b.querySelector('table'), s0=t0&&t0.parentElement, top=s0?s0.scrollTop:0; b.innerHTML=kdRcptPreBody(P); var t1=b.querySelector('table'), s1=t1&&t1.parentElement; if(s1)s1.scrollTop=top; } paint(); }
+  function bundle(ii,fee){ var P=P0(); if(!P)return false; P.bnd=P.bnd||{}; fee=parseInt(fee,10); if(!(fee>0))return false;
+    if(P.rows.length!==P.rmap.length||P.rows.length!==P.auto.length){ bad('줄 목록이 서로 안 맞아 묶지 않았어요 — 창을 닫고 처음부터 다시 해 주세요'); return false; }
+    var c=can(P,ii); if(!c){ bad('이 주문은 지금 묶을 수 없어요(줄이 바뀜) — 창을 닫고 처음부터 다시 해 주세요'); return false; }
+    var r0=P.rows[c.ri], au=P.auto[c.ri], rb=r0.slice(); rb[11]=c.pairs; rb[18]=fee; var rows2=[rb], auto2=[au], nf2=[false];
+    if(c.rem){ var rr=r0.slice(); rr[11]=1; rows2.push(rr); auto2.push(au); nf2.push(c.unk); }   /* 남는 1개 = 낱개 줄(원래 배송료 그대로 · 모르던 것이면 「모름」 표도 그대로) */
+    swap(P,ii,[c.ri],rows2,auto2,nf2);
+    P.bnd[ii]={orig:r0,auto:au,unk:c.unk,fee:fee,n:c.n,pairs:c.pairs,rem:c.rem,one:c.one,rows:rows2};
+    try{ var k=kdRcptPreKey(P.items[ii]); if(k){ KD_RCPT.bndFee=KD_RCPT.bndFee||{}; KD_RCPT.bndFee[k]=fee; } }catch(e){}   /* 같은 주문을 다시 열면 적었던 금액이 칸에 미리(화면을 닫기 전까지 · 저절로 묶지는 않음) */
+    kdRcptPreApply(P); redraw(P); return true; }
+  function unbundle(ii){ var P=P0(); if(!P||!P.bnd||!P.bnd[ii])return false; var B=P.bnd[ii], idx=kdRcptPreIdx(P,ii);
+    if(idx.length!==B.rows.length||idx.some(function(ri,k){ return P.rows[ri]!==B.rows[k]; })){ bad('묶은 줄이 그 사이 바뀌어 풀지 못했어요 — 창을 닫고 처음부터 다시 해 주세요'); return false; }
+    swap(P,ii,idx,[B.orig],[B.auto],[B.unk]); delete P.bnd[ii]; kdRcptPreApply(P); redraw(P); return true; }
+  function warn(msg){ try{ console.error('KBN1222: '+msg); var b=document.getElementById('kd-pre-body'); if(!b||document.getElementById('kbn-warn'))return; var w=document.createElement('div'); w.id='kbn-warn'; w.style.cssText='color:#b91c1c;font-weight:800;font-size:12.5px;margin-bottom:6px'; w.textContent='⚠ 묶기 단추를 다 못 붙였어요(올리기·메모는 그대로 돼요): '+msg; b.insertBefore(w,b.firstChild); }catch(e){} }
+  function counts(P){ try{ var b=document.getElementById('kd-pre-body'); if(!b)return; var hd=b.previousElementSibling, bs=hd?hd.querySelectorAll('b'):[];
+      if(bs.length>=2&&/^[0-9]+$/.test(String(bs[1].textContent).trim()))bs[1].textContent=String(P.rows.length);
+      var box=b.parentElement; if(box)Array.prototype.forEach.call(box.querySelectorAll('button'),function(x){ if(/^📮 경동에 올리기 [(][0-9]+줄[)]$/.test(String(x.textContent)))x.textContent='📮 경동에 올리기 ('+P.rows.length+'줄)'; }); }catch(e){ console.error('KBN1222 줄 수 글',e); } }
+  /* 표를 그린 뒤 덧칠 — 주문마다 단추(메모 단추 아래) · 묶은 줄의 수량 칸에 표시 · 맨 위 줄 수와 [경동에 올리기 (n줄)] 글 */
+  function paint(){ try{ var P=P0(); if(!P)return; var b=document.getElementById('kd-pre-body'); if(!b)return; P.bnd=P.bnd||{}; var miss=0;
+      P.items.forEach(function(it,ii){ var on=!!P.bnd[ii]; if(!on&&!can(P,ii))return; var mb=b.querySelector('button[data-kdpre="'+ii+'"]'); if(!mb||!mb.parentElement){ miss++; return; }
+        if(mb.parentElement.querySelector('[data-kdbnd]'))return;
+        var x=document.createElement('button'); x.type='button'; x.className='dact'; x.setAttribute('data-kdbnd',String(ii));
+        x.style.cssText='display:block;margin:6px auto 0;font-weight:800;'+(on?'color:#b45309;border-color:#fcd34d;background:#fffbeb':'color:#0f766e;border-color:#5eead4;background:#f0fdfa');
+        x.textContent=on?'↩ 묶기 풀기':'🔗 2개씩 묶기';
+        x.title=on?'묶기 전으로 되돌려요 (한 줄 · 낱개 배송료)':'정해진 묶음 사이즈가 아니어도 이 주문을 2개씩 한 상자로 — 묶음 배송료를 적어요';
+        x.onclick=function(){ try{ if(on)unbundle(ii); else ask(ii); }catch(e){ bad('묶기 단추 오류: '+(e&&e.message||e)); } };
+        mb.insertAdjacentElement('afterend',x); });
+      var seq=[]; P.items.forEach(function(it,ii){ kdRcptPreIdx(P,ii).forEach(function(ri){ seq.push(ri); }); });
+      var trs=Array.prototype.slice.call(b.querySelectorAll('table tr'),1);
+      if(Object.keys(P.bnd).length){ if(trs.length!==seq.length)miss++; else trs.forEach(function(tr,k){ var ri=seq[k], B=P.bnd[P.rmap[ri]]; if(!B)return; var td=tr.children[4]; if(!td||td.querySelector('.kbn-t'))return;
+          var isB=(P.rows[ri]===B.rows[0]), s=document.createElement('div'); s.className='kbn-t'; s.style.cssText='font-size:10.5px;font-weight:800;white-space:nowrap;color:'+(isB?'#0f766e':'#64748b'); s.textContent=isB?'🔗 2개씩 묶은 상자':'낱개 상자'; td.appendChild(s); }); }
+      counts(P); if(miss)warn('자리를 못 찾은 것 '+miss+'건');
+    }catch(e){ console.error('KBN1222 단추 그리기',e); warn(String(e&&e.message||e)); } }
+  /* 묶음 배송료 묻는 작은 창 */
+  function ask(ii){ var P=P0(); if(!P||document.getElementById('kd-prebnd'))return; var c=can(P,ii); if(!c)return; var it=P.items[ii]||{}, keep=0, boxes=c.pairs+c.rem;
+    try{ var kk=kdRcptPreKey(it); keep=(KD_RCPT.bndFee&&kk&&KD_RCPT.bndFee[kk])||0; }catch(e){}
+    var back=document.createElement('div'); back.id='kd-prebnd'; back.style.cssText='position:fixed;inset:0;background:rgba(15,23,42,.35);z-index:99999;display:flex;align-items:center;justify-content:center;padding:12px';
+    back.innerHTML='<div style="background:#fff;border-radius:12px;width:100%;max-width:480px;padding:14px;box-shadow:0 10px 30px rgba(0,0,0,.25)"><div style="font-weight:900;font-size:14px;margin-bottom:6px">🔗 2개씩 묶기 — <span id="kd-prebnd-lab"></span></div><div id="kd-prebnd-now" style="font-size:12.5px;color:#475569;line-height:1.6;margin-bottom:8px"></div><div style="font-size:12.5px;font-weight:800;margin-bottom:4px">묶음 배송료 <span style="font-weight:600;color:#64748b">(2개 묶은 상자 하나에 · 원)</span></div><input id="kd-prebnd-in" type="text" inputmode="numeric" maxlength="9" autocomplete="off" placeholder="예: 9000" style="width:100%;height:38px;border:1.5px solid #94a3b8;border-radius:8px;padding:0 10px;font-size:15px;font-family:inherit;box-sizing:border-box;text-align:right"><div id="kd-prebnd-pv" style="font-size:12.5px;margin:8px 0;min-height:40px;line-height:1.6"></div><div style="display:flex;gap:8px;justify-content:flex-end"><button class="dact" id="kd-prebnd-x">취소</button><button class="dact" id="kd-prebnd-ok" style="background:#0f766e;color:#fff;border-color:#0f766e;font-weight:800">묶기</button></div></div>';
+    document.body.appendChild(back); var inp=document.getElementById('kd-prebnd-in'), pv=document.getElementById('kd-prebnd-pv');
+    document.getElementById('kd-prebnd-lab').textContent=String(it.label||'');
+    document.getElementById('kd-prebnd-now').textContent='타이어 '+c.n+'개 · 지금은 낱개 '+c.n+'상자(송장 '+c.n+'장)'+(c.one==null?' · 낱개 배송료 모름':' × '+won(c.one)+'원 = '+won(c.one*c.n)+'원'+(c.unk?' (배송료를 몰라 넣어 둔 최소 운임)':''));
+    var draw=function(need){ var v=num(inp.value), line=function(t,col,bold){ var d=document.createElement('div'); d.textContent=t; d.style.color=col; d.style.fontWeight=bold?'800':'400'; pv.appendChild(d); }; pv.innerHTML='';
+      if(!(v>0)){ line('묶으면: 2개씩 '+c.pairs+'상자'+(c.rem?' + 낱개 1상자':'')+' · 송장 '+boxes+'장','#475569',false); if(need)line('묶음 배송료를 숫자로 적어 주세요','#b91c1c',true); return; }
+      line('묶으면: 2개씩 '+c.pairs+'상자 × '+won(v)+'원'+(c.rem?' + 낱개 1상자 × '+(c.one==null?'?':won(c.one))+'원':'')+' = '+won(v*c.pairs+(c.rem?(c.one||0):0))+'원 · 송장 '+boxes+'장','#0f766e',true);
+      if(c.one!=null&&!c.unk&&v<c.one)line('⚠ 낱개 한 상자('+won(c.one)+'원)보다 적은 금액이에요 — 숫자를 다시 봐 주세요','#b45309',true); };
+    var shut=function(){ back.remove(); };
+    var go=function(){ var v=num(inp.value); if(!(v>0)){ draw(true); try{ inp.focus(); }catch(e){} return; } shut(); if(bundle(ii,v)){ try{ if(typeof stkToast==='function')stkToast('🔗 2개씩 묶었어요 — 묶음 '+c.pairs+'상자 × '+won(v)+'원'+(c.rem?' + 낱개 1상자':'')+' · 풀려면 [↩ 묶기 풀기]'); }catch(e){} } };
+    inp.addEventListener('input',function(){ draw(false); }); inp.addEventListener('keydown',function(ev){ if(ev.isComposing||ev.keyCode===229)return; if(ev.key==='Enter'){ ev.preventDefault(); go(); } else if(ev.key==='Escape'){ shut(); } });
+    document.getElementById('kd-prebnd-ok').onclick=go; document.getElementById('kd-prebnd-x').onclick=shut;
+    if(keep>0)inp.value=String(keep); draw(false); try{ inp.focus(); inp.select(); }catch(e){} }
+  var body0=kdRcptPreBody; kdRcptPreBody=function(P){ var h=body0.apply(this,arguments); try{ setTimeout(paint,0); }catch(e){} return h; }; window.kdRcptPreBody=kdRcptPreBody;
+  var pre0=kdRcptPre; kdRcptPre=function(items,rows,rmap){ var p=pre0.apply(this,arguments), P=P0(); try{ if(P)P.bnd=P.bnd||{}; }catch(e){}
+    return Promise.resolve(p).then(function(res){ try{ var x=document.getElementById('kd-prebnd'); if(x)x.remove(); }catch(e){}
+      try{ var L=(P&&P.bnd)?Object.keys(P.bnd):[]; if(res==='go'&&L.length&&typeof logAudit==='function')logAudit('🔗 경동 접수 손으로 묶음',L.length+'건','',L.map(function(k){ var B=P.bnd[k], it=P.items[k]||{}; return String(it.label||'')+': '+B.n+'개 → 묶음 '+B.pairs+'상자×'+B.fee+'원'+(B.rem?' + 낱개 1상자×'+(B.one==null?'?':B.one)+'원'+(B.unk?'(모름·최소 운임)':''):''); }).join(' | ').slice(0,500)); }catch(e){ console.error('KBN1222 기록',e); }
+      return res; }); }; window.kdRcptPre=kdRcptPre;
+  window.KBN_T={can:can,bundle:bundle,unbundle:unbundle,paint:paint,ask:ask,swap:swap};
+})();
+/* ▲KBN1222 */</script>
 </body>
 </html>
