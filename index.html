@@ -53764,6 +53764,189 @@ function dvrAfter(n){ var t0=Date.now(), tOn=0, go=function(){ try{ var on=!!(DV
 /* ▲DVR1222 */
 </script>
 <!-- ▲DVR1222 -->
+<!-- ▼DVN1223 배송모드 네비 단추 (12/22·12/23 호준님 「지도로 만드는걸로 그치는게아니라 네비를 찍는게 가능한걸로해야해」 「일단 3등급으로해서 티맵이랑 네이버까지」 「만들어」 · 테스트판만)
+     ① 맨 위 줄 [🧭 다음 곳 네비] = 화면에 보이는 순서의 맨 앞 곳으로(카드 · 📦 수령 · 🏠 매장 복귀 포함)
+     ② 줄마다 작은 [🧭] = 그 곳으로
+     ③ 네이버 지도를 고른 폰은 [N곳 한 번에] = 경유 5곳 + 도착(최대 6곳 · 좌표 없는 곳 앞까지만)
+     ④ 앱은 처음 누를 때 한 번 고름(네이버 지도 · 티맵) · 그 폰에 기억 · 맨 위 줄의 앱 이름을 눌러 바꿈
+     ⑤ 좌표가 없는 곳 = 네이버는 주소 찾기 화면 · 티맵은 주소 복사(티맵의 주소 찾기 꼴은 문서에서 못 봐서 안 넣음)
+     ⑥ 네비에 다녀온 사이 화면이 새로 열려도(폰이 탭을 내렸을 때) 같은 호차 배송모드로 이어 열림 · [나가기]를 누르면 그 표시는 지움
+     ⑦ 누를 때마다 작업 기록
+     앱을 부르는 주소 꼴은 12/23 호준님 폰(안드로이드 · 크롬)에서 열린 것 그대로: 네이버 intent://navigation?dlat… · 티맵 tmap://route?goalname…(열쇠 없이)
+     앱 부르기는 누른 그 자리에서 바로(브라우저가 손 안 댄 앱 부르기를 막음) · 좌표는 배송모드를 열 때 미리 읽어 둠(읽기만)
+     배송모드 글(DVM1215 · DVS1216 · DVP1222 · DVR1222)은 한 글자도 안 고침 = 그리기(dvmPaint) · 시작(dvmBoot) · 닫기(dvmClose)를 감싸 뒤에 덧붙임
+     새 저장 칸 없음(폰 저장소 두 칸: 고른 앱 · 이어 열기 표시) · 끄기: 콘솔에서 DVN1223.off=true -->
+<style id="dvn-css">
+#dvm-modal .dvn-bar{display:none;box-sizing:border-box;margin:0 auto 7px;background:#eef2ff;border:1px solid #c7d2fe;border-radius:9px;padding:5px 8px}
+#dvm-modal .dvn-bar.on{display:block}
+#dvm-modal .dvn-r1{display:flex;align-items:center;gap:5px}
+#dvm-modal .dvn-go{flex:none;border:0;background:#4338ca;color:#fff;border-radius:7px;height:30px;min-height:30px;padding:0 9px;font-weight:900;font-size:12.5px;white-space:nowrap;cursor:pointer}
+#dvm-modal .dvn-go2{background:#fff;color:#3730a3;box-shadow:inset 0 0 0 1px #6366f1}
+#dvm-modal .dvn-app{flex:none;border:1px solid #c7d2fe;background:#fff;color:#3730a3;border-radius:999px;height:26px;min-height:26px;padding:0 9px;font-weight:800;font-size:11.5px;white-space:nowrap;cursor:pointer}
+/* 다음 곳 글 = 자리가 넉넉할 때만 보임(좁은 폰에서는 숨김 — 잘린 글·줄바꿈을 만들지 않음) */
+#dvm-modal .dvn-tw{flex:1 1 0;min-width:0;container-type:inline-size}
+#dvm-modal .dvn-t{display:none;font-size:11.5px;font-weight:800;color:#312e81;line-height:30px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@container (min-width:100px){ #dvm-modal .dvn-t{display:block} }
+#dvm-modal .dvn-t2{margin-top:4px;font-size:11.5px;font-weight:800;color:#b45309;line-height:1.45;word-break:keep-all;overflow-wrap:anywhere}
+#dvm-modal .dvn-b{border-color:#6366f1;background:#eef2ff;color:#312e81;font-family:inherit;cursor:pointer}
+#dvm-modal .dvp-ic.dvn-b{padding:0}
+#dvm-modal .dvp-ret .dvn-b{margin:-6px 0}   /* 🏠 복귀 줄 높이는 그대로(단추가 줄 안쪽 여백을 씀) */
+#dvm-modal .dvn-b.off{opacity:.35;pointer-events:none}
+#dvm-modal .dvn-ask button small{display:block;font-size:11px;font-weight:600;opacity:.9;margin-top:1px}
+#dvm-modal .dvn-ask button.dvn-cur{box-shadow:0 0 0 3px #a5b4fc}
+</style>
+<script>
+/* ▼DVN1223 — 위 설명 참고 */
+var DVN1223={off:false,err:0,hit:0,dev:null,appname:'tg-messenger.local',key:'tg_dvn_app_',rkey:'tg_dvn_resume',pend:null,marked:0,resumed:0,loadAt:0,loads:0,loading:false,loadGap:120000,missSig:'',tries:0,geoErr:'',chkT:0,chkMs:2500,chkMsI:7000,w:null,lastGo:0,last:null,
+  APPS:{nv:{n:'네이버 지도',s:'네이버',max:6},tm:{n:'티맵',s:'티맵',max:1}},
+  paintOrig:(typeof dvmPaint==='function')?dvmPaint:null,bootOrig:(typeof dvmBoot==='function')?dvmBoot:null,closeOrig:(typeof dvmClose==='function')?dvmClose:null,
+  open:function(u){ window.location.href=u; }};   /* 앱 부르기 = 화면 주소를 그 앱 주소로(폰에서 열린 그 방법) */
+function dvnOk(){ return !DVN1223.off&&typeof DVM!=='undefined'&&typeof CRS!=='undefined'&&typeof crsAddrOf==='function'&&typeof crsGeoKey==='function'&&typeof crsDepot==='function'&&typeof crsCfgLoad==='function'&&typeof dlvCarNorm==='function'&&typeof dlvCarName==='function'&&typeof dlvDateStr==='function'&&typeof dvmName==='function'&&typeof dvmSay==='function'&&typeof dvmAttr==='function'&&typeof dvmEl==='function'&&typeof tgLsGet==='function'&&typeof tgLsSet==='function'; }
+function dvnDev(){ if(typeof DVN1223.dev==='string')return DVN1223.dev; var u=String(navigator.userAgent||''); if(/Android/i.test(u))return 'a'; if(/iPhone|iPad|iPod/i.test(u)||(/Macintosh/i.test(u)&&(navigator.maxTouchPoints||0)>1))return 'i'; return ''; }   /* a 안드로이드 · i 아이폰·아이패드 · 빈 값 = 컴퓨터 */
+function dvnAppKey(){ return DVN1223.key+((typeof me!=='undefined'&&me&&me.name)||''); }
+function dvnApp(){ var v=tgLsGet(dvnAppKey()); return DVN1223.APPS[v]?v:''; }
+function dvnNum(x){ return String(Math.round((+x)*10000000)/10000000); }
+function dvnXY(v){ if(!v)return null; var x=+v[0], y=+v[1]; return (isFinite(x)&&isFinite(y)&&x&&y)?[x,y]:null; }   /* [경도, 위도] */
+function dvnShort(a){ var w=String(a||'').split(' ').filter(function(x){ return !!x; }), o=[]; for(var i=0;i<w.length&&i<6;i++){ o.push(w[i]); if(i>=2&&/^[0-9]+(-[0-9]+)?(번지)?$/.test(w[i]))return o.join(' ').slice(0,40); } return o.slice(0,4).join(' ').slice(0,40); }   /* 주소 앞머리 = 건물 번호까지(그 뒤의 동·호수는 뺌) · 번호를 못 찾으면 앞 네 낱말 */
+function dvnIcon(s){ return s.t==='p'?'📦 ':(s.t==='r'?'🏠 ':''); }
+function dvnQ(k,v){ return k+'='+encodeURIComponent(String(v)); }
+/* 네비 앱에 넘기는 이름 = 가게·거래처 이름 또는 주소 앞머리(받는 분 이름은 네비 앱에 안 넘김) */
+function dvnCardStop(c){ var a=''; try{ a=String(crsAddrOf(c,CRS.hist||{}).addr||'').trim(); }catch(e){ a=String(c.addr||'').trim(); }
+  var biz=String((c.channel==='trade'?(c.trade_client||c.shop_name):c.shop_name)||'').trim();
+  var hd=biz||dvnShort(a);   /* 화면 줄에 보이는 것과 같은 글(가게 이름 또는 주소 앞머리) */
+  return {k:'c:'+c.id,t:'c',nm:dvmName(c),dn:(hd||dvmName(c)),ad:a,xy:a?dvnXY((CRS.geo||{})[crsGeoKey(a)]):null,lb:(hd||'배송지').slice(0,40)}; }
+/* 남은 곳 = 화면(#dvm-body)에 보이는 줄 순서 그대로: 카드 줄 · 📦 수령 줄 · 🏠 매장 복귀 줄(완료 줄은 뺌) */
+function dvnStops(){ var body=document.getElementById('dvm-body'), out=[]; if(!body)return out; var k=dlvCarNorm(DVM.car), byId={}, pk={}, P={};
+  (deliveriesCache||[]).forEach(function(c){ if(c)byId[String(c.id)]=c; });
+  try{ if(typeof crsPkDay==='function'&&typeof crsPkPlaces==='function'){ crsPkDay(k,dlvDateStr()).pk.forEach(function(x){ pk[String(x.u)]=x; }); crsPkPlaces().forEach(function(p){ P[p.id]=p; }); } }catch(e){ console.error('DVN1223 수령처',e); }
+  Array.prototype.forEach.call(body.children,function(el){ var cl=el.classList; if(!cl)return;
+    if(cl.contains('dvm-stop')){ var b=el.querySelector('[data-dvm="done"][data-id]'), c=b?byId[String(b.getAttribute('data-id'))]:null; if(c){ var s=dvnCardStop(c); s.el=el; out.push(s); } return; }
+    if(cl.contains('dvp-pk')){ var u=String(el.getAttribute('data-dvpu')||''), x=pk[u], p=x?P[x.pid]:null; if(p){ var nm=String(p.name||'수령처'), ad=String(p.addr||'').trim(); out.push({k:'p:'+u,t:'p',nm:nm,dn:nm,ad:ad,xy:dvnXY(typeof crsPkXY==='function'?crsPkXY(p):null),lb:nm.slice(0,40),el:el}); } return; }
+    if(cl.contains('dvp-ret')){ var dp=String((CRS.cfg||{}).depot||'').trim(); out.push({k:'r',t:'r',nm:'매장 복귀',dn:'매장 복귀',ad:dp,xy:dvnXY(crsDepot()),lb:'매장',el:el}); } });
+  return out; }
+function dvnLead(stops,max){ var T=[]; for(var i=0;i<stops.length&&T.length<max;i++){ if(!stops[i].xy)break; T.push(stops[i]); } return T; }   /* 앞에서부터 좌표가 있는 곳만(없는 곳을 건너뛰지 않음) */
+/* 앱 주소 — 네이버: 공식 문서 「지도 앱 연동 URL Scheme」의 navigation(도착 d · 경유 v1~v5 · 출발은 비워 현재 위치) · 티맵: 열쇠 없는 route 꼴(한 곳) */
+function dvnNvQuery(T){ var d=T[T.length-1], q=['dlat='+dvnNum(d.xy[1]),'dlng='+dvnNum(d.xy[0]),dvnQ('dname',d.lb)];
+  for(var i=0;i<T.length-1&&i<5;i++){ var v=T[i], n='v'+(i+1); q.push(n+'lat='+dvnNum(v.xy[1]),n+'lng='+dvnNum(v.xy[0]),dvnQ(n+'name',v.lb)); }
+  q.push(dvnQ('appname',DVN1223.appname)); return q.join('&'); }
+function dvnNvUrl(action,query,dev){ if(dev==='a')return 'intent://'+action+'?'+query+'#Intent;scheme=nmap;action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;package=com.nhn.android.nmap;end'; return 'nmap://'+action+'?'+query; }
+function dvnTmUrl(s){ return 'tmap://route?'+[dvnQ('goalname',s.lb),'goalx='+dvnNum(s.xy[0]),'goaly='+dvnNum(s.xy[1])].join('&'); }
+function dvnCopy(t){ var ok=false; try{ var ta=document.createElement('textarea'); ta.value=t; ta.setAttribute('readonly',''); ta.style.cssText='position:fixed;left:-9999px;top:0;opacity:0'; document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0,t.length); ok=!!document.execCommand('copy'); ta.remove(); }catch(e){ ok=false; }
+  if(!ok){ try{ if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).catch(function(){}); }catch(e2){} } return ok; }
+function dvnNote(text,isErr,appBtn){ var n=document.getElementById('dvm-note'); if(!n)return ''; clearTimeout(DVM.noteT);
+  n.innerHTML='<span>'+esc(text)+'</span>'+(appBtn?'<button type="button" data-dvn="app">앱 바꾸기</button>':'')+(isErr?'<button type="button" data-dvn="notex">닫기</button>':'');
+  n.className='dvm-note on'+(isErr?' err':''); DVM.noteT=setTimeout(function(){ n.className='dvm-note'; },isErr?15000:9000); return n.innerHTML; }
+/* 이어 열기 표시 — 네비를 누른 폰은 화면이 새로 열려도 같은 호차 배송모드로(오늘 · 같은 사람일 때만) */
+function dvnMark(){ try{ sessionStorage.setItem(DVN1223.rkey,JSON.stringify({car:DVM.car,at:Date.now(),d:getTodayISO(),who:(typeof me!=='undefined'&&me&&me.name)||''})); DVN1223.marked=DVM.car; }catch(e){} }
+function dvnUnmark(){ try{ sessionStorage.removeItem(DVN1223.rkey); }catch(e){} DVN1223.marked=0; }
+function dvnResumePrep(){ if(DVN1223.off)return 0; var m=null, g=function(k){ try{ return sessionStorage.getItem(k); }catch(e){ return null; } };
+  try{ m=JSON.parse(g(DVN1223.rkey)||'null'); }catch(e){ m=null; } if(!m)return 0;
+  if(g('tg_dvm_skip')||!m.car||typeof me==='undefined'||!me||m.who!==me.name||m.d!==getTodayISO()||dvmCars().indexOf(+m.car)<0){ dvnUnmark(); return 0; }   /* 나가며 새로고침 · 다른 사람 · 날이 바뀜 · 없는 호차 = 이어 열지 않고 표시 지움 */
+  DVN1223.marked=+m.car; if(g('tg_dvm_resume'))return 0;   /* 메신저가 스스로 새로고침한 것(이어 열기 표시가 이미 있음)은 그대로 */
+  try{ sessionStorage.setItem('tg_dvm_resume',JSON.stringify({car:+m.car,at:Date.now(),who:m.who})); }catch(e){ return 0; }
+  DVN1223.resumed=Date.now(); return g('tg_dvr_note')?0:1; }   /* 새로고침 규칙(DVR1222) 알림이 뜰 차례면 내 알림은 안 띄움 */
+function dvnAfterResume(){ var t0=Date.now(), go=function(){ try{ var on=!!(DVM.on&&document.getElementById('dvm-note'));
+      if(!on||DVM.reading){ if(Date.now()-t0<15000)setTimeout(go,300); return; }
+      try{ logAudit('배송모드 — 네비 뒤 이어 열기',dlvCarName(DVM.car)); }catch(e){}
+      dvmSay('🧭 화면이 새로 열려서 '+dlvCarName(DVM.car)+' 배송모드를 이어서 보여 드려요',false); }catch(e){ console.error('DVN1223 이어 열기 알림',e); } }; setTimeout(go,300); }
+/* 좌표 미리 읽기 — 처음 한 번 · 그 뒤로는 좌표 없는 곳이 있을 때만 2분에 한 번(읽기만 · 있는 좌표는 안 지우고 보태기만) */
+async function dvnGeoRead(){ var r=await sb.from('settings').select('value').eq('key','crs_geo').maybeSingle(); if(r.error)throw r.error; var v=(r.data&&r.data.value&&typeof r.data.value==='object')?r.data.value:{}, n=0; if(!CRS.geo)CRS.geo={}; Object.keys(v).forEach(function(k){ if(!CRS.geo[k]){ CRS.geo[k]=v[k]; n++; } }); return n; }
+function dvnNeed(stops){ if(DVN1223.loading||DVM.stale||typeof sb==='undefined'||!sb)return; var k=dlvCarNorm(DVM.car);
+  try{ if(typeof CRS_ET!=='undefined'&&CRS_ET.busy&&CRS_ET.busy[k])return; }catch(e){}   /* 도착 시간을 묻는 중이면 그쪽이 좌표를 읽고 있으니 다음에 */
+  var sig=stops.filter(function(s){ return !s.xy; }).map(function(s){ return s.k; }).join(','), noAd=stops.some(function(s){ return s.t==='c'&&!s.ad; }), gap=Date.now()-DVN1223.loadAt;
+  if(sig!==DVN1223.missSig){ DVN1223.missSig=sig; DVN1223.tries=0; }   /* 좌표 없는 곳이 달라지면 기다리는 시간을 처음(2분)으로 */
+  var wait=DVN1223.geoErr?30000:Math.min(1800000,DVN1223.loadGap*Math.pow(2,DVN1223.tries));
+  if(DVN1223.loadAt&&!((!CRS.geo||!CRS.cfg||sig)&&gap>=wait))return;   /* 한 번 읽은 뒤로는 모자란 것이 있을 때만 · 2분 → 4분 → … 최대 30분에 한 번(못 읽었으면 30초 뒤) */
+  if(DVN1223.loadAt)DVN1223.tries++;
+  var jobs=[dvnGeoRead().then(function(){ DVN1223.geoErr=''; },function(e){ DVN1223.geoErr=String(e&&e.message||e).slice(0,80); console.error('DVN1223 좌표 읽기',e); })];
+  if(!CRS.cfg)jobs.push(crsCfgLoad());
+  if(typeof crsAddrFixLoad==='function'&&(!CRS.addrFix||noAd))jobs.push(crsAddrFixLoad());
+  if(typeof crsHistLoad==='function'&&noAd)jobs.push(crsHistLoad());   /* 주소가 안 적힌 카드가 있을 때만 지난 카드에서 주소를 찾음(10분에 한 번까지) */
+  DVN1223.loading=true; DVN1223.loadAt=Date.now(); DVN1223.loads++;
+  var end=function(){ DVN1223.loading=false; try{ if(DVM.on)dvnDecor(); }catch(e){ console.error('DVN1223 다시 그리기',e); } };
+  Promise.all(jobs).then(end,function(e){ console.error('DVN1223 미리 읽기',e); end(); }); }
+/* 그리기 — 맨 위 줄(#dvn-bar · 명단 바로 위) + 줄마다 작은 🧭 */
+function dvnRowBtn(s){ var el=s.el, b=el.querySelector('.dvn-b'), off=(!s.ad&&!s.xy);
+  if(!b){ b=document.createElement('button'); b.type='button'; b.setAttribute('data-dvn','go'); b.title='네비 — 이 곳으로'; b.textContent='🧭';
+    if(s.t==='c'){ var acts=el.querySelector('.dvs-acts'), btns=el.querySelector('.dvm-btns');
+      if(acts){ b.className='dvm-b2 dvn-b'; acts.insertBefore(b,acts.querySelector('.dvm-done')); }
+      else if(btns){ b.className='dvm-b2 dvn-b'; b.textContent='🧭 네비'; btns.appendChild(b); }
+      else return; }
+    else { var pa=el.querySelector('.dvp-acts'); if(!pa){ pa=document.createElement('div'); pa.className='dvp-acts'; el.appendChild(pa); } b.className='dvp-ic dvn-b'; pa.insertBefore(b,pa.querySelector('.dvp-go')); } }
+  if(b.getAttribute('data-k')!==s.k)b.setAttribute('data-k',s.k);
+  if(b.classList.contains('off')!==off)b.classList.toggle('off',off); }
+function dvnBarHtml(stops,app){ if(!stops.length)return ''; var A=DVN1223.APPS[app]||null, s0=stops[0], L=(A&&A.max>1)?dvnLead(stops,A.max):[], w='';
+  var h='<div class="dvn-r1"><button type="button" class="dvn-go" data-dvn="next">🧭 다음 곳 네비</button>'+(L.length>1?'<button type="button" class="dvn-go dvn-go2" data-dvn="multi" title="앞에서부터 '+L.length+'곳을 한 번에(경유 '+(L.length-1)+'곳 + 도착)">'+L.length+'곳 한 번에</button>':'')
+    +'<span class="dvn-tw"><span class="dvn-t">→ '+esc(dvnIcon(s0)+s0.dn)+'</span></span><button type="button" class="dvn-app" data-dvn="app">'+(A?esc(A.s):'네비 앱 고르기')+' ▾</button></div>';
+  if(DVN1223.geoErr&&stops.some(function(s){ return !s.xy; }))w='⚠ 좌표를 못 읽었어요 — 인터넷을 확인해 주세요(곧 다시 읽어요) · '+DVN1223.geoErr;
+  else if(!s0.xy)w=s0.ad?('⚠ 다음 곳은 좌표가 없어요 — '+(app==='tm'?'티맵은 주소만 복사돼요':'주소 찾기 화면으로 열려요')):'⚠ 다음 곳은 주소가 없어 네비를 못 열어요';
+  else if(A&&A.max>1&&L.length<Math.min(A.max,stops.length))w='⚠ '+(L.length+1)+'번째 곳은 좌표가 없어 '+(L.length>1?'그 앞 '+L.length+'곳까지만 한 번에 보내요':'한 곳씩만 열려요');
+  return h+(w?'<div class="dvn-t2">'+esc(w)+'</div>':''); }
+function dvnDecor(){ var root=document.getElementById('dvm-modal'), body=document.getElementById('dvm-body'); if(!root||!body)return; var bar=document.getElementById('dvn-bar');
+  if(!root._dvn){ root._dvn=1; root.addEventListener('click',dvnClick); }
+  if(!dvnOk()){ if(bar){ bar.className='dvm-in dvn-bar'; bar.innerHTML=''; bar._h=''; } Array.prototype.forEach.call(root.querySelectorAll('.dvn-b'),function(b){ b.remove(); }); dvnAskOff(); return; }
+  if(!DVM.on)return;
+  if(!bar){ bar=document.createElement('div'); bar.id='dvn-bar'; bar.className='dvm-in dvn-bar'; body.parentNode.insertBefore(bar,body); }
+  var stops=dvnStops(), h=dvnBarHtml(stops,dvnApp()), cls='dvm-in dvn-bar'+(stops.length?' on':'');
+  stops.forEach(dvnRowBtn);
+  if(bar._h!==h){ bar.innerHTML=h; bar._h=h; } if(bar.className!==cls)bar.className=cls;
+  if(DVN1223.marked&&DVN1223.marked!==DVM.car)dvnMark();   /* 네비를 누른 뒤 호차를 바꿨으면 표시도 그 호차로 */
+  dvnNeed(stops); }
+/* 앱 고르기 창 */
+function dvnAskOn(){ var m=dvmEl(), w=document.getElementById('dvn-ask'), cur=dvnApp(); if(!w){ w=document.createElement('div'); w.id='dvn-ask'; m.appendChild(w); }
+  var b=function(id,sub){ var A=DVN1223.APPS[id]; return '<button type="button" data-dvn="pick" data-app="'+id+'"'+(cur===id?' class="dvn-cur"':'')+'>'+esc(A.n)+(cur===id?' ✓':'')+'<small>'+esc(sub)+'</small></button>'; };
+  w.innerHTML='<div class="dvm-box"><div class="e">🧭</div><h3>어느 네비로 열까요?</h3><p>이 폰에 기억해 두고 다음부터는 묻지 않아요.<br>맨 위 줄의 앱 이름을 누르면 언제든 바꿀 수 있어요.'+(DVN1223.pend?'<br><b>고르면 바로 네비를 엽니다.</b>':'')+'</p>'
+    +b('nv','한 곳씩 · 여러 곳 한 번에(경유 5곳 + 도착)')+b('tm','한 곳씩')+'<button type="button" class="txt" data-dvn="askx">닫기</button></div>'; w.className='dvm-ask dvn-ask on'; }
+function dvnAskOff(){ var w=document.getElementById('dvn-ask'); if(w)w.remove(); }
+function dvnPick(app){ var A=DVN1223.APPS[app]; if(!A)return; var was=dvnApp(), p=DVN1223.pend; DVN1223.pend=null; tgLsSet(dvnAppKey(),app); dvnAskOff();
+  if(was!==app){ try{ logAudit('배송모드 — 네비 앱 고름',A.n+(was?' · 앞서 '+DVN1223.APPS[was].n:'')); }catch(e){} }
+  dvnDecor(); if(p)dvnFire(p.how,p.key); else if(was!==app)dvmSay('🧭 이 폰의 네비 = '+A.n,false); }
+/* 앱이 열렸는지 — 누른 뒤에도 화면이 그대로 보이면 「안 열렸어요」를 알림(화면이 가려지거나 딴 앱으로 넘어가면 열린 것으로 봄) */
+function dvnLeft(){ var W=DVN1223.w; if(!W||W.left||Date.now()-W.at>60000)return; W.left=true;
+  if(W.html){ var n=document.getElementById('dvm-note'); if(n&&n.innerHTML===W.html)n.className='dvm-note'; W.html=''; try{ logAudit('배송모드 — 네비 앱이 늦게 열린 듯',W.what+' · 「안 열렸어요」 알림 뒤 화면을 떠남'); }catch(e){} } }   /* 앞의 「안 열림」 기록이 틀렸을 수 있으니 이어서 적어 둠 */
+function dvnWatch(A,dev){ var W={at:Date.now(),left:false,html:'',what:dlvCarName(DVM.car)+' · '+A.n}; DVN1223.w=W; clearTimeout(DVN1223.chkT);
+  DVN1223.chkT=setTimeout(function(){ try{ if(DVN1223.w!==W||W.left||document.hidden||!DVM.on)return;
+      try{ logAudit('배송모드 — 네비 앱이 안 열림',W.what); }catch(e){}
+      W.html=dvnNote('🧭 '+A.n+' 앱이 안 열렸어요 — 앱이 깔려 있는지 봐 주세요(카카오톡 안에서 연 화면이면 크롬·사파리로 열어 주세요)',true,true); }catch(e){ console.error('DVN1223 앱 열림 확인',e); } },dev==='i'?DVN1223.chkMsI:DVN1223.chkMs); }   /* 아이폰은 「앱에서 열까요?」를 먼저 물을 수 있어 더 기다림 */
+/* 누르기 — how: next(맨 앞 곳) · multi(앞 여러 곳 한 번에) · one(그 줄) */
+function dvnFire(how,key){ if(!DVM.on||DVN1223.off)return; var now=Date.now(); if(now-DVN1223.lastGo<1200)return;
+  var stops=dvnStops(), app=dvnApp(), A=DVN1223.APPS[app]||null, dev=dvnDev(), cn=dlvCarName(DVM.car), T=[];
+  if(how==='one'){ T=stops.filter(function(s){ return s.k===key; }); if(!T.length){ dvmSay('그 곳이 목록에서 빠졌어요 — 화면을 보고 다시 눌러 주세요',true); return; } }
+  else { if(!stops.length){ dvmSay('남은 곳이 없어요',false); return; } T=[stops[0]]; }
+  if(!A){ DVN1223.pend={how:how,key:key}; dvnAskOn(); return; }   /* 처음 = 앱부터 고름(고르는 그 누름에 바로 엶) */
+  if(how==='multi'&&A.max>1){ var L=dvnLead(stops,A.max); if(L.length>1)T=L; }
+  var s0=T[0], url='', kind='', names=T.map(function(s){ return dvnIcon(s)+s.nm; }).join(' → '), shown=T.map(function(s){ return dvnIcon(s)+s.dn; }).join(' → ');   /* names = 기록용(받는 분·거래처 이름) · shown = 화면용(줄에 보이는 글) */
+  if(T.length>1){ url=dvnNvUrl('navigation',dvnNvQuery(T),dev); kind='multi'; }
+  else if(s0.xy){ url=(app==='nv')?dvnNvUrl('navigation',dvnNvQuery(T),dev):dvnTmUrl(s0); kind='navi'; }
+  else if(s0.ad){ if(app==='nv'){ url=dvnNvUrl('search',dvnQ('query',s0.ad)+'&'+dvnQ('appname',DVN1223.appname),dev); kind='search'; } else kind='copy'; }
+  else { dvmSay('주소가 없는 곳이라 네비를 못 열어요 — '+dvnIcon(s0)+s0.dn,true); return; }
+  var what=(how==='one'?'이 곳':(T.length>1?'앞 '+T.length+'곳 한 번에':'다음 곳'))+' · '+names;
+  DVN1223.lastGo=now; DVN1223.hit++; DVN1223.last={at:now,how:how,kind:kind,app:app,dev:dev,url:url,keys:T.map(function(s){ return s.k; })};
+  if(kind==='copy'){ var cp=dvnCopy(s0.ad); try{ logAudit('배송모드 — 네비',cn+' · '+A.n+' · '+what+' · 좌표 없음(주소 '+(cp?'복사':'복사 못 함')+')'); }catch(e){}
+    dvnNote((cp?'좌표가 없는 곳이에요 — 주소를 복사했어요. 티맵 검색 칸에 붙여 넣어 주세요':'좌표가 없는 곳이에요 — 티맵에서 주소로 찾아 주세요')+' · '+s0.ad,true,false); return; }
+  if(!dev){ try{ logAudit('배송모드 — 네비(컴퓨터라 안 엶)',cn+' · '+A.n+' · '+what); }catch(e){}
+    dvnNote('네비는 폰에서 열려요(이 컴퓨터에는 네비 앱이 없어요) · 폰이면 '+A.n+(kind==='search'?' 주소 찾기':'')+' → '+shown,false,false); return; }
+  dvnMark();
+  try{ logAudit('배송모드 — 네비',cn+' · '+A.n+' · '+what+(kind==='search'?' · 좌표 없음(주소 찾기)':'')); }catch(e){}
+  if(kind==='search')dvnNote('좌표가 없는 곳이라 '+A.n+' 주소 찾기로 열었어요 · 맨 위 🕐 도착 시간(다시 조회)을 누르면 좌표를 찾아 둡니다',false,false);
+  DVN1223.open(url); dvnWatch(A,dev); }
+function dvnClick(e){ var t=(e.target&&e.target.closest)?e.target.closest('[data-dvn]'):null; if(!t||t.disabled)return; var a=t.getAttribute('data-dvn');
+  try{ if(a==='next')dvnFire('next',''); else if(a==='multi')dvnFire('multi',''); else if(a==='go')dvnFire('one',String(t.getAttribute('data-k')||''));
+    else if(a==='app'){ var n=document.getElementById('dvm-note'); if(n&&n.contains(t))n.className='dvm-note'; DVN1223.pend=null; dvnAskOn(); }
+    else if(a==='pick')dvnPick(String(t.getAttribute('data-app')||''));
+    else if(a==='askx'){ DVN1223.pend=null; dvnAskOff(); }
+    else if(a==='notex'){ var n2=document.getElementById('dvm-note'); if(n2)n2.className='dvm-note'; }
+  }catch(x){ DVN1223.err++; console.error('DVN1223 네비 단추',x); try{ dvmSay('⚠ 네비를 못 열었어요 — '+String(x&&x.message||x).slice(0,60),true); }catch(y){} } }
+(function(){ if(window._dvnOn)return; var miss=[]; if(!DVN1223.paintOrig)miss.push('dvmPaint'); if(!DVN1223.bootOrig)miss.push('dvmBoot'); if(!DVN1223.closeOrig)miss.push('dvmClose');
+  if(miss.length){ DVN1223.off=true; console.error('DVN1223: 배송모드 함수를 못 찾음 — 네비 단추는 안 넣음: '+miss.join(', ')); return; }
+  window._dvnOn=1;
+  dvmPaint=function(){ var r=DVN1223.paintOrig.apply(this,arguments); try{ dvnDecor(); }catch(e){ DVN1223.err++; console.error('DVN1223 배송모드 네비 단추',e); } return r; };
+  dvmBoot=function(){ var go=0; try{ go=dvnResumePrep(); }catch(e){ console.error('DVN1223 이어 열기',e); } try{ return DVN1223.bootOrig.apply(this,arguments); } finally { if(go)dvnAfterResume(); } };
+  dvmClose=function(){ try{ dvnUnmark(); DVN1223.pend=null; dvnAskOff(); }catch(e){ console.error('DVN1223 닫기',e); } return DVN1223.closeOrig.apply(this,arguments); };   /* 나가면 이어 열기 표시를 지움 */
+  document.addEventListener('visibilitychange',function(){ if(document.hidden)dvnLeft(); }); window.addEventListener('pagehide',dvnLeft); window.addEventListener('blur',dvnLeft); })();
+/* ▲DVN1223 */
+</script>
+<!-- ▲DVN1223 -->
 <script>
 /* ▼TPC1222 (12/22 호준님 「송장번호가 나온거라면 그것과 관련되어있는 직배송카드가 접어서 들어가는거지 코스에 새로 안들어가게끔」 · 「그게 주문방에서한거든 택배방에서한거든 상관없이」 · 「이미 호차카드로 옮긴것도 만들어 · 완료처리된건 내비두고」)
    주문 줄에 송장이 붙으면(경동 접수 · 송장 칸 직접 · 경동 송장 채우기 · 다시 등록 — 전부 jhOrdWrite를 지남) 그 줄이 직배송방으로 보낸 카드를 택배전환 탭 「✓ 확인됨(송장 자동)」으로.
