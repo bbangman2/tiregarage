@@ -4647,8 +4647,8 @@ async function _selectRoomCore(room){
     await loadRecvKeywords();   // 입고처 드롭다운에 받아오기/발주/물류차 키워드 재활용
     await loadDeliveries();
     dlvSub=sb.channel('dlv-'+room.id)
-      .on('postgres_changes',{event:'*',schema:'public',table:'deliveries',filter:'room_id=eq.'+room.id},()=>{loadDeliveries();})
-      .on('postgres_changes',{event:'*',schema:'public',table:'delivery_logs',filter:'room_id=eq.'+room.id},()=>{loadDeliveries();})
+      .on('postgres_changes',{event:'*',schema:'public',table:'deliveries',filter:'room_id=eq.'+room.id},()=>{(typeof dvqLive==='function'?dvqLive:loadDeliveries)();})
+      .on('postgres_changes',{event:'*',schema:'public',table:'delivery_logs',filter:'room_id=eq.'+room.id},()=>{(typeof dvqLive==='function'?dvqLive:loadDeliveries)();})
       .subscribe();
   }else{
     await loadMsgs();
@@ -30882,7 +30882,7 @@ function lzMore(k){ LZ[k]=lzSig(k); if(k==='om')omDrawBody(); else pmDrawBody();
 })();
 /* ▲AUK1202 */
 /* ▼VER1202 (12/2 호준님 "전부 다 테스트에") 지금 화면이 어느 판인지 방 목록 맨 아래에 보이고, 켜 둔 화면보다 새 판이 사이트에 올라오면 알려 줌(10분마다 + 화면으로 돌아올 때 · 파일 머리 정보만 물음) */
-var TG_BUILD='2026-12-28 RAK1228';
+var TG_BUILD='2026-12-28 WPR1228';
 (function(){ if(window._verOn)return; window._verOn=1; var V={base:null,newer:false,busy:false,err:''}; window.TG_VER=V;
   var sigOf=async function(){ if(!/^https?:$/.test(location.protocol))return null; var r=await fetch(location.pathname+'?_v='+Date.now(),{method:'HEAD',cache:'no-store'}); if(!r||!r.ok)throw new Error('사이트 응답 '+(r?r.status:'없음'));
     var e=String(r.headers.get('etag')||''); if(e.slice(0,2)==='W/')e=e.slice(2); return e||null; };   /* (12/16 VSG1216) 내용 지문만 봄 — 「고친 때」·「길이」는 사이트가 내용은 그대로인데도 바꿔서 헛알림이 떴음(12/16 10시대 32번) · 3분 확인(jhVersionCheck)과 같은 기준 */
@@ -54252,6 +54252,394 @@ async function dvhRestore(tids){ var H=DVH1223, U=H.ui, say=function(m){ if(H.ui
 /* ▲DVH1223 */
 </script>
 <!-- ▲DVH1223 -->
+<!-- ▼DVF1224 배송모드 — 완료 빨리 끝내기 · 서버가 답이 없으면 10초 뒤 단추 풀기 (12/24 호준님 「이거 배송 완료를눌렀을때 너무오래걸리는데」 「저장중이 계속유지중이야」 「고쳐 줘」 · 테스트판만)
+     ① 빨리 끝내기: ✓ 완료 · ↩ 완료취소는 저장한 카드를 DB에서 바로 확인하는 대로 끝냄(「저장 중…」 꺼짐) · 배송 기록 쓰기와 명단 전체 다시 읽기는 뒤에서 이어서 함(전에는 그것까지 다 끝나야 꺼졌음)
+     ② 답이 없을 때: 서버가 10초 동안 답하지 않으면 「저장 중…」을 풀고 있던 빨간 칸([🔄 다시 읽기])을 띄움 · ✓ 수령 · ↩ 수령취소도 같음
+        · 아직 안 보낸 저장은 그 뒤로 보내지 않음(잊을 만할 때 저장돼 놀라지 않게) · 이미 보낸 저장은 답을 계속 기다림
+        · 서버가 다시 답하면 그 카드 하나를 DB에서 확인해 저장됐는지 알려 줌 — 저장돼 있었으면 배송 기록도 그때 남김 · 안 됐으면 「다시 눌러 주세요」
+     ③ 명단 다시 읽기도 20초(맨 앞 수 세기는 10초) 동안 답이 없으면 끊고 빨간 칸으로 — [다시 읽기]가 먹통이 되지 않게 · 배송모드가 켜져 있는 동안의 읽기만
+     · 시간은 화면이 켜져 있던 동안만 셈(완료를 누르고 바로 폰을 끄거나 내비로 넘어갔다 와도 억울하게 끊기지 않게)
+     · 완료가 끝난 뒤 뒤늦게 온 옛 명단이 카드를 되돌려 보이지 않게, 저장보다 먼저 떠난 읽기에는 확인한 값을 덮어 줌
+     있던 함수는 안 고치고 감쌈(dvmDone · dvpPk · dlvToggleDone · dvmSync · dvmAllDoneCheck · dvmReload · sbFetchAll · fetch) · 이 덩어리를 통째로 빼면 예전대로 · 끄기: 콘솔에서 DVF1224.off=true -->
+<script>
+/* ▼DVF1224 — 위 설명 참고. J = 누른 완료(또는 수령) 하나: kind card/pk · sent 저장을 보냄 · okAt 서버가 저장했다고 답한 때 · over 단추가 풀림 · dead 답이 없어 푼 때 · done 저장됐는지 판정이 끝남 */
+var DVF1224={off:false,err:0,ms:10000,cap:25000,head:10000,read:20000,hang:45000,again:15000,live:[],ghost:{},marks:[],bg:[],w:[],tk:null,at:0,
+  doneOrig:(typeof dvmDone==='function')?dvmDone:null,pkOrig:(typeof dvpPk==='function')?dvpPk:null,togOrig:(typeof dlvToggleDone==='function')?dlvToggleDone:null,syncOrig:(typeof dvmSync==='function')?dvmSync:null,
+  allOrig:(typeof dvmAllDoneCheck==='function')?dvmAllDoneCheck:null,reloadOrig:(typeof dvmReload==='function')?dvmReload:null,rowsOrig:(typeof sbFetchAll==='function')?sbFetchAll:null,netOrig:(typeof window.fetch==='function')?window.fetch:null};
+/* ── 시계: 화면이 켜져 있던 시간만 셈(폰이 꺼져 멈춰 있던 동안은 한 번에 1초까지만) */
+function dvfFull(ms){ var D=DVF1224; return ms+(D.tk?Math.min(Math.max(Date.now()-D.at,0),1000):0); }   /* 지난 박자부터 지금까지를 더해 둠 — 정한 시간보다 일찍 끊지 않게 */
+function dvfWait(ms,fn){ var x={left:dvfFull(ms),fn:fn,on:true}; DVF1224.w.push(x); if(!DVF1224.tk){ DVF1224.at=Date.now(); DVF1224.tk=setInterval(dvfBeat,250); } return x; }
+function dvfBeat(){ var D=DVF1224, n=Date.now(), d=Math.min(Math.max(n-D.at,0),1000), go=[]; D.at=n;
+  D.w=D.w.filter(function(x){ if(!x.on)return false; x.left-=d; if(x.left>0)return true; x.on=false; go.push(x); return false; });
+  if(!D.w.length){ clearInterval(D.tk); D.tk=null; }
+  go.forEach(function(x){ try{ x.fn(); }catch(e){ D.err++; console.error('DVF1224 시간 제한',e); } }); }
+function dvfNap(ms){ return new Promise(function(z){ setTimeout(z,ms); }); }
+function dvfNever(){ return new Promise(function(){}); }
+function dvfErr(ms){ var e=new Error(Math.round(ms/1000)+'초 동안 답이 없어 멈췄어요'); e.name='서버 답 없음'; e.code='ABORT_ERR'; return e; }   /* ABORT_ERR = DB 라이브러리가 저 혼자 또 시도하지 않게 */
+/* ── 글 */
+function dvfCard(id){ return (deliveriesCache||[]).filter(function(x){ return x&&x.id===id; })[0]||null; }
+function dvfKw(J){ return (J.kind==='card'?'완료':'수령')+(J.want?'':'취소'); }
+function dvfJs(J,a,b){ return dvfKw(J)+((J.kind==='pk'&&J.want)?a:b); }   /* 「수령」만 받침이 있음 */
+function dvfHow(J,w){ return J.okAt?(dvfJs(J,'을','를')+' 저장했다는 답은 받았어요(확인은 저절로 해요)'):(J.sent?(dvfJs(J,'이','가')+' 저장됐는지는 '+(w?'답이 와야 알 수 있어요(오면 저절로 확인해요)':'답이 오면 알려 드려요')):(dvfJs(J,'은','는')+' 아직 저장되지 않았어요')); }
+function dvfTxt(J){ return (J.quick?(J.okAt?'저장한 뒤 명단을 읽지 못했어요':'서버가 저장 요청에 제대로 답하지 않았어요'):'서버가 '+Math.round(DVF1224.ms/1000)+'초 동안 답하지 않았어요')+' — 「'+J.nm.slice(0,24)+'」 '+dvfHow(J,true); }
+function dvfLog(J,how){ try{ logAudit('배송모드 — 서버 답 없음',dlvCarName(J.car)+' · '+J.nm+' · '+dvfKw(J)+' · '+how); }catch(e){} }
+/* ── 누른 것 하나 */
+function dvfNew(a){ var J={fl:[],sent:0,okAt:0,over:false,dead:0,own:true,done:false,looked:false,tog:false,out:false,bad:'',n:0,hold:null,car:dlvCarNorm(DVM.car)}; Object.keys(a).forEach(function(k){ J[k]=a[k]; });
+  J.early=function(){}; J.x=dvfWait(DVF1224.ms,function(){ dvfDead(J); }); J.y=dvfWait(DVF1224.cap,function(){ dvfDead(J); }); DVF1224.live.push(J); return J; }
+function dvfAlive(J){ if(!J.over)J.x.left=dvfFull(DVF1224.ms); }   /* 서버가 답할 때마다 다시 10초 — 느려도 답이 오고 있으면 안 끊음(모두 합쳐 25초까지) */
+function dvfPing(){ DVF1224.live.forEach(function(J){ if(J.kind==='card'&&J.looked&&!J.tog)dvfAlive(J); }); }
+function dvfOut(J){ J.x.on=false; J.y.on=false; DVF1224.live=DVF1224.live.filter(function(y){ return y!==J; }); }
+function dvfRun(J,f,self,a){ var p; try{ p=Promise.resolve(f.apply(self,a)); }catch(e){ dvfOver(J); throw e; } return p.then(function(v){ dvfOver(J); return v; },function(e){ dvfOver(J); throw e; }); }
+function dvfOver(J){ J.over=true; J.x.on=false; J.y.on=false; if(J.dead&&J.kind==='pk'&&J.okAt&&!J.done){ J.done=true; dvfLog(J,'늦게 저장됨'); } if(!J.dead||J.done)dvfOut(J);
+  if(J.dead){ var N=DVF1224.live.filter(function(y){ return !y.over; })[0]; if(N&&DVM.on){ if(N.kind==='card')DVM.busyId=N.id; else DVP1222.busy=N.u; dvmPaint(); } if(J.done&&DVM.on&&DVM.stale&&!DVM.reading)dvmSync('답이 다시 옴'); return; }   /* 늦게 끝난 앞 것이 지금 누른 것의 「저장 중…」을 풀지 않게 */
+  if(DVM.on&&DVM.stale){ dvfUnlock(); if(!DVM.reading)dvmSync('저장 뒤'); } }   /* 빨간 칸이 떠 있으면 카드 줄이 멈춘 그림이라 바로 다시 읽음 */
+function dvfUnlock(){ var b=document.getElementById('dvm-body'); if(!b)return; Array.prototype.forEach.call(b.querySelectorAll('[data-dvm="done"],[data-dvm="undone"],[data-dvp="pkdone"],[data-dvp="pkundo"]'),function(t){ t.disabled=false; if(t.textContent==='저장 중…')t.textContent=t.getAttribute('data-dvm')==='done'?'✓ 완료':(t.getAttribute('data-dvp')==='pkdone'?'✓ 수령':'↩ 수령취소'); }); }   /* 빨간 칸이 떠 있는 동안 명단은 마지막 그림 그대로라 「저장 중…」 글도 손으로 되돌림 */
+/* ── 답이 없음: 단추를 풀고 빨간 칸 */
+function dvfDead(J){ if(J.over)return; J.over=true; J.dead=Date.now(); J.x.on=false; J.y.on=false; dvfWait(6000,function(){ J.own=false; });   /* 푼 뒤 6초까지 이 누름의 요청을 막음(DB 라이브러리의 저 혼자 다시 시도 간격이 최대 4초) */
+  if(!J.okAt){ var F=J.fl; J.fl=[]; F.forEach(function(f){ f(); }); }   /* 저장을 아직 안 보냈으면 여기서 멈춤 */
+  if(J.kind==='card'&&!J.tog)DVF1224.ghost[J.id]=1;
+  var held=(J.kind==='card')?(DVM.busyId===J.id):(DVP1222.busy===J.u);
+  if(!held&&!J.sent){ dvfOut(J); return; }   /* 단추는 벌써 풀려 있음(이미 완료된 카드 · 지워진 카드 등) */
+  if(held){ if(J.kind==='card')DVM.busyId=''; else { DVP1222.busy=''; CRS_PK.busy=0; }
+    if(DVM.on){ DVM.stale=dvfTxt(J); dvmPaint(); dvfUnlock();
+      dvmSay('⚠ 서버가 답하지 않아요 — '+J.nm+' · '+dvfHow(J,false),true); } }
+  dvfAgain(J); }
+function dvfAgain(J){ dvfWait(J.n<40?DVF1224.again:60000,function(){ if(J.done)return; J.n++; dvfJudge(J); dvfAgain(J); }); }   /* 배송모드를 나가도 답이 올 때까지 확인(처음 10분은 15초마다 · 그 뒤는 1분마다) */
+/* ── 서버가 다시 답함: 그 카드(수령처)만 DB에서 확인 */
+async function dvfLook(J){ var ctl=new AbortController(), at=Date.now(), x=dvfWait(DVF1224.ms,function(){ try{ ctl.abort(); }catch(e){} }), r=null;
+  try{ if(J.kind==='card'){ r=await sb.from('deliveries').select('id,done,done_at,done_by,need_done,wave_no,cancelled').or('id.eq.'+J.root+',origin_id.eq.'+J.root).abortSignal(ctl.signal); if(!r||r.error)return null;
+      var c=(r.data||[]).filter(function(y){ return y.id===J.id; })[0]; return {at:at,done:c?!!c.done:null,rows:r.data||[]}; }
+    r=await sb.from('settings').select('key,value').eq('key','crs_via_'+J.k).abortSignal(ctl.signal).maybeSingle(); if(!r||r.error)return null;
+    var v=r.data&&r.data.value, D=v&&v.days&&v.days[J.d], q=(D&&Array.isArray(D.pk))?D.pk.filter(function(y){ return String(y.u)===J.u; })[0]:null; return {at:at,done:q?!!q.done:null}; }
+  catch(e){ return null; } finally{ x.on=false; } }
+async function dvfJudge(J){ if(J.done||J.judging)return; J.judging=true;
+  try{ var R=await dvfLook(J); if(!R||J.done)return;   /* 아직 못 읽음 — 다음에 또 */
+    if(R.done!==J.want&&J.hold){ J.hold.stop(); await dvfNap(1500); R=await dvfLook(J); if(!R||J.done)return; }   /* 보낸 저장이 아직 떠 있으면 끊고 한 번 더 확인한 뒤에 「안 됐다」고 함 */
+    var ok=(R.done===J.want), sent=!!J.sent, h=!!J.hold; J.done=true; if(R.rows)dvfMark(R);
+    if(ok&&sent){ if(h)J.hold.ok();   /* 저장 뒤의 일(배송 기록 · 작업 기록 · 명단 읽기)을 원래 함수가 이어서 함 */
+      if(J.kind==='card'){ if(!dvfCard(J.id)&&DVM.on&&!DVM.reading)await dvmSync('답이 다시 옴'); if(dvfCard(J.id))J.early(); else dvmSay('✓ '+dvfKw(J)+' — '+J.nm,false); }
+      else if(!h&&DVM.on){ dvmPaint(); dvmSay('✓ '+dvfKw(J)+' — '+J.nm,false); } }
+    else { if(h)J.hold.drop(); if(DVM.on){ dvmPaint(); dvmSay(ok?('이미 '+dvfKw(J)+'돼 있어요 — '+J.nm):('⚠ '+dvfJs(J,'이','가')+' 저장되지 않았어요 — '+J.nm+' · 다시 눌러 주세요'),!ok); } }
+    dvfLog(J,ok?(sent?'다시 읽어 보니 저장돼 있었음':'다시 읽어 보니 이미 돼 있었음'):'저장 안 됨'); dvfOut(J);
+    if(DVM.on&&DVM.stale&&!DVM.reading)dvmSync('답이 다시 옴'); }
+  catch(e){ DVF1224.err++; console.error('DVF1224 저장됐는지 확인',e); } finally{ J.judging=false; } }
+/* ── 저장한 뒤 확인하는 대로 끝내기 */
+async function dvfCheck(J){ var R=await dvfLook(J); if(!R&&!J.over){ await dvfNap(700); if(!J.over)R=await dvfLook(J); } if(J.over)return;
+  if(!R){ if(J.bad){ J.quick=true; dvfDead(J); } return; }   /* 저장은 됐다는데 확인을 못 읽음 → 뒤에서 도는 명단 읽기로 판정(예전대로) */
+  if(R.done===J.want){ dvfMark(R); if(J.hold)J.hold.ok(); if(dvfCard(J.id))J.early(); return; }   /* 그 순간 명단이 비어 있으면(다른 읽기가 실패) 뒤 명단 읽기에 맡김 */
+  if(J.bad){ if(J.hold)J.hold.drop(); dvfMark(R); try{ logAudit('배송모드 — '+dvfKw(J)+' 저장 실패',dlvCarName(J.car)+' · '+J.nm+' · '+J.bad.slice(0,80)); }catch(e){} J.early(true); } }   /* 저장 안 된 것이 확인됨 → 원래 함수가 「저장되지 않았어요 · 다시 눌러 주세요」 · 배송 기록에 헛 「배송완료」를 안 남김 */
+var DVF_KEYS=['done','done_at','done_by','need_done','wave_no','cancelled'];
+function dvfFix(rows,ms){ ms.forEach(function(m){ rows.forEach(function(r){ var v=(r&&r.id)?m.v[r.id]:null; if(v)DVF_KEYS.forEach(function(k){ if(k in r)r[k]=v[k]; }); }); }); }
+function dvfMark(R){ var D=DVF1224, m={at:R.at,t:Date.now(),v:{}}; R.rows.forEach(function(r){ m.v[r.id]=r; }); D.marks=D.marks.filter(function(y){ return Date.now()-y.t<300000; }); D.marks.push(m); dvfFix(deliveriesCache||[],[m]); }   /* 지금 명단에 확인한 값을 넣고, 이보다 먼저 떠난 읽기가 늦게 와도 되돌리지 않게 5분 기억 */
+function dvfBg(p){ var D=DVF1224, b={}, x=null, end=function(){ x.on=false; D.bg=D.bg.filter(function(y){ return y!==b; }); if(DVM.on&&!D.bg.length)try{ dvmAllDoneCheck(); }catch(e){} }; x=dvfWait(60000,end); b.p=p.then(end,end); D.bg.push(b); }   /* 뒤에서 도는 기록 쓰기 · 명단 읽기 */
+/* ── 통신 */
+function dvfNet(u,o,ctl){ return DVF1224.netOrig.call(window,u,ctl?Object.assign({},o||{},{signal:ctl.signal}):o); }
+function dvfRead(u,o,ms){ var ctl=new AbortController(), p=dvfNet(u,o,ctl); return new Promise(function(res,rej){ var x=dvfWait(ms,function(){ rej(dvfErr(ms)); try{ ctl.abort(); }catch(e){} }); p.then(function(r){ x.on=false; dvfPing(); res(r); },function(e){ x.on=false; rej(e); }); }); }
+function dvfPull(J,t,u,o){ var ctl=new AbortController(); return new Promise(function(res,rej){ var off=false, cut=function(){ off=true; try{ ctl.abort(); }catch(e){} }, end=function(){ J.fl=J.fl.filter(function(y){ return y!==cut; }); }; J.fl.push(cut);
+    dvfNet(u,o,ctl).then(function(r){ return r.text().then(function(b){ if(off)return; end(); dvfAlive(J); if(t==='look')J.looked=true; res(new Response((r.status===204||r.status===304)?null:b,{status:r.status,statusText:r.statusText,headers:r.headers})); }); }).catch(function(e){ if(off)return; end(); rej(e); }); }); }   /* 답을 끝까지 다 받은 뒤 넘김 · 끊으면 답을 안 돌려줌 = 원래 함수가 그 자리에서 멈춤(저장을 안 보냄) */
+function dvfSave(J,u,o){ var ctl=new AbortController(); J.sent=Date.now(); return new Promise(function(res,rej){ var fin=false;
+    J.hold={ok:function(r){ if(fin)return; fin=true; J.hold=null; J.okAt=J.okAt||Date.now(); res(r||new Response(null,{status:204})); },
+      drop:function(){ if(fin)return; fin=true; J.hold=null; try{ ctl.abort(); }catch(e){} },stop:function(){ try{ ctl.abort(); }catch(e){} }};
+    var bad=function(why,pass){ if(fin)return; if(J.kind==='pk'&&!J.dead){ fin=true; J.hold=null; pass(); return; } J.bad=why; if(J.dead)dvfJudge(J); else dvfCheck(J); };   /* 수령은 원래 함수가 실패를 알림창으로 알림 */
+    dvfNet(u,o,ctl).then(function(r){ if(fin)return; if(!r.ok){ bad('서버 답 '+r.status,function(){ res(r); }); return; } dvfAlive(J); J.hold.ok(r); if(J.dead)dvfJudge(J); else if(J.kind==='card')dvfCheck(J); },
+      function(e){ bad(String(e&&e.message||e),function(){ rej(e); }); }); }); }
+function dvfMine(s,m,o){ var L=DVF1224.live, d=s.indexOf('/rest/v1/deliveries?')>=0, q=''; if(!L.length||(!d&&s.indexOf('/rest/v1/settings?')<0))return null;
+  try{ q='&'+decodeURIComponent(s.slice(s.indexOf('?')+1))+'&'; }catch(e){ return null; } var bd=(o&&typeof o.body==='string')?o.body:'';
+  var hit=function(J){ if(!J.own)return '';
+    if(J.kind==='card'){ if(!d||J.okAt)return ''; var ch=q.indexOf('&or=(id.eq.'+J.root+',origin_id.eq.'+J.root+')&')>=0;
+      if(m==='PATCH')return (ch&&bd.indexOf('"done":'+J.want)>=0)?'save':''; if(m!=='GET')return ''; if(ch&&q.indexOf('&select=*&')>=0)return 'pull'; return (q.indexOf('&select=id,done,cancelled&')>=0&&q.indexOf('&id=eq.'+J.id+'&')>=0)?'look':''; }
+    if(d)return ''; if(m==='POST')return (!J.okAt&&bd.indexOf('"crs_via_'+J.k+'"')>=0)?'save':''; return (m==='GET'&&q.indexOf('&select=value&')>=0&&q.indexOf('&key=eq.crs_via_'+J.k+'&')>=0)?'pull':''; };
+  var pick=function(dead){ for(var i=0;i<L.length;i++){ if(!!L[i].dead!==dead)continue; var t=hit(L[i]); if(t)return {J:L[i],t:t}; } return null; };
+  return pick(false)||pick(true); }
+(function(){ var D=DVF1224, miss=[]; ['doneOrig','pkOrig','togOrig','syncOrig','allOrig','reloadOrig','rowsOrig','netOrig'].forEach(function(k){ if(!D[k])miss.push(k); });
+  if(typeof AbortController!=='function'||typeof Response!=='function')miss.push('AbortController'); if(typeof DVM==='undefined'||typeof DVP1222==='undefined'||typeof CRS_PK==='undefined'||typeof dvmPaint!=='function'||typeof dvmSay!=='function'||typeof dvmName!=='function'||typeof dvpPl!=='function'||typeof crsPkDay!=='function'||typeof dlvCarNorm!=='function')miss.push('배송모드 함수');
+  if(miss.length){ D.off=true; console.error('DVF1224: 필요한 함수를 못 찾음 — 완료 빨리 끝내기 · 10초 제한은 안 넣음: '+miss.join(', ')); return; }
+  var wait='앞에 누른 것이 저장됐는지 확인하는 중이에요 — 잠시 뒤 다시 눌러 주세요';
+  dvmDone=function(id,want){ var c=(D.off||!DVM.on||DVM.busyId||DVM.stale)?null:dvfCard(id); if(!c)return D.doneOrig.apply(this,arguments);
+    var root=c.origin_id||c.id, W=D.live.filter(function(y){ return y.kind==='card'&&y.root===root&&y.dead; })[0]; if(W){ dvmSay(wait,true); dvfJudge(W); return Promise.resolve(); }
+    return dvfRun(dvfNew({kind:'card',id:id,root:root,want:!!want,nm:dvmName(c)}),D.doneOrig,this,arguments); };
+  dvpPk=function(u,want){ if(D.off||!DVM.on||!u||DVM.stale||DVP1222.busy||DVM.busyId||CRS_PK.busy)return D.pkOrig.apply(this,arguments);
+    var k=dlvCarNorm(DVM.car), d=dlvDateStr(), W=D.live.filter(function(y){ return y.kind==='pk'&&y.k===k&&y.dead; })[0]; if(W){ dvmSay(wait,true); dvfJudge(W); return Promise.resolve(); }
+    var x=crsPkDay(k,d).pk.filter(function(y){ return String(y.u)===String(u); })[0], P=dvpPl();
+    return dvfRun(dvfNew({kind:'pk',u:String(u),k:k,d:d,want:!!want,nm:(x&&P[x.pid])?String(P[x.pid].name||'수령처'):'수령처'}),D.pkOrig,this,arguments); };
+  dlvToggleDone=function(id){ if(D.off||!DVM.on)return D.togOrig.apply(this,arguments); var J=D.live.filter(function(y){ return y.kind==='card'&&y.id===id&&!y.over; })[0];
+    if(!J){ if(D.ghost[id]){ delete D.ghost[id]; return dvfNever(); } return D.togOrig.apply(this,arguments); }   /* 단추를 푼 뒤에야 여기까지 온 앞 것 — 저장하지 않음 */
+    if(J.tog)return dvfNever(); J.tog=true; var p=Promise.resolve(D.togOrig.apply(this,arguments));
+    return new Promise(function(res,rej){ J.early=function(noBg){ if(J.out)return; J.out=true; J.over=true; dvfOut(J); if(!noBg)dvfBg(p); res(); };   /* 저장이 확인됨 → 배송모드로 바로 돌아감(나머지는 뒤에서) */
+      p.then(function(v){ if(J.out)return; if(J.dead){ dvfJudge(J); return; } if(!dvfCard(id)){ J.quick=true; dvfDead(J); return; } J.out=true; J.over=true; res(v); },function(e){ if(J.out||J.dead)return; J.out=true; J.over=true; rej(e); }); }); };
+  dvmSync=async function(why){ var go=!D.off&&DVM.on&&!DVM.reading, x=null, said=false, r; if(!D.off&&DVM.on&&DVM.stale&&why==='다시 읽기 단추'){ said=true; dvmSay('다시 읽는 중이에요 — 서버 답을 기다리고 있어요',false); }
+    if(go)x=dvfWait(D.hang,function(){ if(!DVM.reading)return; DVM.reading=false; if(DVM.on){ DVM.stale='서버가 답하지 않았어요'; dvmPaint(); } });   /* 읽기가 끝없이 안 끝나면 다시 읽을 수 있게 */
+    try{ r=await D.syncOrig.apply(this,arguments); } finally{ if(x)x.on=false; }
+    if(go&&!D.off&&DVM.on){ try{ if(said){ if(DVM.stale)dvmSay('아직 서버가 답하지 않아요 — 저절로도 계속 다시 읽고 있어요',true); else { var n=document.getElementById('dvm-note'); if(n&&n.textContent.indexOf('다시 읽는 중')===0)n.className='dvm-note'; } } var L=D.live.filter(function(y){ return y.dead&&!y.done; });
+      if(L.length){ if(DVM.stale){ DVM.stale=dvfTxt(L[L.length-1]); dvmPaint(); dvfUnlock(); } else L.forEach(function(y){ dvfJudge(y); }); } }catch(e){ D.err++; console.error('DVF1224 다시 읽은 뒤',e); } }
+    return r; };
+  dvmAllDoneCheck=function(){ if(!D.off&&D.bg.length)return; return D.allOrig.apply(this,arguments); };   /* 「전부 완료 · 새로고침할까요」는 배송 기록까지 다 쓴 뒤에 */
+  dvmReload=async function(){ if(!D.off&&D.bg.length){ try{ await Promise.race([Promise.all(D.bg.map(function(b){ return b.p; })),dvfNap(3000)]); }catch(e){} } return D.reloadOrig.apply(this,arguments); };   /* 새로고침은 쓰고 있던 배송 기록이 끝난 뒤에(최대 3초) */
+  sbFetchAll=function(){ var t0=Date.now(), p=D.rowsOrig.apply(this,arguments); if(D.off)return p; return p.then(function(rows){ try{ if(D.marks.length&&Array.isArray(rows))dvfFix(rows,D.marks.filter(function(m){ return t0<m.at; })); }catch(e){ D.err++; console.error('DVF1224 옛 명단 덮기',e); } return rows; }); };
+  window.fetch=function(u,o){ if(!D.off&&(DVM.on||D.live.length)){ var s=String((u&&u.url)||u||''); if(s.indexOf('/rest/v1/')>=0){ var m=String((o&&o.method)||(u&&u.method)||'GET').toUpperCase(), h=dvfMine(s,m,o);
+      if(h){ if(h.J.dead&&!h.J.okAt)return dvfNever(); return h.t==='save'?dvfSave(h.J,u,o):dvfPull(h.J,h.t,u,o); }   /* 단추를 푼 뒤에 나온 요청은 안 보냄 */
+      if(DVM.on&&(m==='GET'||m==='HEAD')&&!(o&&o.signal))return dvfRead(u,o,m==='HEAD'?D.head:D.read); } }
+    return D.netOrig.apply(this,arguments); }; })();
+/* ▲DVF1224 */
+</script>
+<!-- ▲DVF1224 -->
+<!-- ▼DVQ1226 배송모드 — 완료 뒤 조용히 읽기 · 도착 시간 바로 바꾸기 · 빨리 조회 · 「조회 완료」 표시 (12/26 호준님 「완료버튼을누르거나하면 뭘읽어자꾸 … 그게뜨는게 거슬리고 … 좀더 조회가빨랐으면좋곘는데」 「상자없애기는 하더라도 조회가완료되었는지정도는 떠줘야겠어」 「만들어」 · 테스트판만)
+     ① 상자 없애기: 배송모드가 켜져 있는 동안 맨 위 「🚚 직배송 읽는 중 · ○초」 상자를 안 띄움(배송모드를 열 때의 첫 읽기 · 배송모드 밖은 그대로) · 못 읽으면 뜨는 빨간 칸은 그대로
+        · 완료가 저장된 것을 확인했으면 명단 전체를 또 받지 않음(1분마다 다시 읽기는 그대로 · 맨 위 「○○:○○ 읽음」은 정말 다 읽은 때만 바뀜 · 배송모드에서 나가면 한 번 다시 읽음)
+        · 「다른 화면에서 바뀌었다」는 실시간 신호가 한꺼번에 여러 개 와도 배송모드에서는 모아서 한 번만 읽음(시간 조회가 끝난 뒤에) — 전에는 신호 하나마다 명단을 통째로 읽었음
+     ② 도착 시간 바로 바꾸기: 완료 · 수령이 저장되는 순간 남은 곳의 시간을 앞 조회의 구간 시간으로 셈해 바로 보임(화면에서만 셈 · 저장 안 함) · 정한 순서대로 안 갔으면 어림이라 흐리게
+     ③ 조회 줄이기: 완료 뒤 기다림 3초 → 1초 · 같은 차 20초에 한 번 → 8초에 한 번(배송모드만) · 답이 오면 저장을 기다리지 않고 먼저 보임 · 길찾기에 닿지 못했거나 답이 깨졌으면 한 번만 더 물음
+        · 여러 곳을 나눠 동시에 묻는 것은 안 넣음: 12/26 진짜 카카오로 재니 뒤쪽 구간 시간이 달라짐(가까운 12구간 합 4분 · 먼 9구간 20분) — 한 번에 물어야 그때쯤의 길 막힘까지 침 · 12구간은 빨라지지도 않았음
+     ④ 표시: 「⏳ 도로 시간 확인 중」 → 「✓ 조회 완료 ○○:○○」(그대로 남음) · 안 되면 예전처럼 빨간 글이고 시간은 셈한 값을 그대로 둠
+     같이 고친 글 2곳: 직배송방을 열 때 거는 실시간 신호 두 줄(카드 · 기록)이 dvqLive를 부르게 — 배송모드 밖에서는 예전 그대로 loadDeliveries
+     있던 함수는 안 고치고 감쌈 · 되돌리기 = undo_dvq1226.py(이 덩어리와 그 두 줄) · 끄기: 콘솔에서 DVQ1226.off=true -->
+<style id="dvq-css">
+#dvm-modal .dvq-chip{display:inline-block;border-radius:999px;padding:2px 9px;margin-bottom:2px;font-size:12.5px;font-weight:900;line-height:1.45;white-space:nowrap}
+#dvm-modal .dvq-w{background:#fef3c7;color:#92400e}
+#dvm-modal .dvq-ok{background:#dcfce7;color:#166534}
+#dvm-modal .dvq-c{background:#e2e8f0;color:#334155}
+</style>
+<script>
+/* ▼DVQ1226 — 위 설명 참고. tok 지금 저장 중인 완료(명단 다시 읽기를 건너뛸 표) · got 답은 왔고 저장만 남은 차 · km 이 화면에서 조회한 구간 거리 · syncAt 명단을 정말 다 읽은 때 · owed 마지막으로 읽기를 건너뛴 때(그 뒤로 다 읽은 적이 없으면 나갈 때 한 번 읽음) */
+var DVQ1226={off:false,err:0,hush:false,wait:1000,gap:8000,sure:2500,loud:0,tok:[],cur:'',got:{},km:{},legs:null,skips:0,owed:0,listAt:0,syncAt:0,syncFrom:0,first:0,lastEv:0,liveN:0,liveT:null,o:{}};
+function dvqOn(){ return !DVQ1226.off&&typeof DVM!=='undefined'&&!!DVM.on; }
+function dvqOops(what,e){ DVQ1226.err++; console.error('DVQ1226 '+what,e); }
+/* ── ② 앞 조회의 구간 시간으로 바로 셈하기 — S.at = 출발(S.f)부터 도착까지 몇 분(한 곳에 5분씩 머문다고 봄 · 조회 함수와 같은 셈) */
+function dvqNow(k,S){ var at=S.at||{}, fin={}, n=0, last=0, out=0, cut=0, base=0, rough=false, na={}, R={}, K=DVQ1226.km[k], end='';
+  crsCardsDay().forEach(function(c){ if(c.done&&dlvCarNorm(c.car)===k)fin[String(c.id)]=(+new Date(c.done_at))||0; });
+  var pk=crsPkDay(k,dlvDateStr()).pk; pk.forEach(function(x){ if(x.done)fin['pk:'+x.u]=+x.done||0; });
+  var ids=Object.keys(at).sort(function(a,b){ return at[a]-at[b]; }), has=function(id){ return Object.prototype.hasOwnProperty.call(fin,id); };
+  while(n<ids.length&&has(ids[n]))n++;   /* 정한 순서대로 앞에서부터 끝낸 곳 수 */
+  ids.forEach(function(id,i){ if(!has(id))return; if(fin[id]>last)last=fin[id]; if(i>=n)out++; });
+  if(!last||n>=ids.length)return S;   /* 조회한 뒤 끝낸 곳이 없음 · 다 끝남 → 그대로 */
+  rough=out>0||fin[ids[n-1]]!==last; base=n?at[ids[n-1]]+5:0;   /* 순서대로 안 갔으면 어림 */
+  ids.slice(n).forEach(function(id){ if(has(id)){ cut+=5; return; } na[id]=Math.max(0,at[id]-base-cut); end=id; });
+  Object.keys(S).forEach(function(x){ R[x]=S[x]; });
+  R.at=na; R.f=last; R.st=1; R.t=na[end]*60+(end==='ret'?0:300); R.pkn=pk.filter(function(x){ return !x.done; }).length; R.m=(K&&K.q===S.q&&!rough)?Math.max(0,(+S.m||0)-(K.c[ids[n-1]]||0)):0; R._dv=1; R._rough=rough?1:0;
+  return R; }
+function dvqKm(k,R){ var L=DVQ1226.legs, at=R.at, ids=Object.keys(at).sort(function(a,b){ return at[a]-at[b]; }), s=0, c={}; if(!L||L.length!==ids.length)return; ids.forEach(function(id,i){ s+=(+L[i][1]||0); c[id]=s; }); if(Math.abs(s-(+R.m||0))<=2)DVQ1226.km[k]={q:R.q,c:c}; }   /* 거리 합이 결과와 맞을 때만(다른 차 조회와 안 섞이게) */
+/* ── ③ 닿지 못했으면 한 번 더 묻기 */
+async function dvqLegs(url,pts){ var D=DVQ1226, R; try{ R=await D.o.legs(url,pts); }catch(e){ if(!/닿지 못했어요|답을 읽지 못했어요/.test(String(e&&e.message||e)))throw e; await new Promise(function(z){ setTimeout(z,500); }); R=await D.o.legs(url,pts); } D.legs=R; return R; }   /* 카카오가 거절한 것 · 40초 넘은 것은 다시 안 물음 */
+/* ── ④ 시간 줄 */
+function dvqChip(c,t){ return '<b class="dvq-chip dvq-'+c+'">'+t+'</b><br>'; }
+function dvqEta(k,S,stl,left){ var D=DVQ1226, er=CRS_ET.err[k]||'', go=!!CRS_ET.busy[k], got=!!D.got[k], auto=DVP1222.autoAt>0, wait=auto||(go&&!got), my=(typeof me!=='undefined'&&me&&me.name)||'', m='';
+  if(!left&&!go&&!er&&!auto)return '';
+  if(wait)m=dvqChip('w','⏳ 도로 시간 확인 중'); else if(S&&!er&&!stl)m=S._dv?dvqChip('c',crsHM(S.q)+' 조회값으로 계산'):dvqChip('ok','✓ 조회 완료 '+crsHM(S.q));
+  if(S){ var tm=Math.round((S.t||0)/60), h=Math.floor(tm/60), mi=tm%60;
+    m+='<b>🕐 '+crsHM(S.f)+' 출발 기준</b> · 총 '+(h?h+'시간'+(mi?' '+mi+'분':''):mi+'분')+(S.m>0?' · 약 '+Math.round(S.m/1000)+'km':'')+crsPkSumTxt(S)+((S.by&&S.by!==my)?' · '+esc(S.by)+' 조회':'')+(S.miss?' · 주소 못 찾은 '+S.miss+'곳 빠짐':'')+(S.held?' · 발송예정 '+S.held+'곳 빠짐':'');
+    if(stl&&!wait)m+='<br><b class="dvp-warn">⚠ 조회 뒤 코스가 바뀌었어요 — 시간이 안 맞을 수 있으니 [🕐 다시 조회]를 눌러 주세요</b>'; }
+  else if(wait)m+='곳마다 몇 시쯤 닿는지 알아보고 있어요';
+  else m+='지금 출발하면 곳마다 몇 시쯤 닿는지 붙여 줘요 · ✓ 완료·✓ 수령을 누르면 저절로도 조회해요';
+  if(CRS_ET.lerr&&!S)m+='<br><b class="dvp-bad">⚠ 저장된 시간 결과를 못 읽었어요 — '+esc(CRS_ET.lerr)+'</b>';
+  if(er&&!go)m+='<br><b class="dvp-bad">'+(got?'⚠ 조회는 됐는데 저장을 못 했어요(다른 사람 화면에는 안 보여요) — ':'⚠ 시간 조회 실패 — ')+esc(er)+'</b>'+((S&&S._dv)?'<br>위 시간은 '+crsHM(S.q)+'에 조회한 도로 시간으로 계산한 값이에요':'');
+  return '<div class="dvp-x dvp-eta"><button class="dvp-etab" data-dvp="eta"'+((wait||go||!left)?' disabled':'')+'>'+(wait?'조회 중…':(S?'🕐 다시 조회':'🕐 도착 시간'))+'</button><span class="dvp-etat">'+m+'</span></div>'; }
+/* ── ① 완료 뒤 명단 전체 읽기 건너뛰기 · 실시간 신호 모으기 */
+function dvqSure(J){ return new Promise(function(z){ var t0=Date.now(), f=function(){ if(J.out){ z(true); return; } if(J.dead||J.bad||Date.now()-t0>DVQ1226.sure){ z(false); return; } setTimeout(f,30); }; f(); }); }   /* 저장된 것을 카드 하나로 확인했나(DVF1224) — 확인을 못 했으면 예전처럼 명단을 읽어 판정 */
+function dvqReal(self,a){ var D=DVQ1226, p=D.o.load.apply(self,a); return DVM.reading?Promise.resolve(p).then(function(v){ D.listAt=Date.now(); return v; }):p; }
+function dvqLoad(self,a){ var D=DVQ1226, root=D.cur, L=[]; D.cur=''; if(!dvqOn())return D.o.load.apply(self,a);
+  if(root)L=D.tok.filter(function(x){ return x.root===root&&!x.asked&&x.J.okAt&&!x.J.dead; }); if(!L.length)return dvqReal(self,a); L[0].asked=true;   /* 완료 함수가 맨 끝에 부른 읽기만 · 저장됐다는 답을 받은 것만 */
+  return Promise.all(L.map(function(x){ return dvqSure(x.J); })).then(function(ok){ if(ok.indexOf(false)>=0||!dvqOn()||!dvfCard(L[0].id))return dvqReal(self,a); D.skips++; D.owed=Date.now(); try{ rcvAfterLoad(); }catch(e){ dvqOops('회수 카드',e); } }); }   /* 회수 카드 완료 → 반품 줄 입고일은 명단 읽기 뒤에 매달린 일이라 여기서 바로 부름 */
+function dvqReadAt(){ var D=DVQ1226; if(!dvqOn()||DVM.stale)return; if(DVF1224.off)D.syncAt=DVM.readAt; else if(D.syncAt&&DVM.readAt!==D.syncAt){ DVM.readAt=D.syncAt; dvmPaintHead(); } }   /* 완료를 눌러도 「○○:○○ 읽음」과 1분마다 다시 읽기는 정말 다 읽은 때 기준 */
+function dvqLive(){ var D=DVQ1226; if(!dvqOn()){ loadDeliveries(); return; } D.liveN++; D.lastEv=Date.now(); if(!D.first)D.first=D.lastEv; if(!D.liveT)D.liveT=setTimeout(dvqLiveGo,1500); }
+function dvqLiveGo(){ var D=DVQ1226, n=Date.now(), k; D.liveT=null; if(!D.first)return; if(!dvqOn()){ D.first=0; loadDeliveries(); return; }
+  if(!DVM.reading&&D.syncFrom>=D.lastEv){ D.first=0; return; }   /* 마지막 신호 뒤에 떠난 읽기가 벌써 끝남 */
+  k=dlvCarNorm(DVM.car); if(n-D.first<30000&&(DVM.reading||DVM.busyId||DVP1222.busy||n-D.lastEv<1000||(n-D.first<12000&&(CRS_ET.busy[k]||DVP1222.autoAt>0)))){ D.liveT=setTimeout(dvqLiveGo,700); return; }   /* 저장 · 시간 조회가 끝난 뒤에(시간 조회는 12초까지만 기다림) */
+  D.first=0; dvmSync('다른 화면에서 바뀜'); }
+(function(){ var D=DVQ1226, O=D.o, miss=[]; ['loadDeliveries','tabLogAppend','rcvAfterLoad','tskQuiet','dvmDone','dvmSync','dvmClose','dvmPaint','dvmPaintHead','dvmInRoom','dvpAuto','dvpAutoRun','dvpEtaGo','dvpEtaHtml','dvmSay','dvfCard','crsEtaGet','crsEtaStaleM','crsEtaTabAsk','crsEtaTabGo','crsRouteLegs','crsCardsDay','crsPkDay','crsPkSumTxt','crsHM','dlvCarNorm','dlvDateStr','esc'].forEach(function(n){ if(typeof window[n]!=='function')miss.push(n); });
+  if(typeof DVM==='undefined'||typeof DVP1222==='undefined'||typeof CRS_ET==='undefined')miss.push('배송모드'); if(typeof DVF1224==='undefined'||typeof DVF1224.togOrig!=='function')miss.push('DVF1224');
+  if(miss.length){ D.off=true; console.error('DVQ1226: 필요한 함수를 못 찾음 — 조용히 읽기 · 바로 셈하기는 안 넣음: '+miss.join(', ')); return; }
+  O.load=loadDeliveries; O.tab=tabLogAppend; O.quiet=tskQuiet; O.done=dvmDone; O.sync=dvmSync; O.close=dvmClose; O.auto=dvpAuto; O.run=dvpAutoRun; O.eg=dvpEtaGo; O.eta=dvpEtaHtml; O.get=crsEtaGet; O.stale=crsEtaStaleM; O.ask=crsEtaTabAsk; O.go=crsEtaTabGo; O.legs=crsRouteLegs; O.tog=DVF1224.togOrig;
+  tskQuiet=function(){ return (dvqOn()&&!D.loud)||D.hush||O.quiet.apply(this,arguments); };
+  loadDeliveries=function(){ return dvqLoad(this,arguments); };
+  tabLogAppend=function(kind,key){ if(kind==='dlv'&&dvqOn()){ D.cur=String(key); Promise.resolve().then(function(){ D.cur=''; }); } return O.tab.apply(this,arguments); };   /* 완료 함수는 작업 기록을 적고 바로 이어서 명단을 읽음 — 그 읽기가 어느 카드의 것인지 앎(다른 곳에서 부른 읽기는 안 건너뜀) */
+  DVF1224.togOrig=function(id){ var J=dvqOn()?DVF1224.live.filter(function(y){ return y.kind==='card'&&y.id===id&&!y.over; })[0]:null, t, p, end; if(!J)return O.tog.apply(this,arguments);
+    t={id:id,root:String(J.root),J:J,asked:false,at:Date.now()}; end=function(){ D.tok=D.tok.filter(function(x){ return x!==t; }); }; D.tok=D.tok.filter(function(x){ return t.at-x.at<120000; }); D.tok.push(t); try{ p=Promise.resolve(O.tog.apply(this,arguments)); }catch(e){ end(); throw e; } p.then(end,end); return p; };
+  dvmDone=function(){ var q=dvqOn(), p=O.done.apply(this,arguments); if(!q)return p; return Promise.resolve(p).then(function(r){ dvqReadAt(); return r; }); };
+  dvmSync=async function(why){ var go=dvqOn()&&!DVM.reading, open=go&&why==='열 때', t0=Date.now(), r; if(go)D.listAt=0; if(open)D.loud++; try{ r=await O.sync.apply(this,arguments); }finally{ if(open)D.loud--; }
+    if(go&&dvqOn()&&!DVM.stale){ D.syncFrom=t0; D.syncAt=D.listAt||DVM.readAt; if(D.owed<=t0)D.owed=0; if(DVM.readAt!==D.syncAt){ DVM.readAt=D.syncAt; dvmPaintHead(); } } return r; };
+  dvmClose=function(){ var owed=dvqOn()&&(D.owed||D.first), r=O.close.apply(this,arguments); clearTimeout(D.liveT); D.liveT=null; D.first=0; D.owed=0; if(owed&&dvmInRoom()){ D.hush=true; try{ loadDeliveries(); }finally{ D.hush=false; } } return r; };   /* 건너뛴 읽기가 있으면 나가면서 한 번(이것도 상자 없이) */
+  dvpAuto=function(){ var w=DVP1222.waitMs; if(!D.off)DVP1222.waitMs=Math.min(w,D.wait); try{ return O.auto.apply(this,arguments); }finally{ DVP1222.waitMs=w; } };
+  dvpAutoRun=function(){ var g=DVP1222.gapMs; if(!D.off)DVP1222.gapMs=Math.min(g,D.gap); try{ return O.run.apply(this,arguments); }finally{ DVP1222.gapMs=g; } };   /* 두 숫자는 배송모드 밖(완료 뒤 저절로 조회)도 같이 쓰므로 부르는 동안만 바꿈 */
+  dvpEtaGo=async function(k){ var r=await O.eg.apply(this,arguments); if(!D.off&&DVM.on&&D.got[k]&&CRS_ET.err[k])dvmSay('도착 시간은 새로 나왔는데 저장을 못 했어요 — '+String(CRS_ET.err[k]).slice(0,70),true); return r; };
+  dvpEtaHtml=function(){ return (D.off?O.eta:dvqEta).apply(this,arguments); };
+  crsEtaGet=function(k){ var S=O.get.apply(this,arguments); if(!S||S._dvh||!dvqOn())return S; try{ var R=dvqNow(dlvCarNorm(+k),S); if(R!==S)CRS_ET.mAt=0; return R; }catch(e){ dvqOops('바로 셈하기',e); return S; } };
+  crsEtaStaleM=function(k,S){ return (S&&S._rough)?true:O.stale.apply(this,arguments); };
+  crsRouteLegs=function(){ return (D.off?O.legs:dvqLegs).apply(this,arguments); };
+  crsEtaTabGo=function(k){ try{ var kk=dlvCarNorm(+k); if(!CRS_ET.busy[kk])D.got[kk]=0; }catch(e){} return O.go.apply(this,arguments); };
+  crsEtaTabAsk=async function(k){ var d0=dlvDateStr(), R; D.legs=null; R=await O.ask.apply(this,arguments);
+    try{ var kk=dlvCarNorm(+k); if(!D.off&&R&&R.at){ dvqKm(kk,R); if(DVM.on&&CRS_ET.busy[kk]&&dlvDateStr()===d0){ if(CRS_ET.d!==d0){ CRS_ET.data={}; CRS_ET.d=d0; } CRS_ET.data[kk]=R; CRS_ET.mAt=0; D.got[kk]=1; dvmPaint(); } } }catch(e){ dvqOops('답 먼저 보이기',e); }
+    return R; }; })();
+/* ▲DVQ1226 */
+</script>
+<!-- ▲DVQ1226 -->
+<!-- ▼DVG1228 배송모드 — 이어진 같은 곳은 네비 · 길찾기에서 한 곳으로 (12/28 호준님 「동시에처리하는여러개도 전부다 따로따로주소로인지해서 네비가 찾을때 중복되는주소때문에 출발지와 도착지가 동일하다라는식의 오류가 생기고있어」 「그냥 한군데에서만 네비가 찍고 연달아 중복되는거면 검색안하게」 · 테스트판만)
+     ① 맨 위 [🧭 다음 곳 네비] · [N곳 한 번에]: 이어진 줄(카드 · 📦 수령 · 🏠 복귀)이 같은 곳이면 한 번만 찍음 — 같은 곳 = 좌표가 30m 안(좌표가 없으면 주소 글이 같은 것) · 사이에 다른 곳이 끼어 있으면 예전 그대로 두 번(들렀다 다시 오는 순서)
+     ② 방금(30분 안) 완료(수령)한 곳과 같은 곳이 맨 앞에 남아 있으면 그다음 곳부터 찍고, 그곳에 몇 건 남았는지 단추 아래에 적음 · 남은 것이 전부 그곳이면 앱을 안 엶
+     ③ 줄마다 있는 작은 [🧭]는 예전 그대로(누른 그 줄의 곳으로)
+     ④ 도착 시간 조회도 이어진 같은 곳은 카카오에 한 번만 물음 — 남은 한 곳이 방금 완료한 곳과 같으면 카카오가 「출발지와 도착지가 5 m 이내로 설정된 경우 …」로 거절해 빨간 글이 떴음(12/28 진짜 카카오로 확인) · 합친 구간은 0초 · 0m = 카카오가 한꺼번에 물었을 때 주는 값과 같음 · 카드마다 머무는 5분 셈은 예전 그대로
+     있던 함수는 안 고치고 감쌈(dvnStops · dvnFire · dvnBarHtml · crsRouteLegs · crsEdEtaRun) · 새 저장 칸 없음 · DB에 쓰는 것 없음 · 되돌리기 = undo_dvg1228.py(이 덩어리만 뺌) · 끄기: 콘솔에서 DVG1228.off=true -->
+<script>
+/* ▼DVG1228 — 위 설명 참고. fold = 맨 위 단추를 누르는 동안만 켜짐(줄 그리기와 줄마다의 🧭는 줄 전부를 봄) · skip = 앞에서 건너뛴 줄 수 · all = 남은 것이 전부 방금 완료한 곳 */
+var DVG1228={off:false,err:0,m:30,min:30,fold:false,skip:0,all:false,o:{}};
+function dvgOops(what,e){ DVG1228.err++; console.error('DVG1228 '+what,e); }
+function dvgNear(p,q){ return !!(p&&q)&&crsKm(p,q)*1000<=DVG1228.m; }   /* p · q = [경도, 위도] */
+function dvgSame(a,b){ if(a.xy&&b.xy)return dvgNear(a.xy,b.xy); var x=crsGeoKey(a.ad); return !!x&&x===crsGeoKey(b.ad); }
+/* 지금 있는 곳 = 이 차가 오늘 마지막으로 완료(수령)한 곳 · 완료한 지 min(30)분이 넘었으면 없음(오전에 다녀온 곳을 오후에 또 가는 때는 건너뛰면 안 되므로) */
+function dvgHere(){ var k=dlvCarNorm(DVM.car), ms=0, c0=null, h=null, P={};
+  crsCardsDay().forEach(function(c){ var t=(c.done&&dlvCarNorm(c.car)===k)?(+new Date(c.done_at)||0):0; if(t>ms){ ms=t; c0=c; } }); if(c0)h=dvnCardStop(c0);
+  crsPkPlaces().forEach(function(p){ P[p.id]=p; });
+  crsPkDay(k,dlvDateStr()).pk.forEach(function(x){ var p=P[x.pid]; if(p&&+x.done>ms){ ms=+x.done; h={ad:String(p.addr||'').trim(),xy:dvnXY(crsPkXY(p))}; } }); return Date.now()-ms<DVG1228.min*60000?h:null; }
+/* 줄 목록 → 찍을 곳 목록: 이어진 같은 곳은 맨 앞 줄이 대표(앱에 넘기는 이름도 그 줄 것) */
+function dvgFold(S){ var D=DVG1228, G=[], h=dvgHere(); D.skip=0; D.all=false;
+  S.forEach(function(s){ var g=G[G.length-1]; if(g&&dvgSame(g[0],s))g.push(s); else G.push([s]); });
+  if(h&&G.length&&dvgSame(h,G[0][0])){ if(G.length>1)D.skip=G.shift().length; else D.all=true; }
+  return G.map(function(g){ var s=g[0], n=g.length; return n<2?s:Object.assign({},s,{nm:s.nm+'('+n+'건)',dn:s.dn+'('+n+'건)'}); }); }
+/* 길찾기에 묻는 점 목록에서 이어진 같은 점을 뺌 · at[i] = i번째 점이 줄인 목록의 몇 번째인가 */
+function dvgPts(P){ var U=[P[0]], at=[0], i; for(i=1;i<P.length;i++){ if(!dvgNear(U[U.length-1],P[i]))U.push(P[i]); at.push(U.length-1); } return {U:U,at:at}; }
+async function dvgLegs(url,pts){ var F=dvgPts(pts), Q=window.DVQ1226, L, R; if(F.U.length===pts.length)return DVG1228.o.legs(url,pts); L=F.U.length>1?await DVG1228.o.legs(url,F.U):[];   /* 전부 같은 곳이면 묻지 않음 */
+  R=pts.slice(1).map(function(p,i){ return F.at[i+1]>F.at[i]?L[F.at[i+1]-1]:[0,0]; }); if(Q)Q.legs=R; return R; }   /* 남은 거리 셈(DVQ1226)도 도로 채운 목록으로 */
+/* 지도 창의 시간 계산은 묻는 글이 따로라, 남은 곳이 전부 출발 자리와 같은 때(카카오가 거절하는 때)만 0으로 미리 적어 둠 */
+function dvgEdPre(){ var E=CRS_ED, by={}; if(!E||!E.eta)return; E.items.forEach(function(x){ by[x.id]=x; });
+  CRS_CARS.forEach(function(k){ var L=crsViaEtaL(k,by), st=crsEdStart(k), P, g; if(!L.length||!st)return; P=[st].concat(L.map(function(id){ return crsViaXY(id,by); })); if(dvgPts(P).U.length>1)return;
+    g=P.map(function(p){ return (+p[0]).toFixed(5)+','+(+p[1]).toFixed(5); }).join('|'); CRS_RT.cache[g]=L.map(function(){ return [0,0]; }); CRS_RT.got[g]=Date.now(); }); }
+(function(){ var D=DVG1228, O=D.o, miss=[]; ['dvnStops','dvnFire','dvnBarHtml','dvnCardStop','dvnXY','dvmSay','crsRouteLegs','crsEdEtaRun','crsKm','crsGeoKey','crsCardsDay','crsPkDay','crsPkPlaces','crsPkXY','crsViaEtaL','crsViaXY','crsEdStart','dlvCarNorm','dlvDateStr'].forEach(function(n){ if(typeof window[n]!=='function')miss.push(n); });
+  if(typeof DVM==='undefined'||typeof DVN1223==='undefined'||typeof CRS_RT==='undefined'||typeof CRS_CARS==='undefined')miss.push('배송모드 네비');
+  if(miss.length){ D.off=true; console.error('DVG1228: 필요한 함수를 못 찾음 — 같은 곳 합치기는 안 넣음: '+miss.join(', ')); return; }
+  O.stops=dvnStops; O.fire=dvnFire; O.bar=dvnBarHtml; O.legs=crsRouteLegs; O.ed=crsEdEtaRun;
+  dvnStops=function(){ var S=O.stops.apply(this,arguments); if(D.off||!D.fold)return S; try{ return dvgFold(S); }catch(e){ dvgOops('합치기',e); return S; } };
+  dvnBarHtml=function(stops,app){ var F=null, n; if(!D.off&&stops.length){ try{ F=dvgFold(stops); }catch(e){ dvgOops('단추 줄',e); } } if(!F)return O.bar.apply(this,arguments); n=D.all?stops.length:D.skip;
+    return O.bar.call(this,F,app)+(n?'<div class="dvn-t2">'+(D.all?'남은 '+n+'건은 방금 완료한 곳이에요':'방금 완료한 곳에 '+n+'건 더 있어요 · 네비는 그다음 곳으로 열려요')+'</div>':''); };
+  dvnFire=function(how){ var S; if(D.off||how==='one'||!DVM.on||DVN1223.off)return O.fire.apply(this,arguments);
+    try{ S=O.stops(); dvgFold(S); if(D.all){ dvmSay('남은 '+S.length+'건은 방금 완료한 곳이라 네비로 갈 곳이 없어요 — 그래도 열려면 그 줄의 🧭를 눌러 주세요',false); return; } }catch(e){ dvgOops('누르기',e); }
+    D.fold=true; try{ return O.fire.apply(this,arguments); }finally{ D.fold=false; } };
+  crsRouteLegs=function(url,pts){ return (D.off||!Array.isArray(pts)||pts.length<2)?O.legs.apply(this,arguments):dvgLegs(url,pts); };
+  crsEdEtaRun=function(){ if(!D.off){ try{ dvgEdPre(); }catch(e){ dvgOops('지도 창',e); } } return O.ed.apply(this,arguments); }; })();
+/* ▲DVG1228 */
+</script>
+<!-- ▲DVG1228 -->
+<!-- ▼DMC1228 폰(폭 640 이하)에서 직배송방 통째로 스크롤 · 칩과 도구는 접어 두고 눌러서 펼침 (12/28 호준님 「스크롤내릴때 전체가안내려가고 부분만내려가」 · 「모바일에선 칩전체안봐도되니까 접어두고 펼칠수있게해줘」)
+  ① 방 전체(탭 · 찾기 칸 · 칩 · 목록)가 한 덩어리로 내려감 = 12/7 경동택배방 폰 스크롤 「가」 안과 같은 방법. ➕는 제자리.
+  ② 찾기 칸 옆 [칩 펼치기 ▾] = 검색 기간 줄과 칩 줄을 접었다 폄. 접혀 있어도 고른 칩은 단추에 보라색으로 · 창고 미연결 수는 빨간 글로 · 빨간 [오늘로 돌아가기]와 [회수해야 함] · [송장 나와 뺀 카드]는 늘 보임 · 찾은 것이 없으면 기간 줄이 저절로 나옴.
+  ③ 목록 위 [도구 펼치기 ▾] = 순서 잠금 · 정보 같이 보기 · 캡처 · 글자 복사 · 휴지통 · 안내 글을 접었다 폄. 스티커 인쇄 · 지도로 보기 · 여러 장 고르기 · 시간 조회는 늘 보임.
+  ④ 폰에서 [여러 장 고르기]로 고르면 나와야 할 아래 막대가 11/3 주문방 폰 규칙에 같이 숨어 있던 것을 이 방에서만 다시 보이게 · 폰의 [전부 고르기]는 보이는 카드만.
+  컴퓨터 · 태블릿(641 이상)은 화면도 코드 꼴도 그대로. DB에 쓰는 것 없음. 접은 상태는 저장 안 함(앱을 새로 열면 접힘).
+  끄기: 콘솔에서 DMC1228.off=true; DMC1228.paint(); renderDelivery() · 되돌리기: undo_dmc1228.py -->
+<style id="dmc-css">
+#dmc-btn,.dmc-tb{display:none}
+body.tg-ph #delivery-screen>#dlv-bulk[style*="flex"]{display:flex!important}
+@media (max-width:640px){
+#delivery-screen.dmc-on{overflow-x:hidden!important;overflow-y:auto!important}
+#delivery-screen.dmc-on>*{flex-shrink:0!important}
+#delivery-screen.dmc-on>#dlv-body{flex:0 0 auto!important;overflow:visible!important;padding-bottom:84px!important}
+#delivery-screen.dmc-on>#dlv-bulk{position:sticky;bottom:0;z-index:30}
+#delivery-screen.dmc-on:not(.dmc-c)>#dlv-chips,#delivery-screen.dmc-on:not(.dmc-c)>#dlv-spanbar.dmc-sb0{display:none!important}
+#delivery-screen.dmc-on:not(.dmc-c):not(.dmc-s)>#dlv-spanbar>div:first-child>*:not([onclick^="goToday("]){display:none!important}
+#delivery-screen.dmc-on>#dlv-search>input{min-width:0}
+#delivery-screen.dmc-on #dmc-btn{display:flex;flex-direction:column;align-items:center;justify-content:center;flex:none;min-width:80px;max-width:150px;min-height:44px;padding:3px 10px;border:1px solid #cbd5e1;border-radius:10px;background:#fff;color:#334155;font-family:inherit;font-size:13.5px;font-weight:800;line-height:1.3;cursor:pointer}
+#dmc-btn span{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#dmc-btn i{font-style:normal;font-size:10.5px;font-weight:900;color:#dc2626;white-space:nowrap}
+#delivery-screen.dmc-on #dmc-btn.on{background:#7c3aed;border-color:#7c3aed;color:#fff}
+#dmc-btn.on i{color:#fecaca}
+#delivery-screen.dmc-on:not(.dmc-d) .dmc-t{display:none!important}
+#delivery-screen.dmc-on .dmc-tb{display:inline-block}
+#delivery-screen.dmc-on .dmc-x{display:none!important}
+#delivery-screen.dmc-on .dmc-h{font-size:11.5px;line-height:1.6;color:#64748b;margin-top:7px}
+#delivery-screen.dmc-on .dmc-row{display:flex!important;flex-wrap:wrap!important;gap:6px!important;align-items:center;padding:0!important;margin:0 0 8px!important}
+#delivery-screen.dmc-on .dmc-row>button{min-height:36px;margin:0!important;padding:6px 11px!important;border-radius:9px;font-size:13px!important;white-space:nowrap}
+#delivery-screen.dmc-on .dmc-row>.dmc-tb{margin-left:auto!important;background:#fff;border-color:#cbd5e1;color:#334155}
+#delivery-screen.dmc-on .dmc-box{background:#fff;border:1px solid var(--border);border-radius:12px;padding:10px;margin:0 0 10px}
+#delivery-screen.dmc-on .dmc-box>.dlock-bar{flex-wrap:wrap;justify-content:flex-start;gap:8px;border:0;padding:0;margin:0 0 8px;background:transparent}
+#delivery-screen.dmc-on .dmc-box .dsmode-btn,#delivery-screen.dmc-on .dmc-box .dlock-toggle{min-height:38px;margin:0;padding:7px 12px;font-size:13px;white-space:nowrap}
+#delivery-screen.dmc-on .dmc-box>.dlv-guide{margin:0}
+#delivery-screen.dmc-on .crs-etaline{gap:7px!important;padding:8px 9px!important}
+#delivery-screen.dmc-on .crs-etaline>span,#delivery-screen.dmc-on .crs-etaline>b{order:3}
+#delivery-screen.dmc-on .crs-etaline>button:not(:first-child){order:2}
+#delivery-screen.dmc-on .crs-etaline>.dmc-m0{order:1;flex:1 1 84px!important;min-width:0!important}
+#delivery-screen.dmc-on .crs-etaline>.dmc-m1{order:4;flex:1 1 100%!important}
+#delivery-screen.dmc-on .crs-etaline>div{order:5}
+}
+</style>
+<script>
+(function(){ if(window.DMC1228)return; var X=window.DMC1228={off:false,c:false,d:false,mq:'(max-width:640px)',key:'',err:0};
+  var el=function(i){ return document.getElementById(i); }, arr=function(q){ return Array.prototype.slice.call(q); };
+  function dmcPh(){ try{ return !X.off&&!!(window.matchMedia&&window.matchMedia(X.mq).matches); }catch(e){ return false; } }
+  function dmcTry(f){ try{ f(); }catch(e){ X.err++; console.error('폰 직배송방 접기',e); } }
+  /* 찾기 칸 옆 단추 · 기간 줄 — 접혀 있어도 고른 칩 · 창고 미연결 수 · 알림 단추는 보이게 */
+  function dmcTop(){ var ds=el('delivery-screen'), sb=el('dlv-spanbar'), cb=el('dlv-chips'), se=el('dlv-search'), b=el('dlv-body'); if(!ds||!sb||!cb||!se||!b)return;
+    var bt=el('dmc-btn'); if(!bt){ bt=document.createElement('button'); bt.id='dmc-btn'; bt.type='button'; bt.setAttribute('onclick',"DMC1228.tg('c')"); bt.title='검색 기간과 칩을 접었다 펴요'; se.appendChild(bt); }
+    var none=!!(dlvSearchQuery&&b.querySelector('.dlv-empty')); ds.classList.toggle('dmc-s',none);   /* 찾은 것이 없을 때 「위 [전체]로 넓혀보세요」가 가리키는 기간 칩 */
+    sb.classList.toggle('dmc-sb0',!none&&sb.children.length<2&&!sb.querySelector('[onclick^="goToday("]'));   /* 보여 줄 것이 없으면 빈 줄도 없앰 */
+    var on=arr(cb.querySelectorAll('.jh-chip.on')).filter(function(c){ return c.id!=='dlvch-all'; }), nm=on.length?String((on[0].firstChild||on[0]).textContent||'').trim():'', nn=+((el('dlvch-need-n')||{}).textContent)||0;
+    var h='<span>'+esc(nm?nm+(on.length>1?' 외 '+(on.length-1):''):(X.c?'칩 접기':'칩 펼치기'))+(X.c?' ▴':' ▾')+'</span>'+(nn?'<i>창고 미연결 '+nn+'</i>':''); if(bt._h!==h){ bt.innerHTML=h; bt._h=h; }
+    bt.classList.toggle('on',!!nm); bt.setAttribute('aria-expanded',X.c?'true':'false'); }
+  /* 목록 위 도구 줄 — 있던 단추를 그대로 옮겨 담기만 함(새 단추는 [도구 펼치기] 하나) */
+  function dmcTools(){ var b=el('dlv-body'); if(!b)return; if(!b.querySelector('.dmc-tb')){
+      var K=arr(b.children), P={}, has=function(e,f){ return !!e.querySelector('[onclick^="'+f+'("]'); };
+      for(var i=0;i<K.length;i++){ var e=K[i], c=e.classList; if(c.contains('dlv-sortable')||c.contains('dlv-empty')||c.contains('dlog-area'))break;
+        if(c.contains('dlock-bar'))P.lock=e; else if(c.contains('dlv-guide'))P.guide=P.guide||e; else if(has(e,'dlvTrashOpen'))P.trash=e; else if(has(e,'dlvMultiToggle'))P.mul=e; else if(has(e,'dlbFromTab'))P.stk=e; else if(has(e,'crsStart'))P.crs=e; }
+      var at=P.lock||P.guide||P.mul; if(!at)return;
+      var row=P.mul||P.stk||document.createElement('div'), box=document.createElement('div'), t=document.createElement('button'), m=P.lock&&P.lock.querySelector('[onclick^="crsMapNow("]');
+      row.classList.add('dmc-row'); box.className='dmc-box dmc-t'; b.insertBefore(box,at); b.insertBefore(row,box);
+      if(m)row.appendChild(m); [P.lock,P.trash,P.guide].forEach(function(e){ if(e)box.appendChild(e); });
+      [[P.stk,'스티커 인쇄'],[P.crs,'코스짜기']].forEach(function(q){ if(q[0])arr(q[0].children).forEach(function(x){ if(x.tagName!=='SPAN')return; x.classList.add('dmc-x'); var d=document.createElement('div'); d.className='dmc-h'; d.textContent=q[1]+' : '+x.textContent; box.appendChild(d); }); });   /* 단추 옆 설명 글은 상자 안으로 — 펴도 접어도 단추 자리가 안 움직이게 */
+      t.type='button'; t.className='dact dmc-tb'; t.setAttribute('onclick',"DMC1228.tg('d')"); t.title='순서 잠금 · 목록 캡처 · 글자 복사 같은 도구를 접었다 펴요'; row.appendChild(t); }
+    arr(b.querySelectorAll('.dmc-tb')).forEach(function(t){ t.textContent=(!X.d&&dlvLocked?'🔒 ':'')+(X.d?'도구 접기 ▴':'도구 펼치기 ▾'); t.setAttribute('aria-expanded',X.d?'true':'false'); }); }
+  /* 날짜 · 탭 · 방이 바뀌면 맨 위부터, 같은 화면을 다시 그릴 때는 보던 자리 그대로 */
+  function dmcSpot(){ var ds=el('delivery-screen'), k=[(curRoom&&curRoom.id)||'',curDlvTab,dlvDateStr()].join('|'); if(k===X.key)return; if(X.key&&ds&&ds.scrollTop)ds.scrollTop=0; X.key=k; }
+  X.paint=function(){ dmcTry(function(){ var ds=el('delivery-screen'), cs=el('dmc-css'), on=dmcPh(); if(!ds)return; if(cs)cs.disabled=!!X.off;
+    ds.classList.toggle('dmc-on',on); ds.classList.toggle('dmc-c',on&&X.c); ds.classList.toggle('dmc-d',on&&X.d); if(on){ dmcTop(); if(el('dlv-body').querySelector('.dmc-tb'))dmcTools(); } }); };
+  X.tg=function(k){ X[k]=!X[k]; X.paint(); };
+  var s0=dlvInitSortable; dlvInitSortable=function(){ if(dmcPh())dmcTry(function(){ dmcTop(); dmcTools(); dmcSpot(); }); return s0.apply(this,arguments); };   /* 목록을 그린 바로 뒤 · 카드 찾아가기 앞에 불리는 자리 */
+  var l0=crsEtaTabLine; crsEtaTabLine=function(){ var h=l0.apply(this,arguments); if(h&&dmcPh())dmcTry(function(){ var i=h.indexOf('<span style="flex:1;min-width:180px;'); if(i<0)return;
+    var g=h.slice(i,h.indexOf('</span>',i)), sm=(g.indexOf('아직 조회 안 함')>=0||g.indexOf('묻는 중')>=0)&&g.indexOf('⚠')<0; h=h.slice(0,i)+'<span class="'+(sm?'dmc-m0':'dmc-m1')+'" '+h.slice(i+6);
+    h=h.replace(/(아직 조회 안 함)( — 누르면 [^<]*)/,'$1<span class="dmc-t">$2</span>'); }); return h; };
+  /* 폰에서 막대가 다시 보이므로: [전부 고르기]는 지금 화면에 보이는 카드만 — 원래 함수는 이 탭에 안 보이는 호차 카드까지 고름(12/28 가짜 서버에서 확인: 보이는 6장 → 22장). 컴퓨터는 그대로 */
+  var m0=dlvMultiAll; dlvMultiAll=function(on){ var r=m0.apply(this,arguments); if(on&&dmcPh())dmcTry(function(){ var V={}, n=0; arr(el('dlv-body').querySelectorAll('.dlv-mchk')).forEach(function(x){ var c=x.closest('[data-did]'); if(c)V[c.getAttribute('data-did')]=1; });
+    Object.keys(DLV_MULTI.sel).forEach(function(id){ if(!V[id]){ delete DLV_MULTI.sel[id]; n++; } }); if(n)dlvBulkBar(); }); return r; };
+  dmcTry(function(){ if(!window.MutationObserver)return; var o=new MutationObserver(function(){ if(dmcPh())dmcTry(dmcTop); });
+    o.observe(el('dlv-spanbar'),{childList:true}); o.observe(el('dlv-body'),{childList:true}); o.observe(el('dlv-chips'),{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class']}); });
+  dmcTry(function(){ var mm=window.matchMedia&&window.matchMedia(X.mq); if(!mm)return; var f=function(){ X.paint(); dmcTry(function(){ var a=document.activeElement, ds=el('delivery-screen'); if(curRoom&&ds&&ds.style.display!=='none'&&!(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)))renderDelivery(); }); };   /* 폰을 돌리면 그 폭에 맞게 다시(글 쓰는 중이면 안 건드림) */
+    if(mm.addEventListener)mm.addEventListener('change',f); else if(mm.addListener)mm.addListener(f); });
+  X.paint();
+})();
+/* ▲DMC1228 */
+</script>
+<!-- ▲DMC1228 -->
+<!-- ▼MNU1228 왼쪽 메뉴 좁게 · 방 이름 끝 「방」 안 보이게 · 메뉴 스크롤 (12/28 호준님 「테스트에서 방이라는 글자 빼고 좌측 메뉴칸을 줄였잖아 메뉴에 스크롤도 있고 … 정본에도 바로 적용해줘」) · 테스트판에는 다른 덩어리로 이미 있어서 정본에만 넣음 -->
+<script>
+/* ▼MNU1228 ═══════════ 왼쪽 메뉴(컴퓨터 화면 폭 601 이상만 · 폰 메뉴는 그대로)
+   ① 너비 190 → 96px · 글과 여백 작게 · 넘치면 가로 스크롤 ② 방 이름 끝 「방」과 아래 단추 앞 그림은 안 보이게만 함(이름 자체 · 저장 · 찾기는 그대로)
+   꾸밈 값은 테스트판과 글자까지 같음 · 너비 바꾸기 MNU1228.menu(133) · 원래대로 MNU1228.menu(0) · DB 안 건드림 */
+(function(){
+  if(window.MNU1228)return;
+  var M=window.MNU1228={ver:'MNU1228',W:96,err:''}, KEY='mnu1228_menu';
+  function oops(w,e){ M.err=w+': '+String((e&&e.message)||e).slice(0,120); console.error('MNU1228 '+w,e); }
+  /* ── 너비와 글자 크기 ── */
+  function css(n){ var s=document.getElementById('mnu1228-w'), f=document.getElementById('mnu1228-f');
+    if(!n||n>=190){ if(s)s.remove(); if(f)f.remove(); return; }
+    if(!s){ s=document.createElement('style'); s.id='mnu1228-w'; document.head.appendChild(s); }
+    s.textContent='@media(min-width:601px){.sidebar{width:'+n+'px}.sb-head{padding:10px 6px 8px}.sb-logo{font-size:10.5px;letter-spacing:-.8px;white-space:nowrap}.sb-user{font-size:10px}.sb-rooms{padding:3px;overflow-x:auto;scrollbar-width:thin}.room-btn{padding:8px 5px;gap:4px;font-size:12px;letter-spacing:-.3px;width:max-content;min-width:100%;overflow:visible}.room-icon{font-size:13px}#rmt-t{margin:8px 3px 2px;padding:5px 3px;font-size:10.5px;white-space:normal}.sb-foot{padding:5px 4px;gap:4px}.sb-foot .admin-btn,.sb-foot .logout-btn{padding:7px 1px;font-size:11px;letter-spacing:-.5px;white-space:nowrap;overflow:hidden}}';
+    if(!f){ f=document.createElement('style'); f.id='mnu1228-f'; document.head.appendChild(f); }
+    f.textContent='@media(min-width:601px){.mnu-f{display:none!important}.mnu-me{font-size:0!important}.mnu-me::after{content:"나만";font-size:8px;letter-spacing:-.8px} .room-label>.mnu-me{margin-left:-3px} .sb-foot button:has(#bka-pill){white-space:normal!important;line-height:1.4} #bka-pill{margin-left:0!important;padding:0 5px!important;font-size:9.5px!important;white-space:nowrap}}'; }
+  M.menu=function(n){ n=parseInt(n,10)||0; try{ localStorage.setItem(KEY,String(n)); }catch(e){} css(n); return n||190; };
+  /* ── 안 보일 글자를 작은 칸으로 감싸 둠 ── */
+  function cut(n,head,mid,tail){ var p=n.parentNode, sp=document.createElement('span'); sp.className='mnu-f'; sp.textContent=mid; if(head)p.insertBefore(document.createTextNode(head),n); p.insertBefore(sp,n); if(tail)n.nodeValue=tail; else p.removeChild(n); }
+  function names(){ [].slice.call(document.querySelectorAll('#sb-rooms .room-label')).forEach(function(l){
+    var me1=l.querySelector('span:not([class])'); if(me1&&me1.textContent==='(나만)')me1.className='mnu-me';
+    var n=l.firstChild; if(!n||n.nodeType!==3)return; var m=/^([^ (]+?)방( *[(]test[)])?(.*)$/i.exec(n.nodeValue); if(m)cut(n,m[1],'방'+(m[2]||''),m[3]); }); }
+  function foot(){ [].slice.call(document.querySelectorAll('.sb-foot button')).forEach(function(b){
+    var n=b.firstChild; if(!n||n.nodeType!==3)return; var m=/^ *([^ A-Za-z0-9가-힣(]+) +([^ ].*)$/.exec(n.nodeValue); if(!m)return; if(!b.title)b.title=m[1]+' '+m[2].trim(); cut(n,'',m[1]+' ',m[2]); }); }
+  function after(){ try{ names(); foot(); }catch(e){ oops('메뉴 글자',e); } }
+  var f0=window.renderSidebar;
+  if(typeof f0==='function')window.renderSidebar=function(){ var r=f0.apply(this,arguments); after(); return r; };
+  else oops('메뉴 그리는 함수','없음');
+  var px=M.W; try{ var v=localStorage.getItem(KEY); if(v!=null&&v!=='')px=parseInt(v,10)||0; }catch(e){}
+  try{ css(px); }catch(e){ oops('메뉴 너비',e); }
+  after();
+})();
+/* ▲MNU1228 */
+</script>
+<!-- ▲MNU1228 -->
 <script>
 /* ▼TPC1222 (12/22 호준님 「송장번호가 나온거라면 그것과 관련되어있는 직배송카드가 접어서 들어가는거지 코스에 새로 안들어가게끔」 · 「그게 주문방에서한거든 택배방에서한거든 상관없이」 · 「이미 호차카드로 옮긴것도 만들어 · 완료처리된건 내비두고」)
    주문 줄에 송장이 붙으면(경동 접수 · 송장 칸 직접 · 경동 송장 채우기 · 다시 등록 — 전부 jhOrdWrite를 지남) 그 줄이 직배송방으로 보낸 카드를 택배전환 탭 「✓ 확인됨(송장 자동)」으로.
@@ -54624,6 +55012,48 @@ async function aibUndoAsk(it){ var NL=String.fromCharCode(10), x=(await aibNow([
   if(typeof otCell==='function'){ var c=otCell; otCell=function(o,k){ var h=c.apply(this,arguments); try{ if(k==='st')h=rakAdd(o,h); }catch(e){ console.error('RAK1228 처리 칸',e); } return h; }; }
   if(typeof pmStepTxt==='function'){ var p=pmStepTxt; pmStepTxt=function(o){ var h=p.apply(this,arguments); try{ h=rakAdd(o,h); }catch(e){ console.error('RAK1228 단계 글',e); } return h; }; }
 })();
-/* ▲RAK1228 */</script>
+/* ▲RAK1228 */
+/* ▼WPR1228 (12/28 호준님 「무조건 미쉐린이면 피트인을제외할순없어」 → 「만들어」 · 테스트) 할인율 탭의 「전 패턴」 줄을 재고방 상품과 이음 — 미쉐린 · 피렐리 · 굿이어 상품에도 거래처별 할인율이 나옴
+   · 까닭: 재고방의 찾기(stkRateRulesFor)는 제품코드나 패턴 이름이 맞는 줄만 찾아서, 미쉐린 · 피렐리 · 굿이어 상품에는 줄이 하나도 안 걸렸음(피트인 · 천안 · 그랜드타이어 · 하나타이어 · 한국본사 모두)
+   · 이제: 이름이 「전 패턴 · 전상품 · 전 제품」뿐인 줄(코드 칸 빈 것)이 있는 브랜드에서만 —
+        ① 그 브랜드의 패턴 줄을 상품 이름과 이음: 한글로만 적힌 줄(아질리스 = AGILIS)은 재고방 검색이 쓰는 한글·영어 이름표(STK_KO_ALIAS)로 · 코드 칸이 영문+숫자인 줄(XJET4)은 이름의 빈칸·줄표를 빼고 — XJET4 는 재고방 이름 XJE4 와 같은 것으로 봄(그 이름의 다른 상품 없음)
+        ② 거래처마다: 그 거래처의 패턴 줄이 걸렸으면 그 줄만, 없으면 그 거래처의 「전 패턴」 줄 가운데 인치·사이즈가 맞는 것
+        ③ 같은 거래처 · 같은 조건 · 같은 값인 줄이 겹치면 하나만(피렐리 피트인의 전 패턴 · 전상품처럼)
+   · 바뀌는 자리: 재고표 할인율 칸 말풍선 · 할인율 칸 색(STC1215) · 입고할 때 새 상품 할인율 저절로 채우기(ibsRateFill) — 모두 stkRateRulesFor 를 부르는 자리라 그대로 따라옴 · 금액은 안 바뀜(연식 금액은 연식 조건이 있는 줄만 씀)
+   · 안 바뀌는 것: 다른 브랜드(한국 · 넥센 · 금호 · BFG · 콘티넨탈 · 라우펜 …) · 할인율 탭 화면 · 원가표 탭 · DB(쓰기 없음)
+   · 끄기: WPR1228.off=true · 빼기: 클로드_임시작업/20261209_할인율정리판_cd9c7464/s81_put_blk.py WPR1228 cut go */
+var WPR1228={off:false,ver:'1228a'};
+(function(){
+  var W=WPR1228, WHOLE=/^전 *(패턴|상품|제품)$/, STOP={'구분':1,'제품':1,'상품':1,'패턴':1,'전제품':1,'전상품':1,'전패턴':1}, SAME={XJET4:['XJE4']}, BX={rs:null,n:-1,ts:-1,s:{}};
+  function tx(v){ return String(v==null?'':v).trim(); }
+  function flat(v){ return tx(v).toUpperCase().replace(/[^A-Z0-9가-힣]/g,''); }
+  function whole(r){ return !tx(r.code)&&WHOLE.test(tx(r.pattern_name)); }
+  function supOf(r){ try{ return tx(stkRateSupName(r.sup)); }catch(e){ return tx(r.sup); } }
+  /* 「전 패턴」 줄이 있는 브랜드 — 규칙을 새로 읽거나 줄 수가 바뀌면 다시 셈 */
+  function has(b){ var rs=STK_RATE.rules||[]; if(BX.rs!==rs||BX.n!==rs.length||BX.ts!==STK_RATE.ts){ var s={}; rs.forEach(function(r){ if(r&&whole(r))s[r.brand]=1; }); BX={rs:rs,n:rs.length,ts:STK_RATE.ts,s:s}; } return BX.s[b]===1; }
+  /* 사이즈 숫자 토막 — 뒤에 하중·P수가 붙어 있어도 인치까지만(245 45 20 109 → 245 45 20 · 195R15 8P → 195 15) · 붙여 쓴 2454520 은 할인율 탭 검색과 같은 함수로 쪼갬 */
+  function nums(s){ var g=String(s==null?'':s).match(/[0-9]+/g)||[], two=function(x){ return !!x&&x.length===2; }, rim=function(x){ return two(x)&&+x>=10&&+x<=26; };
+    if(g.length===1){ try{ var w=stkRateWholeSize(g[0]); if(w)g=w; }catch(e){} }
+    if(g.length>3&&g[0].length===3&&two(g[1])&&rim(g[2]))return g.slice(0,3);
+    if(g.length>2&&g[0].length===3&&rim(g[1])&&!rim(g[2]))return g.slice(0,2);
+    return g; }
+  /* 패턴 줄 ↔ 상품 이름 */
+  function named(r,nm){ var rc=flat(r.code), fn=flat(nm); if(!fn)return false;
+    if(rc&&!/[가-힣]/.test(rc))return rc.length>=4&&/[A-Z]/.test(rc)&&/[0-9]/.test(rc)&&[rc].concat(SAME[rc]||[]).some(function(c){ return fn.indexOf(c)>=0; });
+    var t=tx(r.code)+' '+tx(r.pattern_name); if(/[A-Za-z0-9]/.test(t))return false;   /* 영문·숫자가 섞인 이름은 넘겨짚지 않음 */
+    var ws=[]; t.split(/[^가-힣]+/).forEach(function(x){ if(x.length>=2&&!STOP[x]&&ws.indexOf(x)<0)ws.push(x); });
+    return ws.length>0&&ws.every(function(x){ var a=(typeof STK_KO_ALIAS!=='undefined'&&STK_KO_ALIAS)?STK_KO_ALIAS[x]:null; return fn.indexOf(x)>=0||!!(a&&a.some(function(e){ var f=flat(e); return f.length>=4&&fn.indexOf(f)>=0; })); }); }
+  function more(p,rs){ if(!p||!has(p.br))return rs; var ns=nums(p.size), mine=(STK_RATE.rules||[]).filter(function(r){ return r&&r.brand===p.br; }), add=[], own={}, seen={};
+    if(!rs.length)add=mine.filter(function(r){ return !whole(r)&&named(r,p.name)&&stkRateSizeOk(r,ns); });
+    rs.concat(add).forEach(function(r){ if(!stkRateIsOld(r)&&!stkRateQtyIsBonus(r)&&stkRuleMonthOk(r)&&stkRateSizeOk(r,ns))own[supOf(r)]=1; });
+    mine.forEach(function(r){ if(whole(r)&&!own[supOf(r)]&&stkRateSizeOk(r,ns))add.push(r); });
+    add=add.filter(function(r){ var k=[supOf(r),parseFloat(r.rate),tx(r.inch_cond),tx(r.size_cond),tx(r.org_cond),tx(r.dot_cond),tx(r.apply_kind),stkRuleMonthOk(r)?1:0].join('|'); if(seen[k])return false; seen[k]=1; return true; });
+    return rs.concat(add); }
+  function wrap(){ if(typeof stkRateRulesFor!=='function'||stkRateRulesFor._wpr)return; var f0=stkRateRulesFor;
+    var w=function(p){ var rs=f0.apply(this,arguments)||[]; if(W.off)return rs; try{ return more(p,rs); }catch(e){ W.err=String((e&&e.message)||e); try{ console.error('WPR1228',e); }catch(_){} return rs; } };
+    w._wpr=true; W.base=f0; stkRateRulesFor=w; window.stkRateRulesFor=w; }
+  W.whole=whole; W.nums=nums; wrap();
+})();
+/* ▲WPR1228 */</script>
 </body>
 </html>
