@@ -30882,7 +30882,7 @@ function lzMore(k){ LZ[k]=lzSig(k); if(k==='om')omDrawBody(); else pmDrawBody();
 })();
 /* ▲AUK1202 */
 /* ▼VER1202 (12/2 호준님 "전부 다 테스트에") 지금 화면이 어느 판인지 방 목록 맨 아래에 보이고, 켜 둔 화면보다 새 판이 사이트에 올라오면 알려 줌(10분마다 + 화면으로 돌아올 때 · 파일 머리 정보만 물음) */
-var TG_BUILD='2026-12-29 NGX1229+ATO1229b+PIT1229+SDT1228+OMN1229';
+var TG_BUILD='2026-12-29 NGX1229+ATO1229c+PIT1229+SDT1228+OMN1229';
 (function(){ if(window._verOn)return; window._verOn=1; var V={base:null,newer:false,busy:false,err:''}; window.TG_VER=V;
   var sigOf=async function(){ if(!/^https?:$/.test(location.protocol))return null; var r=await fetch(location.pathname+'?_v='+Date.now(),{method:'HEAD',cache:'no-store'}); if(!r||!r.ok)throw new Error('사이트 응답 '+(r?r.status:'없음'));
     var e=String(r.headers.get('etag')||''); if(e.slice(0,2)==='W/')e=e.slice(2); return e||null; };   /* (12/16 VSG1216) 내용 지문만 봄 — 「고친 때」·「길이」는 사이트가 내용은 그대로인데도 바꿔서 헛알림이 떴음(12/16 10시대 32번) · 3분 확인(jhVersionCheck)과 같은 기준 */
@@ -45533,17 +45533,19 @@ async function atoCollect(){ await atoUrl(); await atoIdle(); await atoStep('재
     if(!/^[A-Za-z0-9]{5,12}$/.test(r.ocode))return H('제품번호가 비어 있거나 모양이 다름');
     var k=jsrOrdTgSt(r); if(!k)return H('전산에서 이 상품을 확인하지 못함'); if(k.st==='no')return H(k.txt);
     var w=jsrOrdTgOrd(r); if(w)return H(w.txt);
-    var a=(r.old||[]).filter(function(x){ return /도착 확인|취소된 주문인지/.test(String(x._why||'')); }); if(a.length)return H(a.map(function(x){ return String(x.date_str||'').slice(5)+' 주문 '+x.rem+'개 — '+x._why; }).join(' / '));
+    /* ATO1229c (12/29 호준님 「자동으로 주문하는거에서는 안담기게 막아놓은거 같은데 그걸 해결해야해」) 어제까지 도착 확인만 되고 편입 안 된 옛 줄은 안 막음 — 목표 부족분 화면과 같은 셈(OCM1224 「그날까지만」). 오늘 도착한 줄만 편입을 기다림 */
+    var od=(r.old||[]).filter(function(x){ return /도착 확인/.test(String(x._why||'')); }).map(function(x){ return String(x.date_str||'').slice(5)+' 주문 '+x.rem+'개는 '+x._why+' — 오는 중으로 안 셈'; }).join(' · ');
+    var a=(r.old||[]).filter(function(x){ return /^오늘 도착 확인|취소된 주문인지/.test(String(x._why||'')); }); if(a.length)return H(a.map(function(x){ return String(x.date_str||'').slice(5)+' 주문 '+x.rem+'개 — '+x._why; }).join(' / '));
     if(r.sibStock>0)return H('같은 제품번호의 다른 줄에 재고 '+r.sibStock+'개가 있음');
     if(used[r.ocode])return H('같은 제품번호가 다른 줄로 이미 담김');
     var q=Math.min(r.short,JSR_ORD_MAXQ); if(R.lines.length>=JSR_ORD_MAXL||tot+q>80)return H('한 주문에 넣을 수 있는 양('+JSR_ORD_MAXL+'종 · 80개)을 넘음 — 다음 주문에');
-    used[r.ocode]=1; tot+=q; R.lines.push({id:r.ocode,qty:q,nm:r.nm,size:r.size,dk:r.dk,pid:r.pid,pat:r.pat,ply:r.ply||'',cur0:r.cur,alt:!!r.alt,op:parseInt(r.ordPend,10)||0,target:r.target,cur:r.cur,coming:r.coming,newer:r.newerTxt||'',low:k.st==='low'?k.txt:''}); });
+    used[r.ocode]=1; tot+=q; R.lines.push({id:r.ocode,qty:q,nm:r.nm,size:r.size,dk:r.dk,pid:r.pid,pat:r.pat,ply:r.ply||'',cur0:r.cur,alt:!!r.alt,op:parseInt(r.ordPend,10)||0,target:r.target,cur:r.cur,coming:r.coming,newer:r.newerTxt||'',low:k.st==='low'?k.txt:'',old:od}); });
   return R; }
 function atoChk(P,L){ var c0=JSR.ord.cart; JSR.ord.cart=L.map(function(l){ return {id:l.id,qty:l.qty,nm:l.nm,ply:jsrOrdPlyN(l.ply),tg:{pid:l.pid,dk:l.dk,size:l.size,pat:l.pat,ply:l.ply,cur0:l.cur0,alt:l.alt}}; }); try{ jsrOrdTgCheck(P); jsrOrdPlyCheck(P); }finally{ JSR.ord.cart=c0; } }   /* 있던 대조(제품번호·사이즈·패턴·P수)를 그대로 — 한 줄기로 끝나 담은 목록은 안 섞임 */
 async function atoPrep(R){ for(var i=0;i<2;i++){ await atoStep('전산에서 값과 재고를 다시 읽는 중'); await atoIdle();
     var P=await jsrOrdPost({act:'orderPrep',items:R.lines.map(function(l){ return {id:l.id,qty:l.qty}; }),memo:''},100); if(!P||!P.ok)throw atoE('미리보기 실패: '+((P&&P.error)||'이유 모름'),!!(P&&P.needLogin));
     P.block=P.block||[]; atoChk(P,R.lines); var bad={}, gen=[]; P.block.forEach(function(b){ b=String(b); var id=b.split(' ')[0]; if(R.lines.some(function(l){ return l.id===id; }))(bad[id]=bad[id]||[]).push(b.slice(id.length+1)); else gen.push(b); }); P.gen=gen;
-    R.lines.forEach(function(l){ var x=(P.lines||[]).find(function(y){ return String(y.id)===l.id; }); if(!x){ bad[l.id]=['미리보기에 이 상품이 없음']; return; } l.ename=x.name||''; l.price=x.price||0; l.sum=x.sum||0; l.note=l.low||(x.note||[]).filter(function(t){ return /재고|경합/.test(t)&&!/재고표/.test(t); }).join(' · '); });
+    R.lines.forEach(function(l){ var x=(P.lines||[]).find(function(y){ return String(y.id)===l.id; }); if(!x){ bad[l.id]=['미리보기에 이 상품이 없음']; return; } l.ename=x.name||''; l.price=x.price||0; l.sum=x.sum||0; l.note=[l.low||(x.note||[]).filter(function(t){ return /재고|경합/.test(t)&&!/재고표/.test(t); }).join(' · '),l.old||''].filter(Boolean).join(' · '); });
     var ks=Object.keys(bad); if(!ks.length)return P;
     R.lines=R.lines.filter(function(l){ if(!bad[l.id])return true; R.holds.push({id:l.id,nm:l.nm,size:l.size,dk:l.dk,ply:l.ply,qty:l.qty,why:bad[l.id].join(' · ').slice(0,200)}); return false; }); if(!R.lines.length)return null; }
   throw atoE('전산 값이 읽을 때마다 달라 담지 못했어요'); }
