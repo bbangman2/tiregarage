@@ -20598,7 +20598,7 @@ function stkRenderTable(){
       ed('fprice',r.fprice||'')+
       edTG(r,pid,dotv)+
       ed('qty',r.qty)+
-      ((STK_STORE==='ping'&&!v2ColOn('cur'))?'':('<td class="rtv rtcur'+(r.cur<0?' neg':(r.cur===0?' zero':''))+'">'+stkEsc(r.cur)+'<button class="rt-hist" title="이 줄(연식) 이력" onclick="event.stopPropagation();stkHistOpen(\''+pid+'\',\''+dq(dotv)+'\')">📜</button>'+(r._ow?((typeof owRtBtns==='function')?owRtBtns(r):''):(((typeof stkCkSpan==='function')?stkCkSpan(pid,dotv,'t'):'')+((typeof owRtSend==='function')?owRtSend(r):'')))+'</td>'));   /* (11/4 호준님) 줄(연식)마다 이력 */
+      ((STK_STORE==='ping'&&!v2ColOn('cur'))?'':('<td class="rtv rtcur'+(r.cur<0?' neg':(r.cur===0?' zero':''))+'">'+stkEsc(r.cur)+'<button class="rt-hist" title="이 줄(연식) 이력" onclick="event.stopPropagation();stkHistOpen(\''+pid+'\',\''+dq(dotv)+'\')">📜</button>'+(window.sdtChip?sdtChip(r):'')/* SDT1228 품절 */+(r._ow?((typeof owRtBtns==='function')?owRtBtns(r):''):(((typeof stkCkSpan==='function')?stkCkSpan(pid,dotv,'t'):'')+((typeof owRtSend==='function')?owRtSend(r):'')))+'</td>'));   /* (11/4 호준님) 줄(연식)마다 이력 */
     r.ch.forEach(function(v,ci){ if(r._ow){ rows+='<td class="rtch"></td>'; return; }
       var chName=STK_CHANS[ci];
       rows+='<td class="rtch ch-'+ci+'" style="cursor:pointer" title="클릭해서 '+chName+' 출고" onclick="stkRtOpenOut(\''+pid+'\',\''+dq(dotv)+'\','+ci+')">'+(v||'<span style="color:#ccc">+</span>')+'</td>';
@@ -21536,7 +21536,7 @@ async function stkDoOut(){
   var minus=n>found.q;
   var src=minus?(document.getElementById('stk-outSrc').value||''):'';
   var due=minus?(document.getElementById('stk-outDue').value||''):'';
-  if(minus&&!src){stkToast('입고 출처를 적어주세요 (어디서 들어오는지)');return}
+  var _om=minus&&!!(src||due); /* OMN1229 (12/29 호준님 "자연스럽게 재고차감되도록") 입고 출처를 안 적어도 나감 - 적은 것이 있을 때만 그 재고 줄에 적음 */
   var newQ=found.q-n; // 마이너스 가능
   var loc=found.loc;
   var beforeQ=found.q; // 차감 전 수량
@@ -21544,17 +21544,17 @@ async function stkDoOut(){
   stkOutBusy=true;
   try{
     var upd={qty:newQ,updated_at:new Date().toISOString()};
-    if(minus){upd.src_in=src;upd.due_date=due;}
-    var _u=await stsDelta(stkCurOut,-n,(minus?{src_in:src,due_date:due}:null)); if(_u&&!_u.error){ beforeQ=_u.before; newQ=_u.after; } /* STS1216-10 */
+    if(_om){upd.src_in=src;upd.due_date=due;}
+    var _u=await stsDelta(stkCurOut,-n,(_om?{src_in:src,due_date:due}:null)); if(_u&&!_u.error){ beforeQ=_u.before; newQ=_u.after; } /* STS1216-10 */
     if(_u&&_u.error)throw _u.error;   // 차감 실패 → catch로 (실패 기록, 성공처리 안 함)
     // 차감 성공 → 로컬 반영 + 정상 출고 기록
     found.q=newQ;
-    if(minus){found.src_in=src;found.due_date=due;}
+    if(_om){found.src_in=src;found.due_date=due;}
     stkRefreshCell(loc);stkRefreshStatAndUnassigned();stkRenderSearch();
     stkCloseDlg();
-    stkToast(minus?('\u2705 입고예정분 출고 차감 완료 (재고 '+newQ+', 기록 남음)'):('\u2705 '+stkCurType+' 출고 차감 완료 · '+n+'개 차감됨 (기록 남음)'));
-    var note=noteBase+' · 재고 '+beforeQ+'→'+newQ+'개 (−'+n+') · '+(loc==='U'?'미배치':loc)+' · '+stkCurType+(memo?' · '+memo:'')+(ref?' · '+ref:'')+(minus?' · ⏳입고예정:'+src+(due?'('+due+')':''):'');
-    stkLog('📦출고',note,{product_id:fp.id,dot:found.dot,qty:n,from_loc:loc,channel:stkCurType,ref:ref+(memo?' '+memo:'')+(minus?' [입고:'+src+' '+due+']':'')});
+    stkToast(_om?('\u2705 입고예정분 출고 차감 완료 (재고 '+newQ+', 기록 남음)'):('\u2705 '+stkCurType+' 출고 차감 완료 · '+n+'개 차감됨'+(newQ<0?' · 재고 '+newQ+'개(마이너스)':'')+' (기록 남음)'));
+    var note=noteBase+' · 재고 '+beforeQ+'→'+newQ+'개 (−'+n+') · '+(loc==='U'?'미배치':loc)+' · '+stkCurType+(memo?' · '+memo:'')+(ref?' · '+ref:'')+(_om?' · ⏳입고예정:'+src+(due?'('+due+')':''):'');
+    stkLog('📦출고',note,{product_id:fp.id,dot:found.dot,qty:n,from_loc:loc,channel:stkCurType,ref:ref+(memo?' '+memo:'')+(_om?' [입고:'+src+' '+due+']':'')});
   }catch(e){
     // 차감 실패 → 빨간 실패 기록 + 새로고침 후 재시도 안내 (로컬·성공처리 안 함)
     var emsg=(e&&e.message)?e.message:String(e);
@@ -26866,7 +26866,7 @@ var stkOpenOutGroup=null;
   stkDoOut=async function(){ var g=stkCurOutGroup; if(!g)return _o.apply(this,arguments); if(stkOutBusy)return; var L=stkGroupLots(g.pid,g.dot), tot=L.reduce(function(a,l){return a+l.q;},0); var fp=stkP.find(function(x){return x.id===g.pid;}); if(!fp||!L.length)return _o.apply(this,arguments);
     var n=parseInt(document.getElementById('stk-outQty').value)||1; if(n<1){ stkToast('수량을 확인하세요'); return; } if(!stkCurType){ stkToast('⚠️ 판매처/채널을 먼저 선택하세요 (장착·당일배송·핑배송·온라인)'); return; }
     if(stkCurType==='장착'||L.length===1){ stkCurOut=L[0].id; stkCurOutGroup=null; return _o.apply(this,arguments); }   /* 장착(예약창)·자리 하나 = 원래 흐름 */
-    if(n>tot){ /* 재고 초과: 있는 자리는 입구순으로 전부 비우고, 남은 수량은 가장 안쪽 자리에 마이너스(입고예정) — 옛 흐름 */ var src0=document.getElementById('stk-outSrc').value||''; if(!src0){ stkToast('입고 출처를 적어주세요 (어디서 들어오는지)'); return; } stkOutBusy=true; try{ var d0=await stkDeductGroup(g.pid,g.dot,tot,'출고'); if(d0&&d0.rem>0){ tot=tot-d0.rem; } /* STS1216-12 */ if(d0.took.length){ var fp0=fp; stkLog('📦출고',fp0.br+' '+fp0.name+(fp0.code?' ['+fp0.code+']':'')+' '+fp0.size+(g.dot!=='DOT누락'?' '+g.dot+'년식':'')+' · 재고 '+tot+'→0개 (−'+tot+') · '+d0.txt+' · '+stkCurType+' (초과분 '+(n-tot)+'개는 입고예정으로 이어서)',{product_id:fp0.id,dot:(g.dot==='DOT누락'?'':g.dot),qty:tot,from_loc:d0.took[0].lot.loc,channel:stkCurType}); } }catch(e){ stkOutBusy=false; stkToast('❌ 차감 안 됨: '+e.message); return; } stkOutBusy=false; document.getElementById('stk-outQty').value=String(n-tot); stkCurOut=L[L.length-1].id; stkCurOutGroup=null; return _o.apply(this,arguments); }
+    if(n>tot){ /* 재고 초과: 있는 자리는 입구순으로 전부 비우고, 남은 수량은 가장 안쪽 자리에 마이너스(입고예정) — 옛 흐름 */ /* OMN1229 입고 출처는 안 적어도 됨 */ stkOutBusy=true; try{ var d0=await stkDeductGroup(g.pid,g.dot,tot,'출고'); if(d0&&d0.rem>0){ tot=tot-d0.rem; } /* STS1216-12 */ if(d0.took.length){ var fp0=fp; stkLog('📦출고',fp0.br+' '+fp0.name+(fp0.code?' ['+fp0.code+']':'')+' '+fp0.size+(g.dot!=='DOT누락'?' '+g.dot+'년식':'')+' · 재고 '+tot+'→0개 (−'+tot+') · '+d0.txt+' · '+stkCurType+' (초과분 '+(n-tot)+'개는 입고예정으로 이어서)',{product_id:fp0.id,dot:(g.dot==='DOT누락'?'':g.dot),qty:tot,from_loc:d0.took[0].lot.loc,channel:stkCurType}); } }catch(e){ stkOutBusy=false; stkToast('❌ 차감 안 됨: '+e.message); return; } stkOutBusy=false; document.getElementById('stk-outQty').value=String(n-tot); stkCurOut=L[L.length-1].id; stkCurOutGroup=null; return _o.apply(this,arguments); }
     var ref=document.getElementById('stk-outRef').value||'', memo=document.getElementById('stk-outMemo').value||''; var noteBase=fp.br+' '+fp.name+(fp.code?' ['+fp.code+']':'')+' '+fp.size+(fp.ply?' '+fp.ply:'')+(g.dot!=='DOT누락'?' '+g.dot+'년식':' DOT누락');
     stkOutBusy=true; try{ var d=await stkDeductGroup(g.pid,g.dot,n,'출고'); if(d&&d.rem>0){ if(d.rem>=n)throw new Error('그사이 다른 사람이 이 재고를 바꿔 하나도 빠지지 않았어요'); stsShort(noteBase,n,d.rem); n=n-d.rem; } /* STS1216-11 */ L.forEach(function(l){ try{ stkRefreshCell(l.loc); }catch(e){} }); stkRefreshStatAndUnassigned(); stkRenderSearch(); try{ if(typeof wmRender==='function'&&document.getElementById('wm-root'))wmRender(); }catch(e){} stkCloseDlg(); stkCurOutGroup=null;
       stkToast('✅ '+stkCurType+' 출고 차감 완료 · '+n+'개 (입구순: '+d.txt+') · 기록 남음');
@@ -30882,7 +30882,7 @@ function lzMore(k){ LZ[k]=lzSig(k); if(k==='om')omDrawBody(); else pmDrawBody();
 })();
 /* ▲AUK1202 */
 /* ▼VER1202 (12/2 호준님 "전부 다 테스트에") 지금 화면이 어느 판인지 방 목록 맨 아래에 보이고, 켜 둔 화면보다 새 판이 사이트에 올라오면 알려 줌(10분마다 + 화면으로 돌아올 때 · 파일 머리 정보만 물음) */
-var TG_BUILD='2026-12-29 NGX1229+ATO1229b+PIT1229';
+var TG_BUILD='2026-12-29 NGX1229+ATO1229b+PIT1229+SDT1228+OMN1229';
 (function(){ if(window._verOn)return; window._verOn=1; var V={base:null,newer:false,busy:false,err:''}; window.TG_VER=V;
   var sigOf=async function(){ if(!/^https?:$/.test(location.protocol))return null; var r=await fetch(location.pathname+'?_v='+Date.now(),{method:'HEAD',cache:'no-store'}); if(!r||!r.ok)throw new Error('사이트 응답 '+(r?r.status:'없음'));
     var e=String(r.headers.get('etag')||''); if(e.slice(0,2)==='W/')e=e.slice(2); return e||null; };   /* (12/16 VSG1216) 내용 지문만 봄 — 「고친 때」·「길이」는 사이트가 내용은 그대로인데도 바꿔서 헛알림이 떴음(12/16 10시대 32번) · 3분 확인(jhVersionCheck)과 같은 기준 */
@@ -36376,7 +36376,7 @@ function patchR(pid){ var p=(typeof stkP!=='undefined'&&stkP||[]).find(function(
 function refreshRows(pid){ var ae=document.activeElement; try{ if(typeof STK_RTV==='undefined'||!STK_RTV.rowHtml)return; }catch(e){ return; }
   RR().forEach(function(r){ if(!r||!r.p||String(r.p.id)!==String(pid))return; var tr=trForR(r); if(!tr)return;
     var busy=K.jobs.length&&[].some.call(tr.querySelectorAll('td.rt-ed[data-field]'),function(c){ return pendingFor(c.getAttribute('data-pid'),tr.getAttribute('data-dot'),c.getAttribute('data-field')); });
-    if((ae&&tr.contains(ae))||busy){ var cc=tr.querySelector('td.rtcur'); if(cc&&cc.firstChild&&cc.firstChild.nodeType===3)cc.firstChild.nodeValue=String(r.cur); syncRow(tr,r,ae); return; }
+    if((ae&&tr.contains(ae))||busy){ var cc=tr.querySelector('td.rtcur'); if(cc&&cc.firstChild&&cc.firstChild.nodeType===3)cc.firstChild.nodeValue=String(r.cur); if(window.sdtSync)sdtSync(cc,r);/* SDT1228 */ syncRow(tr,r,ae); return; }
     try{ var h=STK_RTV.rowHtml(r); if(h&&h.indexOf('<tr')===0){ var box=document.createElement('tbody'); box.innerHTML=h; var nt=box.firstElementChild; if(nt){ tr.parentNode.replaceChild(nt,tr); } } }catch(e){} }); }
 /* 커서가 있는 줄은 통째로 바꾸지 않고 칸 글자만 새 값으로(빈 택배가 → 자동 계산값 등) — 아직 저장 안 한 글자가 있는 칸은 건드리지 않음 */
 function syncRow(tr,r,ae){ try{ var h=STK_RTV.rowHtml(r); if(!h||h.indexOf('<tr')!==0)return; var box=document.createElement('tbody'); box.innerHTML=h; var nt=box.firstElementChild; if(!nt)return;
@@ -36992,10 +36992,12 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 /* ▼SDT1208 (12/8 호준님 "재고표에서는 수량이있는데 품절포함으로안하면 안보이는것들 … 장착으로 소진을해서 안나오는거구만 / 그날소진된건 품절포함으로 표시안해도 검색하면 나오게해주고 / 그줄은 품절표시를 따로해줘")
    - 재고표(일반 표)는 상품 전체 수량이 0이면 「품절포함」을 안 켰을 때 상품째 숨겼음 → 그날(위 날짜 칸에서 고른 날 · 기본 오늘) 출고 칸(장착·당일배송·핑배송·온라인)에 수량이 있는 상품은 검색어가 있으면 숨기지 않음.
      연식 줄 숨기기는 9/7부터 「그날 출고가 있었으면 남김」이라 그대로 — 상품째 숨기던 한 줄만 같은 뜻으로 풂.
-   - 지금 0개이고 그날 출고가 있는 연식 줄은 제품정보 칸 뒤에 빨간 「품절」 딱지 · 마우스를 올리면 「오늘 장착 2 나가서 지금 0개」.
-     딱지는 글자가 아니라 그림(::after)이라 그 칸을 고쳐도 이름에 안 섞임.
+   - 지금 0개이고 그날 출고가 있는 연식 줄은 빨간 「품절」 딱지 · 마우스를 올리면 「오늘 장착 2 나가서 지금 0개」.
+   - (12/28 SDT1228 호준님 "당일에 재고소진되어서 0개가된거 … 품절이라고 표시는해줘야지 그날하루는") 딱지 자리를 이름 뒤 → 지금 재고 「0」 옆(다른 줄의 「미확인」 자리)으로 옮김.
+     까닭: 이름 칸이 1~2픽셀만 모자라도 브라우저가 딱지를 통째로 「···」로 바꿔 안 보였음(검색해서 줄이 적을 때). 목표수량 칸의 부족 표시 「(-4)」도 같은 까닭으로 가려져 그 칸들은 「···」를 안 쓰게 함.
+     커서가 있는 줄은 통째로 다시 안 그리고 숫자만 바꾸므로 그때 딱지도 같이 맞춤(sdtSync). ⚙에서 재고 칸을 꺼 둔 화면에서만 전처럼 이름 뒤.
    - 검색어가 없을 때 · 대량편집(엑셀형) 화면 · 다른 거르기(브랜드·분류·제품정보)는 그대로.
-   - 바꾼 줄: stkRenderTable 상품 거르기 한 줄 · 줄 그리기 제품정보 칸 한 줄 (두 줄에 SDT1208 표시) */
+   - 바꾼 줄: stkRenderTable 상품 거르기 한 줄 · 줄 그리기 제품정보 칸 한 줄 (두 줄에 SDT1208 표시) · 재고 칸 한 줄 · refreshRows 한 줄 (두 줄에 SDT1228 표시) */
 (function(){
   var S0 = null, SET = null;
   function day(){ try{ var sel = (typeof curDateStr === 'function') ? curDateStr() : ''; var t = (typeof getTodayISO === 'function') ? getTodayISO() : ''; return (!sel || sel === t) ? '오늘' : sel; }catch(e){ return '오늘'; } }
@@ -37007,22 +37009,29 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
       return !!SET[String(p.id)];
     }catch(e){ console.error('SDT1208 sdtKeep', e); return false; }
   };
-  window.sdtAttr = function(r){
-    try{
-      if(!r || Number(r.cur || 0) !== 0 || !r.ch || !r.ch.length) return '';
-      var parts = []; r.ch.forEach(function(v, i){ if((v || 0) > 0) parts.push(((typeof STK_CHANS !== 'undefined' && STK_CHANS[i]) || '출고') + ' ' + v); });
-      if(!parts.length) return '';
-      return ' data-sdt="품절" title="' + stkEsc(day() + ' ' + parts.join(' · ') + ' 나가서 지금 0개 — 품절 (품절포함을 안 켜도 검색하면 보임)') + '"';
-    }catch(e){ console.error('SDT1208 sdtAttr', e); return ''; }
-  };
+  /* 그날 나가서 지금 0개인 줄이면 까닭 글, 아니면 빈 글 */
+  function why(r){
+    if(!r || r._ow || Number(r.cur || 0) !== 0 || !r.ch || !r.ch.length) return '';
+    var parts = []; r.ch.forEach(function(v, i){ if((v || 0) > 0) parts.push(((typeof STK_CHANS !== 'undefined' && STK_CHANS[i]) || '출고') + ' ' + v); });
+    return parts.length ? (day() + ' ' + parts.join(' · ') + ' 나가서 지금 0개 — 품절 (품절포함을 안 켜도 검색하면 보임)') : '';
+  }
+  function curOn(){ try{ return !(typeof v2ColOn === 'function' && !v2ColOn('cur')); }catch(e){ return true; } }
+  /* 이름 칸: 재고 칸을 꺼 둔 화면에서만 */
+  window.sdtAttr = function(r){ try{ var t = curOn() ? '' : why(r); return t ? (' data-sdt="품절" title="' + stkEsc(t) + '"') : ''; }catch(e){ console.error('SDT1208 sdtAttr', e); return ''; } };
+  /* 재고 칸: 0 옆 */
+  window.sdtChip = function(r){ try{ var t = why(r); return t ? ('<span class="sdt-b" title="' + stkEsc(t) + '">품절</span>') : ''; }catch(e){ console.error('SDT1228 sdtChip', e); return ''; } };
+  /* 줄을 통째로 안 바꾸고 숫자만 바꾼 칸 — 딱지도 지금 숫자에 맞춤 */
+  window.sdtSync = function(td, r){ try{ if(!td) return; var o = td.querySelector('.sdt-b'), h = window.sdtChip(r); if(o) o.parentNode.removeChild(o); if(!h) return; var b = td.querySelector('.rt-hist'); if(b) b.insertAdjacentHTML('afterend', h); else td.insertAdjacentHTML('beforeend', h); }catch(e){ console.error('SDT1228 sdtSync', e); } };
   function css(){
     if(document.getElementById('sdt1208-css')) return;
     var st = document.createElement('style'); st.id = 'sdt1208-css';
-    st.textContent = '.stk-rt td[data-sdt]::after{content:attr(data-sdt);display:inline-block;margin-left:6px;padding:0 6px;border-radius:7px;background:#dc2626;color:#fff;font-size:10px;font-weight:900;line-height:16px;vertical-align:1px;white-space:nowrap}';
+    st.textContent = '.stk-rt td[data-sdt]::after{content:attr(data-sdt);display:inline-block;margin-left:6px;padding:0 6px;border-radius:7px;background:#dc2626;color:#fff;font-size:10px;font-weight:900;line-height:16px;vertical-align:1px;white-space:nowrap}'
+      + '.stk-rt .sdt-b{display:inline-block;margin-left:7px;padding:1px 6px;border-radius:8px;background:#dc2626;color:#fff;font-size:10.5px;font-weight:900;line-height:normal;vertical-align:middle;white-space:nowrap;user-select:none}'
+      + '#stk-rtTable.v2mode td.rtcur,#stk-rtTable.v2mode td[data-tgdiff],#stk-rtTable.v2mode td[data-sdt]{text-overflow:clip}';
     (document.head || document.documentElement).appendChild(st);
   }
   if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', css); else css();
-  window.__SDT1208 = 1;
+  window.__SDT1208 = 1; window.__SDT1228 = 1;
 })();
 /* ▲SDT1208 */
 /* ▼KKS1208 (12/8 · 테스트판) 카톡 주문 대조 — 「500 12」 같은 화물차 사이즈 · 입고방 「185 80 14 8 26년」의 P수(사이즈 바로 뒤 숫자) — 호준님 12/8 사진 "DU05 500 80 12 8 25년 2개 = du05 500 12 8p 25년 2 · kc55 155 12 8p 26년 1 = KC55 155 80 12 8 26년 1개 · 80에대한 인지가 전혀안되는거같은데? 편평비 80은 생략이가능한점 · 동일한걸 캐치를못하고있어지금"
@@ -45749,7 +45758,7 @@ async function atoTick(){ if(ATO.tb||ATO.busy)return; if(typeof me==='undefined'
   <div id="stk-outTotal" style="display:none;font-size:14px;font-weight:800;color:#15803d;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:9px;padding:9px 12px;margin-bottom:9px;text-align:center"></div>
   <div id="stk-minusBox" style="display:none;background:#fef2f2;border:1px solid #fecaca;border-radius:9px;padding:10px;margin-bottom:9px">
     <div style="font-size:12px;font-weight:800;color:#dc2626;margin-bottom:7px">⏳ 재고가 부족합니다 — 입고예정분으로 미리 출고 (마이너스)</div>
-    <div class="row"><label>어디서 입고되나요? (직접 입력)</label><input id="stk-outSrc" placeholder="예) 한국타이어 / 금호 본사 / 타이어핑"></div>
+    <div class="row"><label>어디서 입고되나요? (선택)</label><input id="stk-outSrc" placeholder="예) 한국타이어 / 금호 본사 / 타이어핑"></div>
     <div class="row" style="margin-bottom:0"><label>입고 예정일 (선택)</label><input id="stk-outDue" placeholder="예) 6/15 또는 이번주"></div>
   </div>
   <div class="row"><label>판매처 / 채널</label><div class="stk-chbtns" id="stk-outTypes">
