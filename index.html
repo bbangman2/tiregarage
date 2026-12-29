@@ -30882,7 +30882,7 @@ function lzMore(k){ LZ[k]=lzSig(k); if(k==='om')omDrawBody(); else pmDrawBody();
 })();
 /* ▲AUK1202 */
 /* ▼VER1202 (12/2 호준님 "전부 다 테스트에") 지금 화면이 어느 판인지 방 목록 맨 아래에 보이고, 켜 둔 화면보다 새 판이 사이트에 올라오면 알려 줌(10분마다 + 화면으로 돌아올 때 · 파일 머리 정보만 물음) */
-var TG_BUILD='2026-12-29 ATO1229';
+var TG_BUILD='2026-12-29 NGX1229+ATO1229b';
 (function(){ if(window._verOn)return; window._verOn=1; var V={base:null,newer:false,busy:false,err:''}; window.TG_VER=V;
   var sigOf=async function(){ if(!/^https?:$/.test(location.protocol))return null; var r=await fetch(location.pathname+'?_v='+Date.now(),{method:'HEAD',cache:'no-store'}); if(!r||!r.ok)throw new Error('사이트 응답 '+(r?r.status:'없음'));
     var e=String(r.headers.get('etag')||''); if(e.slice(0,2)==='W/')e=e.slice(2); return e||null; };   /* (12/16 VSG1216) 내용 지문만 봄 — 「고친 때」·「길이」는 사이트가 내용은 그대로인데도 바꿔서 헛알림이 떴음(12/16 10시대 32번) · 3분 확인(jhVersionCheck)과 같은 기준 */
@@ -45498,13 +45498,15 @@ async function atoPut(p,fresh){ var o=ATO.st, k=ATO.stKey, at=new Date(ATO.now()
   if(!r||!r.data||!r.data.length)throw atoLost(); ATO.st=n; ATO.stAt=ATO.now(); return n; }
 async function atoStep(t){ ATO.step=t; atoPaint(); await atoPut({step:t}); }
 function atoDead(s){ var k=ATO.stKey+'|'+s.rev; if(ATO.seen.k!==k){ ATO.seen={k:k,t:ATO.now()}; return false; } return ATO.now()-ATO.seen.t>ATO.DEAD; }   /* 다른 컴퓨터의 시계를 안 믿고, 같은 상태를 내가 6분 넘게 본 것으로만 「멈춤」 */
-async function atoClaim(man){ var s=await atoLoad(), k=ATO.stKey, at=new Date(ATO.now()).toISOString();
-  var b={day:atoT().day,phase:'run',sid:Math.random().toString(36).slice(2),by:me.name,man:!!man,try:((s&&s.try)||0)+1,step:'시작',lines:[],holds:[],why:'',msg:'',rev:1,at:at,past:(s&&s.past)||[]};
+/* ATO1229b (12/29 호준님 「고쳐줘」) 정한 시각 전에 사람이 [지금 담기] 한 것은 그날 몫으로 안 침 → 그 시각에 처음부터 다시. [오늘은 안 함] · 주문 창으로 옮긴 것 · 넣는 중 · 모름 · 입고방 줄이 덜 된 주문은 다시 안 함 */
+function atoAgain(s,c){ if(!s||!s.man||!c||!/^(ready|none|fail|ordered)$/.test(s.phase))return false; if(s.phase==='ordered'&&(!s.inb||s.inb==='todo'||(s.inb.fail||[]).length))return false; var t=Date.parse(s.t0||s.readyAt||s.at||''); return t>0&&atoMin(atoT(t).hm)<atoMin(c.time); }
+async function atoClaim(man){ var s=await atoLoad(), ag=!man&&atoAgain(s,ATO.cfg), k=ATO.stKey, at=new Date(ATO.now()).toISOString();
+  var b={day:atoT().day,phase:'run',sid:Math.random().toString(36).slice(2),by:me.name,man:!!man,t0:at,try:ag?1:((s&&s.try)||0)+1,step:'시작',lines:[],holds:[],why:'',msg:'',rev:1,at:at,past:(s&&s.past)||[]};
   if(!s){ var r=await sb.from('settings').insert({key:k,value:b,updated_at:at}).select('key'); if(r&&r.error){ if(String(r.error.code||'')==='23505'||/duplicate/i.test(String(r.error.message||'')))throw atoLost('다른 컴퓨터가 먼저 시작했어요'); throw new Error('시작 표시를 저장하지 못했어요: '+(r.error.message||r.error)); }
     if(!r||!r.data||!r.data.length)throw new Error('시작 표시가 저장됐는지 확인하지 못했어요'); ATO.st=b; return b; }
   if(s.phase==='going'||s.phase==='unknown')throw atoLost(s.phase==='going'?'지금 주문을 넣는 중이에요':'들어갔는지 모르는 주문이 있어요 — 먼저 확인해 주세요');
   if(s.phase==='run'&&!atoDead(s))throw atoLost('다른 컴퓨터에서 담는 중이에요');
-  if(!man&&s.phase!=='run')throw atoLost('오늘은 이미 했어요');
+  if(!man&&s.phase!=='run'&&!ag)throw atoLost('오늘은 이미 했어요');
   if(s.phase==='ordered')b.past=b.past.concat([{vbeln:s.vbeln,totalQty:s.totalQty,totalAmt:s.totalAmt,who:s.who,at:s.doneAt}]);
   return atoPut(b,true); }
 
@@ -45539,7 +45541,7 @@ async function atoPrep(R){ for(var i=0;i<2;i++){ await atoStep('전산에서 값
 function atoKeep(R,P){ return {phase:'ready',step:'',why:'',login:false,sent:false,lines:R.lines,holds:R.holds,n:R.n,totalQty:P.totalQty,totalAmt:P.totalAmt,ship:P.shipName||'',warn:(P.warn||[]).filter(function(w){ return /여신/.test(w); }).join(' · '),readyAt:new Date(ATO.now()).toISOString()}; }
 function atoListTxt(L){ return (L||[]).map(function(l){ return l.id+' '+(l.ename||l.name||(l.nm+' '+l.size))+jsrOrdPlyT(l.ename||l.name||'')+' ×'+l.qty; }).join('\n'); }
 function atoStop(P){ if(P.locked)return '대표가 주문을 잠가 두었어요'; if(!P.on)return '수집기의 주문 스위치가 꺼져 있어요'; if((P.gen||[]).length)return P.gen.join(' / '); if(P.dup)return '같은 내용의 주문이 '+(P.dup.vbeln?'이미 들어가 있어요 (주문번호 '+P.dup.vbeln+')':'들어갔는지 아직 확인이 안 됐어요'); return ''; }
-function atoNoAuto(c,P){ var w=atoStop(P); if(w)return w; if((P.warn||[]).some(function(x){ return /여신/.test(x); }))return '여신잔액이 부족할 수 있어요'; if(P.totalAmt>c.maxAmt)return '하루 상한 '+atoW(c.maxAmt)+'을 넘어요'; if(P.totalQty>c.maxQty)return '하루 상한 '+c.maxQty+'개를 넘어요'; if(atoTest())return '테스트판은 주문을 보내지 않아요'; return ''; }
+function atoNoAuto(c,P){ var w=atoStop(P); if(w)return w; if((P.warn||[]).some(function(x){ return /여신/.test(x); }))return '여신잔액이 부족할 수 있어요'; var a0=0, q0=0; ((ATO.st&&ATO.st.past)||[]).forEach(function(x){ a0+=x.totalAmt||0; q0+=x.totalQty||0; }); var z=q0?' (오늘 이미 넣은 '+q0+'개 · '+atoW(a0)+' 포함)':''; if(P.totalAmt+a0>c.maxAmt)return '하루 상한 '+atoW(c.maxAmt)+'을 넘어요'+z; if(P.totalQty+q0>c.maxQty)return '하루 상한 '+c.maxQty+'개를 넘어요'+z; if(atoTest())return '테스트판은 주문을 보내지 않아요'; return ''; }
 async function atoRun(man){ if(ATO.busy||!jsrOrdCan())return; ATO.busy=true; ATO.err=''; if(man)ATO.mine=true; var own=false;
   try{ var c=await atoCfg(true); if(!man&&!atoDue(c))return; await atoClaim(man); own=true; atoPaint();
     var R=await atoCollect(), P=R.lines.length?await atoPrep(R):null;
@@ -45629,11 +45631,12 @@ async function atoInbAgain(){ if(ATO.busy)return; ATO.busy=true; ATO.mine=true; 
 function atoPly(l){ return jsrOrdPlyN(l.ply)||jsrOrdPlyOfName(l.ename||''); }
 function atoTable(L,ho){ if(!L||!L.length)return ''; return '<div class="ato-tb"><table><tr><th>상품</th><th class="n">수량</th>'+(ho?'<th>뺀 까닭</th>':'<th class="n">공장도</th><th class="n">합계</th>')+'</tr>'+L.map(function(l){ return '<tr><td><b>'+atoS(l.nm)+'</b> '+atoS(l.size)+jsrOrdPlyB(atoPly(l))+(l.dk&&l.dk!=='-'?' <span class="s">'+atoS(l.dk)+'년</span>':'')+'<div class="s">'+atoS(l.id)+(ho?'':(l.target!=null?' · 목표 '+l.target+' − 재고 '+l.cur+(l.coming?' − 오는 중 '+l.coming:'')+(l.op?' − 전산 주문 '+l.op:''):'')+(l.newer?' · 다른 연식 '+atoS(l.newer):''))+'</div>'+(l.note&&!ho?'<div class="w">'+atoS(l.note)+'</div>':'')+'</td><td class="n"><b>'+l.qty+'</b></td>'+(ho?'<td class="s">'+atoS(l.why)+'</td>':'<td class="n">'+Number(l.price||0).toLocaleString()+'</td><td class="n">'+Number(l.sum||0).toLocaleString()+'</td>')+'</tr>'; }).join('')+'</table></div>'; }
 function atoSum(s){ return (s.lines||[]).length+'종 '+(s.totalQty||0)+'개 · 공장도 '+atoW(s.totalAmt); }
+function atoNext(s){ var c=ATO.cfg; return (c&&atoDayOk(c)&&atoAgain(s,c)&&atoMin(atoT().hm)<atoMin(c.time))?'<div class="ato-p">오늘 '+atoS(c.time)+'에 다시 셈해서 '+(c.order?'자동으로 주문합니다. 지금 넣으시려면 [주문 넣기]를 누르세요.':'담아 둡니다.')+'</div>':''; }
 function atoBody(){ var s=ATO.st, B=function(f,t,c){ return '<button type="button" class="'+(c||'')+'" onclick="'+f+'"'+(ATO.busy?' disabled':'')+'>'+t+'</button>'; }, h='', t='', b='', p=s?s.phase:'';
   var ho=(s&&(s.holds||[]).length)?'<div class="ato-h">자동에서 뺀 것 '+s.holds.length+'종 — 사람이 봐야 해요</div>'+atoTable(s.holds,true):'';
   if(ATO.busy||p==='run'||p==='going'){ t=(p==='going')?'주문을 넣는 중입니다':(p==='unknown'?'확인하는 중입니다':'부족분을 담는 중입니다'); h='<div class="ato-p">'+atoS(ATO.step||(s&&s.step)||'')+'…'+((s&&s.by&&s.by!==(me&&me.name))?' ('+atoS(s.by)+' 컴퓨터)':'')+'</div>'; b=B('atoClose()','닫기'); b=b.replace(' disabled',''); }
   else if(!s){ t='오늘 자동 담기를 못 했습니다'; h='<div class="ato-p">정한 시각('+atoS(ATO.cfg&&ATO.cfg.time)+')부터 '+(ATO.WIN/60)+'시간 동안 메신저를 켜 둔 컴퓨터가 없었습니다.</div>'; b=B('atoRun(true)','지금 담기','go')+B('atoSkip()','오늘은 안 함')+B('atoLater()','나중에'); }
-  else if(p==='ready'){ t='한국 목표 부족분을 담아 두었습니다'; h=(s.msg?'<div class="ato-w">'+atoS(s.msg)+'</div>':'')+(s.warn?'<div class="ato-w">'+atoS(s.warn)+'</div>':'')+'<div class="ato-sum">'+atoS(atoSum(s))+'</div>'+atoTable(s.lines)+ho; b=B('atoPress()','주문 넣기','go')+B('atoEdit()','주문 창에서 고치기')+B('atoSkip()','오늘은 안 함')+B('atoLater()','나중에'); }
+  else if(p==='ready'){ t='한국 목표 부족분을 담아 두었습니다'; h=(s.msg?'<div class="ato-w">'+atoS(s.msg)+'</div>':'')+(s.warn?'<div class="ato-w">'+atoS(s.warn)+(ATO.cfg&&ATO.cfg.on&&ATO.cfg.order?' — 이 경고가 있으면 자동 주문은 하지 않고 담아만 둡니다':'')+'</div>':'')+atoNext(s)+'<div class="ato-sum">'+atoS(atoSum(s))+'</div>'+atoTable(s.lines)+ho; b=B('atoPress()','주문 넣기','go')+B('atoEdit()','주문 창에서 고치기')+B('atoSkip()','오늘은 안 함')+B('atoLater()','나중에'); }
   else if(p==='ordered'){ var I=s.inb, F=I&&I.fail&&I.fail.length; t=(s.auto?'자동 주문을 넣었습니다':'주문을 넣었습니다'); h='<div class="ato-sum">주문번호 '+atoS(s.vbeln)+' · '+atoS(atoSum(s))+'</div>'+(s.msg?'<div class="ato-w">'+atoS(s.msg)+'</div>':'')+(F?'<div class="ato-w">입고방 줄을 못 만든 것이 있어요: '+atoS(I.fail.join(', '))+(I.why?' ('+atoS(I.why)+')':'')+(I.pend?'':' · 오는 중 기록도 못 남겨 다시 부족으로 잡힐 수 있어요')+'</div>':(I&&I!=='todo'?'<div class="ato-p">입고방에 '+(I.made+I.skip)+'줄 등록'+(I.why?' · '+atoS(I.why):'')+'</div>':'<div class="ato-w">입고방 줄을 아직 못 만들었어요</div>'))+atoTable(s.lines)+ho+'<div class="s">잘못 들어간 주문은 [주문현황]에서 취소할 수 있습니다.</div>'; b=((F||I==='todo')?B('atoInbAgain()','입고방 줄 만들기','go'):'')+B('atoOk()','확인',(F||I==='todo')?'':'go')+B('atoOk();jsrOrdListOpen()','주문현황'); }
   else if(p==='unknown'){ t='주문이 들어갔는지 아직 모릅니다'; h='<div class="ato-w"><b>확인될 때까지 같은 주문을 다시 넣지 마세요.</b><br>'+atoS(s.msg||s.why)+'</div><div class="ato-sum">'+atoS(atoSum(s))+'</div>'+atoTable(s.lines); b=B('atoVerify(false)','들어갔는지 확인','go')+B('atoOk();jsrOrdListOpen()','주문현황')+B('atoLater()','나중에'); }
   else if(p==='fail'){ t='오늘 자동 담기를 못 했습니다'; h='<div class="ato-w">'+atoS(s.why)+'</div>'+(s.login?'<div class="ato-p">전산재고방에서 한국 로그인을 한 뒤 [다시 하기]를 눌러 주세요. 메신저가 저절로 로그인하지는 않습니다.</div>':''); b=B('atoRun(true)','다시 하기','go')+B('atoSkip()','오늘은 안 함')+B('atoLater()','나중에'); }
@@ -45643,7 +45646,7 @@ function atoCss(){ if(document.getElementById('ato-css'))return; var s=document.
 function atoPaint(){ var o=document.getElementById('ato-ov'); if(o){ var c=o.querySelector('.ato-in'), y=c?c.scrollTop:0; o.firstChild.innerHTML=atoBody(); c=o.querySelector('.ato-in'); if(c)c.scrollTop=y; } var z=document.getElementById('ato-strip'); if(z)z.innerHTML=atoStripIn(); }
 function atoShow(){ atoCss(); if(!document.getElementById('ato-ov')){ var o=document.createElement('div'); o.id='ato-ov'; o.innerHTML='<div class="ato-card" role="dialog" aria-modal="true"></div>'; document.body.appendChild(o); } atoPaint(); }
 function atoClose(){ var o=document.getElementById('ato-ov'); if(o)o.remove(); ATO.mine=false; ATO.err=''; var z=document.getElementById('ato-strip'); if(z)z.innerHTML=atoStripIn(); }
-function atoKey(){ var s=ATO.st, I=s&&s.inb; return atoT().day+'|'+(s?s.phase+'|'+(s.try||0)+'|'+(s.vbeln||'')+((s.phase==='ordered'&&I&&(I==='todo'||(I.fail||[]).length))?'|i':'')+(s.phase==='ready'&&s.msg?'|m':''):'missed'); }
+function atoKey(){ var s=ATO.st, I=s&&s.inb; return atoT().day+'|'+(s?s.phase+'|'+(s.try||0)+'|'+(s.t0||'')+'|'+(s.vbeln||'')+((s.phase==='ordered'&&I&&(I==='todo'||(I.fail||[]).length))?'|i':'')+(s.phase==='ready'&&s.msg?'|m':''):'missed'); }
 function atoSeenGet(){ try{ return JSON.parse(localStorage.getItem('ato_seen')||'null')||{}; }catch(e){ return {}; } }
 function atoSeenPut(until){ try{ localStorage.setItem('ato_seen',JSON.stringify({k:atoKey(),u:until})); }catch(e){} }
 function atoOk(){ atoSeenPut(0); atoClose(); }
@@ -45665,9 +45668,9 @@ async function atoSet(){ if(!jsrOrdAdmin()){ alert('자동 설정은 대표만 �
   try{ var r=await sb.from('users').select('name'); if(r.error)throw r.error; N=(r.data||[]).map(function(u){ return String(u.name||'').trim(); }).filter(function(n){ return n&&n!==ADMIN_NAME&&!(typeof TABLET_USERS!=='undefined'&&TABLET_USERS.indexOf(n)>=0); }).sort(); }catch(e){ er='사람 명단을 못 읽었어요 — 받는 사람은 지금 그대로 둡니다'; N=c.users.slice(); }
   c.users.forEach(function(n){ if(N.indexOf(n)<0)N.push(n); }); ATO.fm={rev:c.rev,names:N}; var o=document.getElementById('ato-set'); if(o)o.remove(); o=document.createElement('div'); o.id='ato-set'; var ck=function(id,on,t){ return '<label><input type="checkbox" id="'+id+'"'+(on?' checked':'')+'> '+t+'</label>'; };
   o.innerHTML='<div class="ato-card" role="dialog" aria-modal="true"><div class="ato-t">한국 목표 부족분 자동 설정</div><div class="ato-in">'
-    +'<div class="ato-row"><b>자동 담기</b><div>'+ck('ato-on',c.on,'켬')+'<input type="time" id="ato-time" value="'+atoS(c.time)+'" style="margin-right:14px"> '+ck('ato-sat',c.sat,'토요일도')+'<div class="s">월~금 그 시각에 하루 한 번 담고 알립니다. 공휴일은 쉽니다. 메신저를 켜 둔 컴퓨터가 한 대는 있어야 합니다.</div></div></div>'
+    +'<div class="ato-row"><b>자동 담기</b><div>'+ck('ato-on',c.on,'켬')+'<input type="time" id="ato-time" value="'+atoS(c.time)+'" style="margin-right:14px"> '+ck('ato-sat',c.sat,'토요일도')+'<div class="s">월~금 그 시각에 하루 한 번 담고 알립니다. 그 전에 [지금 담기]를 눌러도 그 시각에 다시 합니다. 공휴일은 쉽니다. 메신저를 켜 둔 컴퓨터가 한 대는 있어야 합니다.</div></div></div>'
     +'<div class="ato-row"><b>자동 주문</b><div>'+ck('ato-order',c.order,'켬')+'<div class="s">담은 것을 사람이 누르지 않아도 한국타이어 전산에 주문합니다. 출하완료인데 실물 확인 전인 상품처럼 사람이 봐야 하는 것은 뺍니다.'+(atoTest()?' <b style="color:#b91c1c">테스트판에서는 켜도 주문을 보내지 않습니다.</b>':'')+'</div></div></div>'
-    +'<div class="ato-row"><b>하루 상한</b><div><input type="text" id="ato-amt" inputmode="numeric" style="width:120px;text-align:right" value="'+c.maxAmt.toLocaleString()+'"> 원 &nbsp; <input type="text" id="ato-qty" inputmode="numeric" style="width:60px;text-align:right" value="'+c.maxQty+'"> 개<div class="s">공장도 합계나 개수가 넘으면 자동 주문을 하지 않고 담아만 둡니다. 가장 크게 15,000,000원 · 80개입니다.</div></div></div>'
+    +'<div class="ato-row"><b>하루 상한</b><div><input type="text" id="ato-amt" inputmode="numeric" style="width:120px;text-align:right" value="'+c.maxAmt.toLocaleString()+'"> 원 &nbsp; <input type="text" id="ato-qty" inputmode="numeric" style="width:60px;text-align:right" value="'+c.maxQty+'"> 개<div class="s">공장도 합계나 개수가 넘으면 자동 주문을 하지 않고 담아만 둡니다. 여신잔액 경고가 있을 때도 담아만 둡니다. 가장 크게 15,000,000원 · 80개입니다.</div></div></div>'
     +'<div class="ato-row"><b>알림 받을 사람</b><div>'+(er?'<div class="w">'+atoS(er)+'</div>':'')+'<label><input type="checkbox" checked disabled> '+atoS(ADMIN_NAME)+'</label>'+N.map(function(n,i){ return ck('ato-u'+i,c.users.indexOf(n)>=0,atoS(n)); }).join('')+'<div class="s">받은 사람은 누구나 [주문 넣기]를 누를 수 있습니다.</div></div></div>'
     +'<div id="ato-msg"></div>'+(c.hist.length?'<div class="ato-h">바꾼 기록</div><div class="s" style="line-height:1.7">'+c.hist.slice(-6).reverse().map(function(h){ return atoS(atoHm(h.at)+' '+h.by+' — '+h.t); }).join('<br>')+'</div>':'')+'</div><div class="ato-b"><button type="button" class="go" onclick="atoSetSave()">저장</button><button type="button" onclick="atoSetClose()">닫기</button></div></div>'; document.body.appendChild(o); }
 function atoHm(t){ var d=atoT(Date.parse(t)||0); return atoMd(d.day)+' '+d.hm; }
@@ -45691,8 +45694,8 @@ async function atoTick(){ if(ATO.tb||ATO.busy)return; if(typeof me==='undefined'
   try{ var n=ATO.now(), t=atoT(), pc=atoPc(); if(!ATO.cfg||n-ATO.cfgAt>300000)await atoCfg(true); var c=ATO.cfg; if(ATO.stKey&&ATO.stKey!==ATO.DAY+t.day){ ATO.st=null; ATO.stKey=''; ATO.stAt=0; }
     if((pc||atoMe())&&(ATO.st||(atoDayOk(c)&&atoMin(t.hm)>=atoMin(c.time)))){ var live=ATO.st&&/^(run|going|ready|unknown)$/.test(ATO.st.phase); if(!ATO.stAt||n-ATO.stAt>((ATO.st&&!live)?300000:55000))await atoLoad();
       var s=ATO.st;
-      if(!s){ if(pc&&atoDue(c)&&!JSR.ord.busy&&!(JSR.ord.open&&atoMin(t.hm)<atoMin(c.time)+15))await atoRun(false); }
-      else if(!pc){}
+      if((!s||atoAgain(s,c))&&pc&&atoDue(c)){ if(!JSR.ord.busy&&!(JSR.ord.open&&atoMin(t.hm)<atoMin(c.time)+15))await atoRun(false); }
+      else if(!s||!pc){}
       else if(s.phase==='run'){ if(atoDead(s)){ if(atoDue(c)&&(s.try||0)<2&&!s.man)await atoRun(false); else await atoPut({phase:'fail',step:'',why:'담던 컴퓨터가 중간에 멈췄어요'}); } }
       else if(s.phase==='going'){ if(atoDead(s))await atoPut(s.sent?{phase:'unknown',step:'',why:'주문을 넣던 컴퓨터가 중간에 멈췄어요'}:{phase:'ready',step:'',msg:'보내기 전에 컴퓨터가 멈춰 주문은 나가지 않았어요'}); }
       else if(s.phase==='ordered'){ if(s.inb==='todo'&&atoDead(s)){ ATO.busy=true; try{ await atoInb(s.vbeln,s.lines,s.who); }finally{ ATO.busy=false; } } }
@@ -55462,6 +55465,42 @@ var WPR1228={off:false,ver:'1228a'};
     w._wpr=true; W.base=f0; stkRateRulesFor=w; window.stkRateRulesFor=w; }
   W.whole=whole; W.nums=nums; wrap();
 })();
-/* ▲WPR1228 */</script>
+/* ▲WPR1228 */
+/* ▼NGX1229 (12/29 호준님 「재고표에서 마이너스까지 내려가더라도 표시가 되도록 · 마이너스가 된것들은 표시를 별도로해서 제일상단에오게끔」 → 「정본까지 넣기」)
+   재고표의 마이너스 줄을 따로 보이게 — 변동재고 숫자 빨강 + 「마이너스」 딱지(이력 단추 옆 · 마우스를 올리면 몇 개 모자란지) · 줄 바탕을 목표수량 모자란 줄보다 진하게 · 마이너스 묶음 아래 굵은 빨간 선.
+   · 안 사라지고 맨 위로 가는 것은 원래 규칙 그대로(stkRenderTable: 마이너스 → 목표 모자람 → 목표 채움 → 나머지). 여기서는 보이는 것만 더함 — 수량·계산·DB는 안 건드림.
+   · 원래 줄(변동재고 칸)은 안 바꾸고, stkRtVirtSetup에 넘어가는 줄 그리기 함수(rowHtml)를 감싸 딱지만 끼움. 커서가 있는 줄은 숫자만 바뀌므로 그 뒤에 딱지·색을 지금 숫자에 다시 맞춤(sync).
+   · 대량편집(엑셀형) 화면은 색과 선만. */
+(function(){ if(window._ngx1229)return;
+  if(typeof stkRtVirtSetup!=='function'||typeof STK_RTV==='undefined'||typeof stkEsc!=='function'){ console.error('NGX1229: 재고표 그리는 함수를 못 찾아 마이너스 표시를 못 붙였어요 — 화면은 전과 같아요'); return; }
+  window._ngx1229=true; var setup=stkRtVirtSetup, T=0, said={};
+  function err(k,e){ if(said[k])return; said[k]=1; console.error('NGX1229 '+k,e); }
+  function isNeg(r){ return (parseInt(r&&r.cur,10)||0)<0; }
+  function tip(r){ var o=[], d='오늘'; try{ var s=curDateStr(); if(s&&s!==getTodayISO())d=s; }catch(e){}
+    (r._ow?[]:(r.ch||[])).forEach(function(v,i){ if((v||0)>0)o.push((STK_CHANS[i]||'출고')+' '+v); });
+    return '재고가 '+Math.abs(parseInt(r.cur,10)||0)+'개 모자라요'+(o.length?' ('+d+' '+o.join(' · ')+' 나감)':'')+' — 실물과 연식을 확인해 주세요'; }
+  function chip(r){ return '<span class="ngx-b" title="'+stkEsc(tip(r))+'">마이너스</span>'; }
+  function add(h,r){ var i=h.indexOf('class="rt-hist"'), j=(i<0)?-1:h.indexOf('</button>',i); return (j<0)?h:(h.slice(0,j+9)+chip(r)+h.slice(j+9)); }
+  /* 화면에 있는 줄의 딱지·색을 지금 숫자에 맞춤 — 어긋난 줄만 고침 */
+  function same(r,tr){ return !!(r&&r.p&&!r._ow)&&String(r.p.id)===tr.getAttribute('data-pid')&&String(r.dot)===tr.getAttribute('data-dot'); }
+  function sync(){ T=0; try{ var V=STK_RTV, body=document.getElementById('stk-rtBody'), wide=false; if(!body||!V.R||V.from<0)return;
+      [].forEach.call(body.querySelectorAll('tr[data-pid]'),function(tr,k){ if(tr.classList.contains('owx-tr'))return;   /* 다른 창고 줄은 1개 이상만 들어옴 */
+        var r=V.R[V.from+k]; if(!same(r,tr))r=V.R.find(function(x){ return same(x,tr); }); if(!r)return;
+        var n=isNeg(r), td=tr.querySelector('td.rtcur'), hb=td&&td.querySelector('.rt-hist'), b=td&&td.querySelector('.ngx-b');
+        if(n!==tr.classList.contains('stk-negrow')){ ['stk-negrow','stk-tglow','stk-tghi'].forEach(function(c){ tr.classList.remove(c); }); var c2=n?'stk-negrow':stkTargetCls(r); if(c2)tr.classList.add(c2); }
+        if(n&&hb&&!b)hb.insertAdjacentHTML('afterend',chip(r)); else if(b&&!n)b.parentNode.removeChild(b); else if(b)b.title=tip(r);
+        if(n&&td&&td.scrollWidth>td.clientWidth+1)wide=true; });
+      if(wide&&typeof stkRtFixClip==='function')stkRtFixClip();
+    }catch(e){ err('맞추기',e); } }
+  var w=function(el,cfg){ try{ var f=cfg.rowHtml; cfg.rowHtml=function(r){ var h=f.apply(this,arguments); try{ if(isNeg(r))h=add(h,r); if(!T)T=setTimeout(sync,0); }catch(e){ err('딱지',e); } return h; }; }catch(e){ err('감싸기',e); } return setup.apply(this,arguments); };
+  Object.keys(setup).forEach(function(k){ w[k]=setup[k]; }); stkRtVirtSetup=w;
+  function css(){ if(document.getElementById('ngx1229-css'))return; var s=document.createElement('style'); s.id='ngx1229-css';
+    s.textContent='.stk-rt tr.stk-negrow td{background:#fecaca}.stk-rt tr.stk-negrow td.rtcatcell{background:#fecaca!important}.stk-rt tr.stk-negrow td.rtcur{color:#b91c1c;font-weight:900}#stk-rtTable.v2mode tr.stk-negrow td.rtcur{text-overflow:clip}'
+      +'.stk-rt tr.stk-negrow+tr:not(.stk-negrow):not(.stk-vspace) td{border-top:3px solid #b91c1c}'
+      +'.stk-rt .ngx-b{display:inline-block;margin-left:7px;padding:1px 6px;border-radius:8px;background:#991b1b;color:#fff;font-size:10.5px;font-weight:900;line-height:normal;vertical-align:middle;white-space:nowrap;user-select:none}';
+    (document.head||document.documentElement).appendChild(s); }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',css); else css();
+})();
+/* ▲NGX1229 */</script>
 </body>
 </html>
