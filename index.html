@@ -7620,6 +7620,15 @@ function dlvDictPaint(){ var P=window._pdict; if(!P)return; var q=String(P.q||''
 function dlvDictAdd(){ var P=window._pdict; if(!P)return; P.L.unshift({rep:'',keys:[]}); P.q=''; var q=document.getElementById('pdict-q'); if(q)q.value=''; dlvDictPaint(); var f=document.querySelector('#pdict-body input'); if(f)f.focus(); }
 async function dlvDictSaveClick(){ var P=window._pdict; if(!P)return; var L=P.L.map(function(g){return {rep:String(g.rep||'').trim(),keys:(g.keys||[]).map(function(k){return String(k||'').trim();}).filter(Boolean)};}).filter(function(g){return g.keys.length;}); var seen={}, dup=[]; L.forEach(function(g){ g.keys.forEach(function(k){ if(seen[k])dup.push(k); seen[k]=1; }); }); if(dup.length){ alert('같은 키워드가 두 대표에 들어 있어요: '+dup.join(', ')); return; } var bw=String((document.getElementById('pdict-bw')||{}).value||'').split(/[,\n]/).map(function(x){return x.trim().toUpperCase();}).filter(Boolean); var marks=String((document.getElementById('pdict-marks')||{}).value||'').split('\n').map(function(ln){ var m=ln.split(/\s*(?:→|->|=|>)\s*/); var f=String(m[0]||'').trim(), s2=String(m[1]!=null?m[1]:m[0]).trim(); return f?{f:f,s:s2||f}:null; }).filter(Boolean); try{ await dlvDictSave(L,bw,marks); }catch(e){ alert('저장 실패: '+(e&&e.message||e)); return; } if(typeof stkToast==='function')stkToast('📖 품목명 사전 저장 — 대표 '+L.length+' · 키워드 '+Object.keys(seen).length); dlvDictTry(); }
 function dlvDictTry(){ var i=document.getElementById('pdict-try'), o=document.getElementById('pdict-try-out'); if(!i||!o)return; var v=i.value.trim(); if(!v){ o.textContent=''; return; } var P=window._pdict, bak=PARCEL_DICT; try{ if(P)PARCEL_DICT=P.L; o.textContent='→ '+dlvParcelName({tire:v,spec:'',qty:'',src:'',code:''}); }catch(e){ o.textContent='오류 '+e.message; } PARCEL_DICT=bak; }
+/* ▼YRD1230 품목명 연식 읽기 — 12/30 호준님 「직배송 송장뽑는거에서 연도가 55년 56년 이런식으로 나오는데 이건또 왜이러는거야」 · 「야 연식은 계속적는데 왜그걸 다른걸로 착각하는거야」 → 「정본까지 넣기」
+   · 까닭(정본 기록): 카드를 먼저 보내고(11:57) 시트 출고지 「극동 26년」을 나중에 적으면(12:00) 카드에는 연식이 없음 → 품번 2055516의 앞 네 자리를 2055년으로 읽어 [55년] · 이름에 「2025년 생산」이 있으면 출고지 26년보다 그걸 먼저 읽음
+   · 읽는 차례(10/27 출고지 → 상품명 차례 그대로): 카드 글 끝의 「26년」(보낼 때 붙인 것) → 카드 출고지 → 글 속 연도(네 자리 먼저). 앞뒤에 다른 숫자가 붙은 것 · 날짜(2026-12-22) · 2010~내년 밖은 연도로 안 봄. 모르면 비움 */
+function yrdNoDate(s){ return String(s==null?'':s).replace(/20[0-9]{2}[-.][0-9]{1,2}[-.][0-9]{1,2}/g,' '); }
+function yrdOk(y){ var n=parseInt(y,10), cy=parseInt(String(typeof getTodayISO==='function'?getTodayISO():new Date().toISOString()).slice(2,4),10); return n>=10&&n<=cy+1; }
+function yrdFind(s,re){ var m; re.lastIndex=0; while((m=re.exec(s))){ if(yrdOk(m[1]))return m[1]; } return ''; }
+function yrdIn(s){ s=' '+yrdNoDate(s); return yrdFind(s,/[^0-9]20([0-9]{2})(?![0-9])/g)||yrdFind(s,/[^0-9]([0-9]{2}) *년/g); }
+function yrdM(c,ys){ c=c||{}; var h=' '+String(c.tire==null?'':c.tire).split('>')[0], m=/[^0-9](?:20)?([0-9]{2}) *년 *$/m.exec(h), y=(m&&yrdOk(m[1]))?m[1]:''; y=y||yrdIn(c.src)||yrdIn(ys); return y?[null,y]:null; }
+/* ▲YRD1230 */
 function dlvParcelName(c){
   if((c&&(c.channel==='trade'||c.trade_client))&&!String(c.spec||'').trim()&&String(c.tire||'').trim()){ var _vq=String(c.qty||'').trim(); return String(c.tire).replace(/\s+/g,' ').trim()+(_vq?' '+_vq:''); }   /* (11/2 호준님) 거래처양식에서 사이즈 칸을 비우면 패턴 칸 글자를 그대로 송장 품목명으로(+수량) — 입고방 물건이 아닐 때 */
   var _sl=function(t){ return String(t||'').replace(/(^|[^A-Za-z])([AMHR])\/([TS])(?![A-Za-z])/g,'$1$2$3'); };   /* (10/29 호준님) A/T·M/T·H/T·R/T·A/S → AT·MT·HT·RT·AS */
@@ -7636,7 +7645,7 @@ function dlvParcelName(c){
   var ply=(_pn&&_pn!==4)?(_pn+'P'):'';
   // 연식 — 26년(올해)은 생략, 과년만 '24년'
   var yy=''; var ys=String((c.brand||'')+' '+tire+' '+spec);
-  var my=c.dot_year_set?(c.dot_year?[null,String(c.dot_year)]:null):(ys.match(/20(\d{2})/)||ys.match(/(\d{2})\s*년/));   /* (10/27) 택배방 줄은 정해 둔 연식만 — 상품코드 숫자를 연도로 오인하지 않게 */
+  var my=c.dot_year_set?(c.dot_year?[null,String(c.dot_year)]:null):yrdM(c,ys);   /* YRD1230 */   /* (10/27) 택배방 줄은 정해 둔 연식만 — 상품코드 숫자를 연도로 오인하지 않게 */
   if(my){ yy=my[1]+'년'; }   /* (10/27 호준님) 연식을 알면 올해(26년)도 항상 적음 — 모르면 비움 */
   var tag=/이월/.test(tire+' '+spec)?'이월':(/행사/.test(tire+' '+spec)?'행사':'');
   var _sbi=dlvSubInfo(c); if(_sbi&&!_sbi.only){ if(_sbi.code)code=_sbi.code; else { var _t2=dlvSubStrip(tire,_sbi), _s2=dlvSubStrip(spec,_sbi); code=_dlvPatCode(c,_t2,_s2)||_dlvPatName(c,_t2,_s2)||code; } if(_sbi.yy)yy=_sbi.yy; if(_sbi.ply)ply=(_sbi.ply===4?'':(_sbi.ply+'P')); tag=(tag?tag+' ':'')+'대체'; }   /* (11/4 호준님) 대체출고 → 패턴코드·연식·P수는 대체 제품 것으로, '대체' 표시 · 연식만 바뀌면 원래 패턴을 대체 문장 뺀 글로 다시 찾음 */
@@ -12417,7 +12426,7 @@ async function omChgRevert(id){ var o=OM.rows.find(function(x){return x.id===id;
   if(!confirm('시트에서 바뀌기 전 내용으로 되돌릴까요?\n시트는 그대로 두고 주문방 카드만 이전 내용으로 둡니다. 시트가 또 바뀌면 다시 알려 드려요.'))return;
   var u=null; jhSheetRow._lazy=true; try{ u=jhSheetRow(o.platform,jhHdrIdx(g.hdr),g.before_cols.map(String)); }catch(e){} finally{ jhSheetRow._lazy=false; } if(!u){ alert('이전 내용을 읽지 못했어요'); return; }
   var ex={src:u.src||'',brand:u.brand||'',name:u.name||'',code:u.code||'',ply:u.ply||'',recv:u.recv||'',tel:u.tel||'',addr:u.addr||'',raw_line:jhRawLine(g.before_cols),raw_cols:g.before_cols};
-  if(await omLogPush(o,{t:'시트 변경 되돌림',by:(me&&me.name)||'?',at:new Date().toISOString(),keep_raw:jhRawNorm(o.raw_line)},ex))omRender(); }
+  if(await omLogPush(o,{t:'시트 변경 되돌림',by:(me&&me.name)||'?',at:new Date().toISOString(),keep_raw:jhRawNorm(o.raw_line)},ex)){ omRender(); if(o.status==='sent')fsrRow(o.id).catch(function(e){ console.error('FSR1230 되돌린 출고지',e); }); } }
 function jhSzDigits(s){ return String(s||'').replace(/\b\d{1,2}\s*PR?\b/ig,' ').replace(/\D/g,''); }   /* (10/20) 사이즈 숫자만(8P 같은 P수는 뺌) */
 function jhLineKey(label,no,size){ no=String(no||'').trim(); if(!no)return ''; return (label==='11번가')?(label+'주문 '+no+' · '+jhSzDigits(size)):(label+'주문 '+no); }   // 직배송 카드 열쇠 — 핑·스팜은 번호 하나(스팜=상품주문번호), 11번가는 한 주문에 사이즈 여러 줄이라 번호+사이즈
 function omKeyNo(o){ if(o.platform==='스팜'){ var m=String(o.use_note||'').match(/상품주문:(\d+)/); if(m)return m[1]; } return o.order_no||''; }   // 스팜은 붙여넣기와 같은 상품주문번호
@@ -27604,18 +27613,86 @@ function jhNoLink(o){ try{ if(!o||o.cancelled)return false; if(o.status==='sent'
 
 /* ═══════════ 📑 시트 1순위 규칙 (10/31 호준님) ═══════════
    ① 시트 동기화(🔄·⏻·자동)는 시트 담당자와 대표만 — 담당자는 자기 담당 시트만, 대표는 전부. 다른 사람이 누르면 "담당자가 아닙니다" 알림. 입고방 머리 [🔄]는 숨김.
-   ② 직배송방에 이미 보낸 줄이 시트에서 바뀌면 카드는 안 고치고 → 주문 줄에 '⚠ 직배송방 카드 확인 필요', 카드 메모에 '⚠ 시트 변경됨 …' 표시.
+   ② 직배송방에 이미 보낸 줄이 시트에서 바뀌면 카드는 안 고치고 → 주문 줄에 '⚠ 직배송방 카드 확인 필요', 카드 메모에 '⚠ 시트 변경됨 …' 표시. (12/30 FSR1230 호준님 「따라오게 하기」: 출고지 칸만은 카드도 따라 바뀜)
    ③ 시트에서 줄이 사라지면 몇 줄이든 그대로 접음(20줄 보류 없앰). 접힌 줄은 누구나 [📋 엑셀 복사], [↩ 되살리기]는 대표만.
    ④ 동기화마다 바뀌는 줄의 전 내용을 백업(settings 'jh_sync_bak:…', 최근 60개) → 🗄 동기화 백업 창: 시각·사람·시트·줄 수 · [📋 엑셀 복사] 누구나 · [↩ 되돌리기]·[🗑 지우기] 대표만.
    ⑤ 새 판이 올라오면 창 전체를 가리는 안내(조작 막음) + [🔄 지금 새로고침]. */
 var JH_SYNC_KEYS=['핑','스팜','11번가','전화'];
 function jhSyncAllowed(){ if(!me)return {ok:false,msg:'로그인 뒤에 눌러 주세요'}; if(me.name===ADMIN_NAME)return {ok:true,all:true}; var mine=JH_SYNC_KEYS.filter(function(k){ return INB_OWNER&&INB_OWNER[k]===me.name; }); if(mine.length)return {ok:true,all:false,ch:mine}; var who=INB_OWNER?JH_SYNC_KEYS.map(function(k){ return k+' '+(INB_OWNER[k]||'없음'); }).join(' · '):'(담당 읽는 중)'; return {ok:false,msg:'담당자가 아닙니다 — 시트 최신화는 시트 담당자와 대표만 할 수 있어요\n시트 담당: '+who}; }
 (function(){ if(window._jhPermWrapped||typeof jhSheetRefresh!=='function')return; window._jhPermWrapped=true; var _o=jhSheetRefresh; jhSheetRefresh=async function(){ if(!window._jhAutoRun){ if(!INB_OWNER){ try{ await jhInbOwnerLoad(); }catch(e){} } var a=jhSyncAllowed(); if(!a.ok){ alert(a.msg); return; } window._jhManualCh=a.all?null:a.ch; } var t0=new Date().toISOString(); var r=await _o.apply(this,arguments); try{ if(r&&r.length)await jhCardFlagAfterSync(t0); }catch(e){} try{ jhSyncBakPrune(); }catch(e){} return r; }; if(typeof jhFullResync==='function'){ var _f=jhFullResync; jhFullResync=async function(){ if(!INB_OWNER){ try{ await jhInbOwnerLoad(); }catch(e){} } var a=jhSyncAllowed(); if(!a.ok){ alert(a.msg); return; } return _f.apply(this,arguments); }; } })();
+/* ▼FSR1230 (12/30 호준님 「따라오게 하기」) 직배송방에 보낸 뒤 시트에서 적거나 바꾼 출고지를 카드에도 — 10/31 ②의 「카드는 안 고침」은 출고지 칸만 바뀜
+   · 안 끝난 카드(완료·확인됨·취소 아님)의 가장 새 날짜 장만. 직배송방에서 사람이 따로 고친 출고지는 안 건드림. 시트가 빈칸·「취소」·「재고없음」이 되면 전처럼 ⚠ 표시만
+   · 한 번 따라간 뒤 사람이 카드를 다시 고치면 시트가 또 바뀔 때까지 안 건드림(주문 줄 기록으로 앎) · 한 번에 cap장, 한 줄은 하루 loop번까지
+   · 연결: 자동으로 취소된 입고 줄에 이어진 카드는 연결을 풂(창고면 빨간 「재고 미연결」이 뜸) · 연결이 없는 카드는 그 주문의 입고 줄에 이음(출고지를 적고 보낸 카드와 같게)
+   · 끄기: FSR1230.off=true */
+var FSR1230={off:false,cap:30,loop:6,T:'카드 출고지 따라감',I:'카드 입고분 이음',C:'id,platform,order_no,recv,status,cancelled,logs,raw_line,date_str,size,qty,name,src,inbound_item_id',fin:{},said:0,last:null};
+function fsrNz(s){ return String(s==null?'':s).split(' ').filter(Boolean).join(' '); }
+function fsrIs(k){ return fsrNz(k).split(' ').join('')==='출고지'; }
+function fsrHist(o){   /* 마지막으로 보낸 뒤의 출고지 기록: id=카드 · v=그동안 시트에 있던 글 · n=바뀐 수 · to=카드가 마지막으로 따라간 글 · f=따라간 때들 · it=이미 이어 본 입고 줄 */
+  var R=null; (Array.isArray(o&&o.logs)?o.logs:[]).forEach(function(g){ if(!g)return; if(g.t==='직배송방으로 보냄'&&g.dlv_id){ R={id:String(g.dlv_id),v:[],n:0,to:null,look:false,hand:false,f:[],it:[]}; return; } if(!R)return;
+    var put=function(b,a,h){ b=fsrNz(b); a=fsrNz(a); if(b===a)return; R.v.push(b,a); R.n++; R.to=null; R.look=false; R.hand=h; };
+    if(g.t==='시트 변경')(Array.isArray(g.diff)?g.diff:[]).forEach(function(d){ if(d&&fsrIs(d.k))put(d.b,d.a,false); });
+    else if(g.t==='칸 고침')(Array.isArray(g.cells)?g.cells:[]).forEach(function(c){ if(c&&fsrIs(c.k))put(c.from,c.to,true); });
+    else if(g.t===FSR1230.T){ R.to=fsrNz(g.to); R.look=!!g.look; R.f.push(Date.parse(g.at)||0); }
+    else if(g.t===FSR1230.I&&g.item_id!=null)R.it.push(String(g.item_id)); });
+  return R; }
+function fsrOnly(o){   /* 주문방 「⚠ 직배송방 카드 확인 필요」를 안 띄울 줄: 확인 안 한 변경이 출고지뿐이고 카드가 이미 따라감 */
+  try{ var h=fsrHist(o); if(!h||h.to==null||h.look||h.to!==fsrNz(o.src))return false; var L=o.logs, ACK=['직배송방으로 보냄','시트 변경 확인','시트 변경 되돌림','시트에서 사라짐 확인','시트에서 사라짐 → 취소'];
+    for(var i=L.length-1;i>=0;i--){ var g=L[i]; if(!g)continue; if(ACK.indexOf(g.t)>=0)break; if(g.t==='시트에서 사라짐')return false; if(g.t!=='시트 변경')continue; var D=Array.isArray(g.diff)?g.diff:[]; if(!D.length||D.some(function(d){ return d&&jhDiffKeyImp(d.k)&&fsrNz(d.b)!==''&&!fsrIs(d.k); }))return false; }
+    return true; }catch(e){ return false; } }
+function fsrNote(note,v,w,hand,odd){   /* 카드 메모: 출고지만 적힌 전 표시 줄은 이번 줄로 갈음(여러 번 바뀌어도 한 줄) · 빈칸이 채워진 것은 메모에 안 적음(10/29 「빈칸→값은 변동 아님」) */
+  var NL=String.fromCharCode(10), L=String(note||'')?String(note).split(NL):[];
+  L=L.filter(function(s){ if(s.indexOf('⚠ 시트 변경됨 ')!==0&&s.indexOf('⚠ 주문방에서 바뀜 ')!==0)return true; var i=s.indexOf(' — 출고지: '); if(i<0)return true; var b=s.slice(i+3), p=b.lastIndexOf(' ('); if(p>=0)b=b.slice(0,p); return b.indexOf(' · ')>=0; });
+  if(v!==''||odd)L.push('⚠ '+(hand?'주문방에서 바뀜 ':'시트 변경됨 ')+kstMDHMof(new Date().toISOString())+' — 출고지: '+(v||'(빈칸)')+' → '+w+(odd?' (카드 출고지도 바꿈, 재고 연결 확인 필요)':' (카드 출고지도 바꿈)'));
+  return L.join(NL); }
+async function fsrLog(c,txt){ var who=(me&&me.name)||'?', nm=c.recv||c.trade_client||''; try{ await sb.from('delivery_logs').insert({room_id:c.room_id,date_str:getTodayISO(),text:who+'님이 '+txt+' ('+nm+') [#'+String(c.id).slice(0,8)+']',user_name:who}); }catch(e){ console.error('FSR1230 기록',e); } try{ logAudit('직배송 '+txt.split(' — ')[0],nm+' '+(c.spec||c.tire||'')+' · '+(txt.split(' — ')[1]||'')); }catch(e){} }
+async function fsrCard(c){ var r=await sb.from('deliveries').select('*').eq('id',c.id).maybeSingle(); if(r&&r.error)throw new Error(r.error.message); var d=r&&r.data; return (d&&!d.done&&!d.cancelled&&!d.confirmed)?d:null; }
+function fsrSame(c,d){ ['src_kind','src_product_id','src_item_id','src_dot','src_qty','src_label','stock_done','links'].forEach(function(k){ c[k]=d[k]; }); }
+async function fsrOff(c,it){   /* 취소된 입고 줄에 이어진 카드: 연결을 풂 — 거래처 양식 카드를 고칠 때(TAL1202)와 같은 순서 */
+  var d=await fsrCard(c); if(!d||d.src_kind!=='inbound'||String(d.src_item_id)!==String(it.id)||d.src_label===DLV_ALREADY_TAG)return false;
+  await _stkSerial(function(){ return _dlvStkRestoreRowCore(d); }); d.stock_done=false;
+  var u=await sb.from('deliveries').update({src_kind:null,src_product_id:null,src_item_id:null,src_dot:null,src_qty:null,src_label:null,stock_done:false}).eq('id',d.id).eq('src_item_id',it.id).select('id'); if(u&&u.error)throw new Error(u.error.message); if(!(u&&u.data&&u.data.length))return false;
+  d.src_kind=null; d.src_product_id=null; d.src_item_id=null; d.src_dot=null; d.src_qty=null; d.src_label=null; await dlvLinkSetMain(d,null); talCacheSync(d); fsrSame(c,d); return true; }
+async function fsrOn(c,it,o){   /* 연결이 없는 카드 → 그 주문의 입고 줄에 이음(omSend와 같은 몫 · 이미 다 나간 줄이면 안 이음) */
+  var sg=null; try{ sg=jhInbSegs(o)[0]; }catch(e){} var q=(sg&&parseInt(sg.qty,10))||parseInt(o.qty,10)||1; if(q>(parseInt(it.qty,10)||0)-(parseInt(it.cancel_qty,10)||0)-(parseInt(it.out_qty,10)||0))return 0;
+  var d=await fsrCard(c); if(!d||dlvLinked(d))return 0; await _stkSerial(function(){ return _talApply(d,it,q,'시트에 나중에 적은 출고지 — 자동',true); }); fsrSame(c,d); return q; }
+async function fsrRun(rows,force){ var R={ok:{},src:0,off:0,on:0,bad:0,over:0}; if(FSR1230.off)return R; var C=[], by={}, its={}, who=(me&&me.name)||'?', x, c, i;
+  (rows||[]).forEach(function(o){ if(!o||o.status!=='sent'||o.cancelled)return; var h=fsrHist(o), w=fsrNz(o.src); if(!h||!h.n||!w)return; var P=jhSrcParse(o.src); if(P.cancel||P.nostock)return; var k=h.n+'|'+w+'|'+(o.inbound_item_id||''); var fn=FSR1230.fin[o.id]; if(!force&&fn&&fn.k===k){ if(fn.ok)R.ok[o.id]=true; return; } C.push({o:o,h:h,w:w,k:k,P:P.parts||[],cs:[]}); });
+  if(!C.length)return R;
+  var uniq=function(a){ return a.filter(function(v,n){ return v&&a.indexOf(v)===n; }); };
+  var read=async function(ids){ for(var n=0;n<ids.length;n+=40){ var p=ids.slice(n,n+40).join(','), q=await sb.from('deliveries').select('id,origin_id,date_str,room_id,recv,trade_client,tire,spec,qty,src,note,done,confirmed,cancelled,src_kind,src_product_id,src_item_id,src_dot,src_qty,src_label,stock_done,links').or('id.in.('+p+'),origin_id.in.('+p+')'); if(q&&q.error)throw new Error(q.error.message); ((q&&q.data)||[]).forEach(function(d){ by[d.id]=d; }); } };
+  await read(uniq(C.map(function(z){ return z.h.id; }))); await read(uniq(C.map(function(z){ var d=by[z.h.id]; return (d&&d.origin_id&&d.origin_id!==d.id&&!by[d.origin_id])?String(d.origin_id):null; })));
+  C.forEach(function(z){ var d=by[z.h.id]; if(!d)return; var root=String(d.origin_id||d.id), L=Object.keys(by).map(function(k){ return by[k]; }).filter(function(y){ return !y.cancelled&&(String(y.id)===root||String(y.origin_id||'')===root); }), mx=L.reduce(function(m,y){ return String(y.date_str||'')>m?String(y.date_str):m; },''); z.cs=L.filter(function(y){ return String(y.date_str||'')===mx&&!y.done&&!y.confirmed; }); });   /* 이월 사슬의 옛 날짜 장은 그날 기록이라 그대로 */
+  var iid=[]; C.forEach(function(z){ z.cs.forEach(function(y){ if(y.src_kind==='inbound'&&y.src_item_id)iid.push(String(y.src_item_id)); }); if(z.cs.length&&z.o.inbound_item_id)iid.push(String(z.o.inbound_item_id)); }); iid=uniq(iid);
+  for(i=0;i<iid.length;i+=80){ var qi=await sb.from('items').select('id,src,model,spec,qty,cancel_qty,out_qty,cancelled,is_return').in('id',iid.slice(i,i+80)); if(qi&&qi.error)throw new Error(qi.error.message); ((qi&&qi.data)||[]).forEach(function(t){ its[t.id]=t; }); }
+  var T=[], day=Date.now()-86400000; C.forEach(function(z){ z.cs.forEach(function(y){ var v=fsrNz(y.src); if(v===z.w)return; if(z.h.to===z.w||(v&&z.h.v.indexOf(v)<0)||z.h.f.filter(function(t){ return t>day; }).length>=FSR1230.loop){ z.hold=true; return; } T.push([z,y,v]); }); });
+  if(T.length>FSR1230.cap&&!force){ R.over=T.length; if(FSR1230.said!==T.length){ FSR1230.said=T.length; if(typeof stkToast==='function')stkToast('⚠ 시트 출고지가 한꺼번에 '+T.length+'장 바뀌어 직배송 카드는 그대로 뒀어요 — 시트를 확인해 주세요'); try{ logAudit('직배송 출고지 따라가기 멈춤','한 번에 '+T.length+'장(한도 '+FSR1230.cap+') — 카드는 그대로'); }catch(e){} } return R; }
+  for(i=0;i<T.length;i++){ x=T[i][0]; c=T[i][1]; var v=T[i][2]; try{
+      var all=function(k){ return x.P.length>0&&x.P.every(function(p){ return p.kind===k; }); }, st=all('stock'), sp=all('supplier');   /* 재고 연결이 새 출고지와 안 맞는 카드: 거래처인데 창고 재고에 연결 · 창고인데 살아 있는 입고 줄에 연결 */
+      var odd=dlvLinks(c).some(function(k){ return k.kind==='inbound'?!!(st&&its[k.item_id]&&!its[k.item_id].cancelled):sp; });
+      var up={src:x.o.src}, nt=fsrNote(c.note,v,x.w,x.h.hand,odd); if(nt!==String(c.note||''))up.note=nt;
+      var q1=sb.from('deliveries').update(up).eq('id',c.id).not('done','is',true).not('cancelled','is',true); q1=(c.src==null)?q1.is('src',null):q1.eq('src',c.src); var u=await q1.select('id'); if(u&&u.error)throw new Error(u.error.message);
+      if(!(u&&u.data&&u.data.length)){ var z2=await sb.from('deliveries').select('src').eq('id',c.id).maybeSingle(); if(z2&&z2.data&&fsrNz(z2.data.src)===x.w)c.src=z2.data.src; else x.hold=true; continue; }   /* 그 사이 다른 화면이 먼저 바꿨거나 완료됨 */
+      c.src=x.o.src; if(up.note!=null)c.note=up.note; R.src++; (x.did=x.did||[]).push({id:c.id,v:v,odd:odd}); try{ var y0=(deliveriesCache||[]).filter(function(y){ return y.id===c.id; })[0]; if(y0){ y0.src=c.src; y0.note=c.note; } }catch(e){}
+      await fsrLog(c,'시트 출고지 따라감(자동) — '+(v||'(빈칸)')+' → '+x.w); }
+    catch(e){ R.bad++; x.hold=true; x.err=true; console.error('FSR1230 카드 출고지',e); } }
+  for(i=0;i<C.length;i++){ x=C[i]; if(!x.did)continue; var e1={t:FSR1230.T,by:who,auto:true,at:new Date().toISOString(),from:x.did[0].v,to:x.w,dlv_id:x.did[0].id,txt:(x.did[0].v||'(빈칸)')+' → '+x.w}; if(x.did.some(function(d){ return d.odd; }))e1.look=1; if(await jhOrdWrite(x.o,[e1],{},null,null,{quiet:true})!==true)console.error('FSR1230 주문 줄 기록 못 함'); }
+  for(i=0;i<C.length;i++){ x=C[i]; for(var j=0;j<x.cs.length;j++){ c=x.cs[j]; if(fsrNz(c.src)!==x.w)continue; try{
+        var m=(c.src_kind==='inbound'&&c.src_item_id&&c.src_label!==DLV_ALREADY_TAG)?its[c.src_item_id]:null; if(m&&m.cancelled&&await fsrOff(c,m)){ R.off++; await fsrLog(c,'입고분 연결 풂(자동) — 취소된 입고 줄 '+fsrNz(m.src+' '+m.spec)+' ×'+m.qty); }
+        var n2=x.o.inbound_item_id?its[x.o.inbound_item_id]:null, q2=0; if(n2&&!n2.cancelled&&!n2.is_return&&!dlvLinked(c)&&x.h.it.indexOf(String(n2.id))<0)q2=await fsrOn(c,n2,x.o);
+        if(q2){ R.on++; await fsrLog(c,'입고분 연결(자동) — '+fsrNz(n2.src+' '+(n2.model||'')+' '+(n2.spec||''))+' ×'+q2+' · 시트에 나중에 적은 출고지'); if(await jhOrdWrite(x.o,[{t:FSR1230.I,by:who,auto:true,at:new Date().toISOString(),item_id:n2.id,dlv_id:c.id,txt:fsrNz(n2.src+' '+(n2.spec||''))+' ×'+q2}],{},null,null,{quiet:true})!==true)console.error('FSR1230 주문 줄 기록 못 함'); } }
+      catch(e){ R.bad++; x.err=true; console.error('FSR1230 카드 입고분',e); } } }
+  C.forEach(function(z){ if(z.cs.length&&!z.hold&&z.cs.every(function(y){ return fsrNz(y.src)===z.w; }))R.ok[z.o.id]=true; if(!z.err)FSR1230.fin[z.o.id]={k:z.k,ok:!!R.ok[z.o.id]}; });
+  if(typeof stkToast==='function'){ if(R.bad)stkToast('⚠ 직배송 카드 '+R.bad+'장은 시트 출고지를 못 따라감 — 다음 최신화 때 다시 해요'); else if(R.src)stkToast('직배송 카드 '+R.src+'장의 출고지도 같이 바꿨어요'); }
+  if(R.src){ try{ var ae=document.activeElement, se=document.getElementById('orders-screen'); if(window.SPDR&&SPDR.on)SPDR.later('om'); else if(typeof omRender==='function'&&se&&se.offsetParent!==null&&!(ae&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)))omRender(); }catch(e){} }   /* 주문 줄의 「⚠ 카드 확인 필요」를 바로 거둠 */
+  FSR1230.last={at:Date.now(),n:C.length,src:R.src,off:R.off,on:R.on,bad:R.bad}; return R; }
+async function fsrRow(id){ var r=await sb.from('jonghap_orders').select(FSR1230.C).eq('id',id).maybeSingle(); if(r&&r.error)throw new Error(r.error.message); return (r&&r.data)?await fsrRun([r.data],true):{ok:{}}; }   /* 한 줄만 바로(되돌리기 · 칸 고침) */
+/* ▲FSR1230 */
 /* ② 보낸 줄이 바뀌면 카드 메모에 표시 */
-async function jhCardFlagAfterSync(t0){ var since=jhAddDay(getTodayISO(),-14); var r=await sb.from('jonghap_orders').select('id,platform,order_no,recv,status,logs,raw_line,date_str,size,qty,name').eq('status','sent').gte('date_str',since).or('cancelled.is.null,cancelled.eq.false'); var hit=(r.data||[]).filter(function(o){ return (o.logs||[]).some(function(g){ return g&&g.t==='시트 변경'&&String(g.at||'')>=t0; }); }); if(!hit.length)return 0; var n=0;
-  for(var i=0;i<hit.length;i++){ var o=hit[i]; var g=(o.logs||[]).filter(function(x){ return x&&x.t==='시트 변경'&&String(x.at||'')>=t0; }).pop(); var diff=(g&&g.diff||[]).filter(function(d){ return d&&jhDiffKeyImp(d.k); }).slice(0,4).map(function(d){ return d.k+': '+(d.b||'(빈칸)')+' → '+(d.a||'(빈칸)'); }).join(' · '); if(!diff)continue;   /* (11/6 호준님) 돈 칸(원가·택배비 …)은 카드 메모에 안 씀 — 돈만 바뀌었으면 표시 자체를 안 씀 */ var keys=[]; try{ keys=[omKey(o),omKeyOld(o)].filter(Boolean); }catch(e){} if(!keys.length)continue; var cq=await sb.from('deliveries').select('id,note,done,cancelled').in('raw_line',keys); (cq.data||[]).forEach(function(c){ if(c.cancelled)return; var mark='⚠ 시트 변경됨 '+kstMDHMof(new Date().toISOString())+' — '+diff+' (카드 확인 필요)'; var note=String(c.note||''); if(note.indexOf(mark)>=0)return; sb.from('deliveries').update({note:(note?note+'\n':'')+mark}).eq('id',c.id).then(function(){},function(){}); n++; }); }
+async function jhCardFlagAfterSync(t0){ var since=jhAddDay(getTodayISO(),-14); var r=await sb.from('jonghap_orders').select(FSR1230.C).eq('status','sent').gte('date_str',since).or('cancelled.is.null,cancelled.eq.false'); var _fw={}; try{ _fw=(await fsrRun(r.data||[])).ok; }catch(e){ console.error('FSR1230 출고지 따라가기',e); } var hit=(r.data||[]).filter(function(o){ return (o.logs||[]).some(function(g){ return g&&g.t==='시트 변경'&&String(g.at||'')>=t0; }); }); if(!hit.length)return 0; var n=0;
+  for(var i=0;i<hit.length;i++){ var o=hit[i]; var g=(o.logs||[]).filter(function(x){ return x&&x.t==='시트 변경'&&String(x.at||'')>=t0; }).pop(); var diff=(g&&g.diff||[]).filter(function(d){ return d&&jhDiffKeyImp(d.k)&&!(_fw[o.id]&&fsrIs(d.k)); /* FSR1230 따라간 출고지는 「카드 확인 필요」에서 뺌 */ }).slice(0,4).map(function(d){ return d.k+': '+(d.b||'(빈칸)')+' → '+(d.a||'(빈칸)'); }).join(' · '); if(!diff)continue;   /* (11/6 호준님) 돈 칸(원가·택배비 …)은 카드 메모에 안 씀 — 돈만 바뀌었으면 표시 자체를 안 씀 */ var keys=[]; try{ keys=[omKey(o),omKeyOld(o)].filter(Boolean); }catch(e){} if(!keys.length)continue; var cq=await sb.from('deliveries').select('id,note,done,cancelled').in('raw_line',keys); (cq.data||[]).forEach(function(c){ if(c.cancelled)return; var mark='⚠ 시트 변경됨 '+kstMDHMof(new Date().toISOString())+' — '+diff+' (카드 확인 필요)'; var note=String(c.note||''); if(note.indexOf(mark)>=0)return; sb.from('deliveries').update({note:(note?note+'\n':'')+mark}).eq('id',c.id).then(function(){},function(){}); n++; }); }
   if(n&&typeof stkToast==='function')stkToast('⚠ 직배송방에 보낸 줄 '+hit.length+'건이 시트에서 바뀜 — 카드 메모에 표시했어요'); return n; }
-(function(){ if(window._jhCardFlagTxt||typeof otLinkTxt!=='function')return; window._jhCardFlagTxt=true; var _lt=otLinkTxt; otLinkTxt=function(o,short){ var h=_lt.apply(this,arguments); try{ if(o&&o.status==='sent'&&typeof omChgLog==='function'&&omChgLog(o))h+=' <span class="ot-lk me" style="color:#b45309" title="직배송방에 보낸 뒤 시트가 바뀜 — 카드는 자동으로 안 고침, 카드 메모의 ⚠ 참고"><i></i>⚠ 직배송방 카드 확인 필요</span>'; }catch(e){} return h; }; })();
+(function(){ if(window._jhCardFlagTxt||typeof otLinkTxt!=='function')return; window._jhCardFlagTxt=true; var _lt=otLinkTxt; otLinkTxt=function(o,short){ var h=_lt.apply(this,arguments); try{ if(o&&o.status==='sent'&&typeof omChgLog==='function'&&omChgLog(o)&&!fsrOnly(o))h+=' <span class="ot-lk me" style="color:#b45309" title="직배송방에 보낸 뒤 시트가 바뀜 — 출고지는 카드도 따라 바뀌고 다른 칸은 카드를 안 고침, 카드 메모의 ⚠ 참고"><i></i>⚠ 직배송방 카드 확인 필요</span>'; }catch(e){} return h; }; })();
 /* ③ 접힌 줄: 엑셀 복사(누구나) · 되살리기(대표만) */
 function jhFoldedCopy(){ var F=OM.folded||[]; if(!F.length){ alert('접힌 줄이 없어요'); return; } var lines=F.map(function(o){ var rc=Array.isArray(o.raw_cols)&&o.raw_cols.length?o.raw_cols.map(function(x){return String(x==null?'':x);}).join('\t'):String(o.raw_line||''); return (o.platform||'')+'\t'+(jhFoldReason(o)||'')+'\t'+rc; }); var t='판매처\t접힌 이유\t시트 원문(칸 그대로)\n'+lines.join('\n'); try{ navigator.clipboard.writeText(t); if(typeof stkToast==='function')stkToast('📋 접힌 줄 '+F.length+'건을 엑셀 형식으로 복사했어요 — 시트에 붙여 넣으면 칸이 맞아요'); }catch(e){ prompt('복사해 주세요',t); } }
 (function(){ if(window._jhFoldWrapped)return; window._jhFoldWrapped=true; if(typeof otFolded==='function'){ var _of=otFolded; otFolded=function(){ var h=_of.apply(this,arguments); try{ if(h&&(OM.folded||[]).length)h=h.replace('</summary>','</summary><div style="margin:4px 0"><button class="dact" onclick="event.stopPropagation();jhFoldedCopy()">📋 접힌 줄 엑셀 복사 ('+(OM.folded||[]).length+')</button>'+(me&&me.name===ADMIN_NAME?'':' <span style="color:#94a3b8;font-size:11px">되살리기는 대표만</span>')+'</div>'); }catch(e){} return h; }; } if(typeof omRestoreRow==='function'){ var _rr=omRestoreRow; omRestoreRow=async function(id){ if(!me||me.name!==ADMIN_NAME){ alert('접힌 줄 되살리기는 대표만 할 수 있어요 — 필요하면 [📋 접힌 줄 엑셀 복사]로 내용을 가져가세요'); return; } return _rr.apply(this,arguments); }; } })();
@@ -28214,7 +28291,7 @@ function pnBuild(ab,mark,brand,pat,size,ply,yy,qty){   /* 54칸 넘으면 차례
 function pnCodeOf(pat){ var t=String(pat||''); var pm=t.match(/\(([A-Za-z]{1,4}\d{1,4}[A-Za-z0-9+]*)\)\s*$/)||t.match(/\(([A-Za-z]{1,4}\d{1,4}[A-Za-z0-9+]*)\)/); if(pm)return pm[1].toUpperCase();
   var ws=t.split(/\s+/).filter(function(w){ return /^[A-Za-z]{1,4}\d{1,4}[A-Za-z0-9+]*$/.test(w)&&!(typeof _DLV_CARS!=='undefined'&&_DLV_CARS.test(w.toUpperCase())); }); return ws.length?ws[ws.length-1].toUpperCase():''; }
 function pnSize(tire,spec){ var bt=_dlvFindSize(tire); var raw=bt?tire.slice(bt.st,bt.en):''; if(!raw){ var bs=_dlvFindSize(spec); if(bs)raw=spec.slice(bs.st,bs.en); } if(!raw)return ''; var t3=(typeof stkParseSize==='function')?stkParseSize(raw):null; return (t3&&t3[0]>=100)?(t3[0]+' '+t3[1]+' '+t3[2]):raw.replace(/[\/Rr]/g,' ').replace(/\s+/g,' ').trim(); }
-function pnYear(c,brand,tire,spec){ var ys=String(brand+' '+tire+' '+spec); var my=c.dot_year_set?(c.dot_year?[null,String(c.dot_year)]:null):(ys.match(/20(\d{2})/)||ys.match(/(\d{2})\s*년/)); return my?my[1]+'년':''; }
+function pnYear(c,brand,tire,spec){ var ys=String(brand+' '+tire+' '+spec); var my=c.dot_year_set?(c.dot_year?[null,String(c.dot_year)]:null):yrdM(c,ys); return my?my[1]+'년':''; }   /* YRD1230 품번·사이즈 숫자는 연도로 안 봄 */
 function pnBrandFix(brand,pat){ if(!brand)return ''; return new RegExp('^'+brand.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'i').test(pat)?'':brand; }   /* 패턴이 브랜드로 시작하면 브랜드 생략 */
 function dlvPingName(c){
   var tire=String(c.tire||'').replace(/\s+/g,' ').trim(), spec=String(c.spec||'').replace(/\s+/g,' ').trim(), brand=String(c.brand||'').trim();
@@ -30893,7 +30970,7 @@ function lzMore(k){ LZ[k]=lzSig(k); if(k==='om')omDrawBody(); else pmDrawBody();
 })();
 /* ▲AUK1202 */
 /* ▼VER1202 (12/2 호준님 "전부 다 테스트에") 지금 화면이 어느 판인지 방 목록 맨 아래에 보이고, 켜 둔 화면보다 새 판이 사이트에 올라오면 알려 줌(10분마다 + 화면으로 돌아올 때 · 파일 머리 정보만 물음) */
-var TG_BUILD='2026-12-30 NGX1229+ATO1229d+PIT1229+SDT1228+OMN1229+WTR1230+JDR1230+OFW1230c+PTF1230+SLK1230';
+var TG_BUILD='2026-12-30 NGX1229+ATO1229d+PIT1229+SDT1228+OMN1229+WTR1230+JDR1230+OFW1230c+PTF1230+SLK1230+YRD1230+FSR1230';
 (function(){ if(window._verOn)return; window._verOn=1; var V={base:null,newer:false,busy:false,err:''}; window.TG_VER=V;
   var sigOf=async function(){ if(!/^https?:$/.test(location.protocol))return null; var r=await fetch(location.pathname+'?_v='+Date.now(),{method:'HEAD',cache:'no-store'}); if(!r||!r.ok)throw new Error('사이트 응답 '+(r?r.status:'없음'));
     var e=String(r.headers.get('etag')||''); if(e.slice(0,2)==='W/')e=e.slice(2); return e||null; };   /* (12/16 VSG1216) 내용 지문만 봄 — 「고친 때」·「길이」는 사이트가 내용은 그대로인데도 바꿔서 헛알림이 떴음(12/16 10시대 32번) · 3분 확인(jhVersionCheck)과 같은 기준 */
@@ -40803,7 +40880,9 @@ async function dlbFromTab(){ if(!dlbOk()||!dlbTabOk())return; if(!me){ alert('�
   if(!cs.length){ alert('이 탭에 스티커를 뽑을 카드가 없어요 (완료·취소한 카드는 빠져요)'); return; }
   var sel=(curDlvTab==='deliv'&&typeof DLV_MULTI!=='undefined'&&DLV_MULTI.on)?Object.keys(DLV_MULTI.sel||{}):[]; if(sel.length&&!cs.some(function(c){ return sel.indexOf(c.id)>=0; }))sel=[];   /* 대기 탭에서 고른 카드만 체크 — 다른 탭 고르기는 무시 */
   var rows=cs.map(function(c,i){ var q=dlbQty(c); return {c:c,no:i+1,chk:sel.length?sel.indexOf(c.id)>=0:true,qty:q,cnt:Math.max(1,Math.min(q||1,DLB.maxCnt))}; });
+  var _yp=yrdLoad(cs);   /* YRD1230 카드를 보낸 뒤 시트에 적은 연식 — 딱지와 같은 때 읽음(따로 안 기다림) */
   try{ var got=await DLB.db.marks(rows.map(function(r){ return r.c.origin_id||r.c.id; })); rows.forEach(function(r){ var rt=r.c.origin_id||r.c.id; DLB.marks[rt]=got[rt]||null; }); }catch(e){ console.error('직배송 스티커 딱지 읽기',e); }
+  await _yp;   /* YRD1230 */
   var tn=dlvIsCarTab(curDlvTab)?dlvCarName(dlvTabCar(curDlvTab)):'대기';
   DLB.open={rows:rows,tab:tn,pc:'',pcName:'',pv:Math.max(0,rows.findIndex(function(r){ return r.chk; }))}; dlbPickShow(); }
 function dlbCss(){ if(document.getElementById('dlb-css'))return; var st=document.createElement('style'); st.id='dlb-css';
@@ -42223,6 +42302,34 @@ dlbDraw=function(lab,meta,sc){ var st=(!DLT1214.off&&!DLT1214.inDraw&&lab&&lab.s
   x.save(); x.translate(M,y+58); x.scale(sx,1); x.fillText(st,0,0); x.restore();
   dlbMono(x,W,H0); var d=cv0._dlb||{}; cv._dlb=Object.assign({},d,{site:st,sitePt:s,siteSq:sx<1?sx:0}); DLT1214.hit++; return cv; };
 /* ▲DLT1214 */
+/* ▼YRD1230 직배송 스티커 연식 — 카드를 보낸 뒤 시트 출고지에 적은 연식까지 (까닭은 dlvParcelName 앞 YRD1230)
+   · 스티커 창을 열 때 그 카드들의 주문 줄을 한 번에 읽음(읽기만 · 최근 45일 보낸 줄) → 보낸 뒤 출고지가 바뀌었으면 그 연식, 카드에 연식이 없으면 주문 줄 연식(pmYear — 택배방과 같은 차례)
+   · 카드에서 다른 타이어로 고친 것(주문 상품명이 카드 글에 없음)은 주문 줄 연식을 안 씀 · 못 읽으면 카드 글로 만들고 미리보기 밑에 알림
+   · 이름이 길어 「26」으로 줄어든 것도 스티커에서는 「26년」(칸 제한은 경동 송장 것)
+   · 끄기: YRD1230.off=true */
+var YRD1230={off:false,snapOrig:dlbSnap,pvOrig:dlbPv,by:{},err:'',seq:0,days:45,ms:5000,hit:0};
+function yrdLoad(cs){ YRD1230.by={}; YRD1230.err=''; var sq=++YRD1230.seq, ids=[]; if(YRD1230.off)return Promise.resolve();
+  (cs||[]).forEach(function(c){ if(!c||!/^[^ ]+(주문|번호없음) /.test(String(c.raw_line||'')))return; [c.id,c.origin_id].forEach(function(x){ if(x&&ids.indexOf(x)<0)ids.push(x); }); });
+  if(!ids.length)return Promise.resolve();
+  var d0=new Date(Date.now()-YRD1230.days*86400000).toISOString().slice(0,10);
+  var job=(async function(){ var by={}; for(var i=0;i<ids.length;i+=40){
+      var r=await sb.from('jonghap_orders').select('id,src,use_note,brand,name,code,cancelled,logs').gte('date_str',d0).eq('status','sent').or(ids.slice(i,i+40).map(function(x){ return 'logs.cs.'+JSON.stringify(JSON.stringify([{dlv_id:x}])); }).join(',')).limit(200);
+      if(r&&r.error)throw new Error(r.error.message);
+      ((r&&r.data)||[]).forEach(function(o){ if(o.cancelled)return; var lg=Array.isArray(o.logs)?o.logs:[]; for(var k=lg.length-1;k>=0;k--){ if(lg[k]&&lg[k].t==='직배송방으로 보냄'){ if(lg[k].dlv_id)by[lg[k].dlv_id]=o; break; } } }); }
+    return by; })();
+  var cap=new Promise(function(res,rej){ setTimeout(function(){ rej(new Error('답이 늦음')); },YRD1230.ms); });
+  return Promise.race([job,cap]).then(function(by){ if(sq===YRD1230.seq)YRD1230.by=by; },function(e){ if(sq===YRD1230.seq)YRD1230.err='시트에 적은 연식을 못 읽음 — 카드에 적힌 것만 넣음'; console.error('YRD1230 주문 줄 연식 읽기',e); }); }
+function yrdLate(c){ var o=c&&(YRD1230.by[c.id]||YRD1230.by[c.origin_id]); if(!o||c.dot_year_set||typeof pmYear!=='function')return '';
+  if(dlbOneLine(c.tire).indexOf(dlbOneLine(o.name))<0)return '';
+  var os=dlbOneLine(o.src), y=(os!==dlbOneLine(c.src))?yrdIn(os):''; if(y)return y;
+  return yrdM(c,[c.brand,c.tire,c.spec].join(' '))?'':pmYear(Object.assign({},o,{src:yrdNoDate(o.src)})); }
+dlbSnap=function(c,no){ if(YRD1230.off||!c)return YRD1230.snapOrig.apply(this,arguments); var c2=c;
+  try{ var y=yrdLate(c); if(y){ c2=Object.assign({},c,{dot_year:y,dot_year_set:true}); YRD1230.hit++; } }catch(e){ console.error('YRD1230 스티커 연식',e); }
+  var s=YRD1230.snapOrig.call(this,c2,no);
+  try{ var q=dlbOneLine(c.qty), cy=String(getTodayISO()).slice(2,4), tail=' '+q+' '+cy; if(s&&s.pn&&q&&s.pn.slice(-tail.length)===tail)s.pn+='년'; }catch(e){ console.error('YRD1230 「년」 붙이기',e); }
+  return s; };
+dlbPv=function(){ var r=YRD1230.pvOrig.apply(this,arguments); try{ var cap=document.getElementById('dlb-pvc'); if(cap&&YRD1230.err&&!YRD1230.off)cap.textContent=cap.textContent+' · ⚠ '+YRD1230.err; }catch(e){ console.error('YRD1230 미리보기 알림',e); } return r; };
+/* ▲YRD1230 */
 /* ▼RTL1215 (12/15 호준님 「검색하는 거 이름으로 검색되고 있는 건지 플랫폼으로 검색되고 있는 건지 · 검색 관련해서는 아주 사소한 것도 자유롭게 검색 가능하게 하라고 했을 텐데」 → 「정본에 적용을 바로 해야 하는데 확인 한 번 더 해 보고」)
    반품교환방 [🔗 반품 줄 찾아 연결] 창의 결과 줄 — 찾기는 원래도 줄의 모든 칸을 공통 규칙(tgSearchHit)으로 봤음. 그런데 결과 줄이 「받는 분」 칸만 보여 줘서
    시트에서 온 줄(받는 분 칸이 비고 이름·주소·전화가 주소 칸에 한꺼번에 — 12/15 정본 366줄 중 318줄)은 이름이 안 보였고, 왜 그 줄이 나왔는지 알 수 없었음
