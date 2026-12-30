@@ -7755,7 +7755,7 @@ async function dlvPickOpen(id,mode){
   dlvPickCardId=id; rsvPickCtx='dlv'; window._dlvPickAdd=(mode==='add')&&dlvLinked(c);   /* (11/7) 더 연결 */
   var sp=(c.spec||c.tire||'');
   var open=function(){_rsvPickShow({tire_spec:sp,pick_hint:[c.tire,c.spec].filter(Boolean).join(' ')}); rsvPickCtx='dlv';};
-  if(typeof stkLoad==='function'){Promise.resolve(stkLoad()).then(open);}else open();
+  if(typeof stkLoad==='function')return Promise.resolve(stkLoad()).then(open); /*SLK1230 창이 뜰 때까지 기다림*/ open();
 }
 async function dlvStkRestoreRow(row,mark){ return await _stkSerial(async function(){ try{ await _dlvExtraRestore(row,mark); }catch(e){ console.error('추가 연결 복구',e); } return await _dlvStkRestoreRowCore(row,mark); }); }   /* (11/7) 추가 연결(links)도 복구 */
 var DLV_ALREADY_TAG='이미 차감됨(연결만)';   // 🧪 목업6: 재고표에서 이미 뺀 재고를 연결만 한 표시 — 해제해도 재고를 되돌리지 않음
@@ -7810,7 +7810,7 @@ function dlvLinkQty(c){ return dlvLinks(c).reduce(function(s,k){ return s+(parse
 function dlvLinked(c){ return dlvLinks(c).length>0; }
 function dlvLinkTxt(k,c){ try{ if(typeof rsvTireDetail==='function')return rsvTireDetail(k.kind,k.pid,k.item_id,k.dot||'',(k.spec||c.spec||c.tire||''),true,(k.already?DLV_ALREADY_TAG:'')); }catch(e){} return k.spec||''; }
 function dlvStkBox(c){ var ks=dlvLinks(c), n=parseInt(c.qty,10)||0, can=(!c.cancelled&&!c.done&&dlvEditable()); var rows=ks.map(function(k){ return {txt:esc(dlvLinkTxt(k,c))+' ×'+(parseInt(k.qty,10)||1),sub:(k.stock_done?(k.already?'✅ 이미 뺀 재고(연결만)':'✅ 재고 차감됨'):'⏳ 미차감')+(k.loc?' · '+esc(k.loc):'')+(k.by?' · '+esc(k.by)+' '+stkWhen(k.at):''),swap:k.main?'dlvPickOpen(\''+c.id+'\')':'',rm:k.main?'dlvStkUnlink(\''+c.id+'\')':'dlvStkUnlink(\''+c.id+'\','+k._li+')'}; });
-  return stkLinkBox({have:dlvLinkQty(c),need:n,rows:rows,canEdit:can,pick:'dlvPickOpen(\''+c.id+'\')',more:'dlvPickOpen(\''+c.id+'\',\'add\')'}); }
+  return stkLinkBox({have:dlvLinkQty(c),need:n,rows:rows,canEdit:can,canLink:slkCardCan(c)/*SLK1230*/,pick:'dlvPickOpen(\''+c.id+'\')',more:'dlvPickOpen(\''+c.id+'\',\'add\')'}); }
 function _dlvLinkMemo(c){ return (c.date_str?c.date_str+' · ':'')+(c.recv||c.trade_client||''); }
 async function dlvLinkAdd(c,k,already){ var who=(me&&me.name)||'?'; var _ol=null; try{ _ol=await dlvOrderLineOf(c); }catch(e){ _ol=null; } var loc='';
   if(_ol&&k.kind==='rt'){ loc=await dlvLineStkLink(_ol,c,k.pid,k.dot,k.qty,k.spec,already,true); already=true; }   /* 줄에서 온 카드 = 재고는 줄이 갖음 → 줄에 더 연결, 카드는 연결만 */
@@ -7826,7 +7826,7 @@ async function dlvPickChoose(pid,dot){
   var c=deliveriesCache.find(function(x){return x.id===dlvPickCardId;}); if(!c)return;
   var p=stkP.find(function(x){return x.id===pid;}); if(!p)return;
   var spec=p.br+' '+p.name+' '+p.size+(dot?' '+dot:'')+(p.ply?' '+p.ply:'');
-  var defQty=parseInt(c.qty,10)||1;
+  var defQty=parseInt(c.qty,10)||1; if(window._dlvPickAdd&&dlvLinked(c))defQty=Math.max(defQty-dlvLinkQty(c),1); /*SLK1230 더 연결은 남은 개수만 적어 둠(주문방과 같게)*/
   var qStr=prompt(spec+'\n출고 수량을 입력하세요',defQty); if(qStr==null)return;
   var qty=parseInt(String(qStr).replace(/[^0-9]/g,''),10)||0;
   if(qty<1){alert('수량을 확인하세요');return;}
@@ -8778,7 +8778,7 @@ function dlvSummaryCard(c,idx,list){
     h+='<button class="dact" onclick="event.stopPropagation();dlvUncancel(\''+c.id+'\')">취소 되돌리기</button>';
     h+='<button class="dact copy-btn" onclick="event.stopPropagation();dlvCopy(\''+c.id+'\')">📋 복사</button>';
     h+='<button class="dact" onclick="event.stopPropagation();dlvHistOpen(\''+c.id+'\')" title="이 카드의 모든 기록(누가·언제·무엇을)">🕘 이력</button>';
-  }else if(c.done){
+  }else if(c.done){ if(dlvLinked(c)||slkCardNeed(c))h+=dlvStkBox(c); /*SLK1230 직배송(대기) 탭의 완료 카드와 같게*/
     h+='<button class="dact undo-btn" onclick="event.stopPropagation();dlvToggleDone(\''+c.id+'\')">↩ 완료취소</button>';
     h+='<button class="dact copy-btn" onclick="event.stopPropagation();dlvCopy(\''+c.id+'\')">📋 복사</button>';
     h+='<button class="dact" onclick="event.stopPropagation();dlvHistOpen(\''+c.id+'\')" title="이 카드의 모든 기록(누가·언제·무엇을)">🕘 이력</button>'; if(!c.cancelled)h+=rtBtn('직배송방',c.id,!!rxmOfCard(c));   /* RXD1130 완료한 카드에서도 반품·교환 접수 */
@@ -8834,7 +8834,7 @@ function dlvCardHtml(c,idx,list){
     if(c.addr)h+='<div class="dc-addr">📍 '+dlvZipTag(c)+'<a href="'+dlvMapLink(c.addr)+'" target="_blank" rel="noopener" onclick="event.stopPropagation()">'+esc(c.addr)+'</a></div>';
     if(c.recv||c.tel)h+='<div class="dc-recv"><span class="name">'+esc(c.recv||'')+'</span>'+(c.tel?' · <a class="tel" href="tel:'+dlvTelLink(c.tel)+'" onclick="event.stopPropagation()">'+esc(c.tel)+'</a>':'')+'</div>';
   }
-  if(!c.cancelled&&(!c.done||dlvLinked(c)))h+=dlvStkBox(c);   /* (11/7) 공통 연결 칸 — 연결 전부·누가·언제·[🔗 더 연결] */
+  if(!c.cancelled&&(!c.done||dlvLinked(c)||slkCardNeed(c)))/*SLK1230*/h+=dlvStkBox(c);   /* (11/7) 공통 연결 칸 — 연결 전부·누가·언제·[🔗 더 연결] */
   if(c.raw_line&&/^핑주문 /.test(c.raw_line))h+='<div class="dc-note" style="color:#64748b">🧾 '+esc(c.raw_line)+'</div>';   // 🧪 택배방
   if(dlvNoteShow(c.note))h+='<div class="dc-note">📝 '+esc(dlvNoteShow(c.note))+'</div>';
   if(c.tab==='parcel'){ try{ h+=dlvTimesHtml(c); }catch(_e){} }   /* (10/26) 경동 접수·출력·확인 시각 */
@@ -12592,10 +12592,21 @@ function otDetail(o){ var sid=String(o.id).replace(/'/g,''), L=otLink(o), acts=[
 function stkLinkState(have,need){ have=parseInt(have,10)||0; need=parseInt(need,10)||0; if(!have)return 'none'; if(need&&have<need)return 'short'; if(need&&have>need)return 'over'; return 'full'; }
 var STK_LK_ST={none:['#dc2626','#fee2e2','🔴 재고 미연결'],short:['#a16207','#fef9c3','🟡 재고 모자람'],full:['#15803d','#dcfce7','🟢 재고 연결됨'],over:['#c2410c','#ffedd5','🟠 수량 초과']};
 function stkLinkBadge(have,need,small){ var st=stkLinkState(have,need), S=STK_LK_ST[st]; have=parseInt(have,10)||0; need=parseInt(need,10)||0; return '<span class="stbadge stk-lk-'+st+'" style="background:'+S[1]+';color:'+S[0]+';border:1px solid '+S[0]+'66;font-size:'+(small?'10.5':'11.5')+'px;font-weight:900">'+S[2]+((have||need)?' '+have+'/'+(need||'?'):'')+'</span>'; }
+/* ▼SLK1230 (12/30 호준님 「재고 미연결 눌러도 안되는데??」 → 「정본까지 넣기」) 빨간 「재고 미연결」을 누르면 바로 재고 연결 창 — 주문방·택배방·직배송방, 완료된 것까지
+   · 전엔 글 딱지라 눌러도 아무 일이 없었고, 완료된 줄·카드는 택배방·직배송방에 연결 단추도 없었음
+   · 여는 함수는 있던 것 그대로(omPickOpen · dlvPickOpen — 권한·보낸 줄·자정 검사 그대로). 완료된 것에는 [재고 연결]·[더 연결]만 — 해제·바꿔 연결은 전처럼 안 보임
+   · 누르면 바로 「재고 읽는 중」 · 폰은 연결 창이 상세 화면 뒤에 숨던 것 · [창고 미연결]이 그 탭에 안 보이면 미연결 모아보기 = 아래쪽 SLK1230 덩어리(slkInstall) */
+function slkTag(have,need,small,act){ var h=stkLinkBadge(have,need,small); return act?('<span class="slk-go" role="button" style="cursor:pointer" title="누르면 재고 연결 창이 열려요" onclick="event.stopPropagation();'+act+'">'+h+'</span>'):h; }
+function slkRowOk(o){ try{ return !!(o&&!o.cancelled&&jhNoLink(o)); }catch(e){ return false; } }   /* 「재고연결 안 됨」 칩과 같은 기준 — 예약이 재고를 맡은 줄·거래처 몫은 아님 */
+function slkRowTag(o){ var t='🔗 재고 미연결'; if(!slkRowOk(o))return t; var id=String(o.id).split("'").join(''); return '<span class="slk-go" role="button" style="cursor:pointer;text-decoration:underline;text-underline-offset:2px" title="누르면 재고 연결 창이 열려요" onclick="event.stopPropagation();omPickOpen(&#39;'+id+'&#39;)">'+t+'</span>'; }   /* 목록 줄의 빨간 글 */
+function slkCardNeed(c){ try{ return !!(c&&!c.cancelled&&c.done&&(dlvNeedLink(c)||(dlvLinked(c)&&stkLinkState(dlvLinkQty(c),c.qty)==='short'))); }catch(e){ return false; } }   /* 완료했는데 창고 재고가 안 이어진 카드 — [창고 미연결] 칩과 같은 기준 */
+function slkCardCan(c){ if(!c||c.cancelled)return ''; try{ return (c.done&&(dlvEditable()||dlvPastAdmin()))?'btn':'tag'; }catch(e){ return ''; } }
+function slkCardAct(c){ try{ if(!c||c.cancelled)return ''; if(typeof lnkCardOk==='function'&&lnkCardOk(c))return ''; var st=stkLinkState(dlvLinkQty(c),c.qty); return st==='none'?("dlvPickOpen('"+c.id+"')"):(st==='short'?("dlvPickOpen('"+c.id+"','add')"):''); }catch(e){ return ''; } }   /* 주문 줄에서 이미 뺀 카드는 안 눌림(두 번 빠지지 않게) */
+/* ▲SLK1230 */
 function stkLinkBox(a){ var st=stkLinkState(a.have,a.need), S=STK_LK_ST[st]; var h='<div class="stk-lkbox" style="margin-top:6px;background:'+S[1]+'80;border:1.3px solid '+S[0]+'66;border-radius:8px;padding:6px 9px;font-size:12px;line-height:1.55;text-align:left">';
-  h+='<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">'+stkLinkBadge(a.have,a.need)+(a.note?'<span style="color:#64748b;font-size:11px">'+a.note+'</span>':'')+'</div>';
+  h+='<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">'+slkTag(a.have,a.need,false,(a.canEdit||a.canLink)?(st==='none'?a.pick:(st==='short'?a.more:'')):'')/*SLK1230*/+(a.note?'<span style="color:#64748b;font-size:11px">'+a.note+'</span>':'')+'</div>';
   (a.rows||[]).forEach(function(r){ h+='<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:3px"><span style="flex:1;min-width:140px"><b style="color:#0f172a">'+r.txt+'</b>'+(r.sub?' <span style="color:#475569;font-size:11px">'+r.sub+'</span>':'')+'</span>'+((a.canEdit&&r.swap)?'<span onclick="event.stopPropagation();'+r.swap+'" style="font-size:10.5px;font-weight:700;color:#1d4ed8;border:1px solid #bfdbfe;background:#fff;border-radius:6px;padding:1px 7px;cursor:pointer">교체</span>':'')+((a.canEdit&&r.rm)?'<span onclick="event.stopPropagation();'+r.rm+'" style="font-size:10.5px;font-weight:700;color:#64748b;border:1px solid #cbd5e1;background:#fff;border-radius:6px;padding:1px 7px;cursor:pointer">해제</span>':'')+'</div>'; });
-  if(a.canEdit){ var b=''; if(st==='none'&&a.pick)b+='<button class="dact" style="background:#dc2626;color:#fff;border-color:#dc2626;font-weight:800" onclick="event.stopPropagation();'+a.pick+'" title="재고표에서 상품·DOT를 골라 연결 (지금 재고에서 뺌 / 이미 뺀 재고면 연결만)">🔗 재고 연결</button>'; if(st!=='none'&&a.more)b+='<button class="dact" style="background:'+(st==='short'?'#ca8a04':'#fff')+';color:'+(st==='short'?'#fff':'#0f766e')+';border-color:'+(st==='short'?'#ca8a04':'#99e3d0')+';font-weight:800" onclick="event.stopPropagation();'+a.more+'" title="지금 연결은 그대로 두고 다른 재고를 추가로 연결">🔗 더 연결</button>'; if(st!=='none'&&a.swapAll)b+='<button class="dact" style="background:#fff;color:#1d4ed8;border-color:#bfdbfe;font-weight:800" onclick="event.stopPropagation();'+a.swapAll+'" title="지금 연결을 전부 풀고(뺀 재고는 되돌림) 새로 연결">🔁 바꿔 연결</button>'; if(st!=='none'&&a.unlinkAll)b+='<button class="dact" onclick="event.stopPropagation();'+a.unlinkAll+'">↩ 전부 해제</button>'; if(b)h+='<div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:5px">'+b+'</div>'; }
+  if(a.canEdit||a.canLink==='btn'){ /*SLK1230*/ var b=''; if(st==='none'&&a.pick)b+='<button class="dact" style="background:#dc2626;color:#fff;border-color:#dc2626;font-weight:800" onclick="event.stopPropagation();'+a.pick+'" title="재고표에서 상품·DOT를 골라 연결 (지금 재고에서 뺌 / 이미 뺀 재고면 연결만)">🔗 재고 연결</button>'; if(st!=='none'&&a.more&&(a.canEdit||st==='short'))b+='<button class="dact" style="background:'+(st==='short'?'#ca8a04':'#fff')+';color:'+(st==='short'?'#fff':'#0f766e')+';border-color:'+(st==='short'?'#ca8a04':'#99e3d0')+';font-weight:800" onclick="event.stopPropagation();'+a.more+'" title="지금 연결은 그대로 두고 다른 재고를 추가로 연결">🔗 더 연결</button>'; if(st!=='none'&&a.swapAll&&a.canEdit)b+='<button class="dact" style="background:#fff;color:#1d4ed8;border-color:#bfdbfe;font-weight:800" onclick="event.stopPropagation();'+a.swapAll+'" title="지금 연결을 전부 풀고(뺀 재고는 되돌림) 새로 연결">🔁 바꿔 연결</button>'; if(st!=='none'&&a.unlinkAll&&a.canEdit)b+='<button class="dact" onclick="event.stopPropagation();'+a.unlinkAll+'">↩ 전부 해제</button>'; if(b)h+='<div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:5px">'+b+'</div>'; }
   return h+'</div>'; }
 function stkOverOk(have,add,need,what){ have=parseInt(have,10)||0; add=parseInt(add,10)||0; need=parseInt(need,10)||0; if(!need||have+add<=need)return true; return confirm('⚠ '+(what||'')+' 수량 '+need+'개를 넘깁니다 — 연결 '+have+' + '+add+' = '+(have+add)+'개\n그래도 연결할까요?'); }
 function stkWhen(at){ if(!at)return ''; return (typeof kstMDHMof==='function')?kstMDHMof(at):String(at).slice(5,16).replace('T',' '); }
@@ -12616,11 +12627,11 @@ function omInbBox(o,canEdit){ var k=omInbBoxOn(o); if(!k)return ''; var sid=Stri
 function omInbLazy(o){ var id=o.inbound_item_id; if(!id||OM_INBX.p[id])return; OM_INBX.p[id]=1; var oid=o.id, ce=(o.status==='wait'||o.status==='sent'); (async function(){ try{ var r=await sb.from('items').select('id,src,model,spec,qty,cancelled,arrived,arrived_at,recv_done,recv_done_at,out_qty,date_str').eq('id',id).maybeSingle(); if(r&&r.error)throw r.error; if(r&&r.data)OM_INBX.m[id]=r.data; }catch(e){ console.error('입고방 줄 읽기 실패',e); } OM_INBX.p[id]=2;   /* 한 번만 — 못 읽었으면 '찾지 못했어요'로 확정, 다시 부르지 않음 */ try{ var el=document.getElementById('inbbox-'+oid); if(el){ var nh=omInbBox(o,ce&&!!el.querySelector('button')); if(nh)el.outerHTML=nh; } }catch(e){} })(); }
 /* ▲INB1111 */
 /* 주문방·택배방 줄의 연결 칸 */
-function omStkBox(o,canEdit){ var ks=omStkLinks(o), n=omStkNeed(o), sid=String(o.id).replace(/'/g,''); var sent=(o.status==='sent');
+function omStkBox(o,canEdit,linkBtn){ /*SLK1230*/ var ks=omStkLinks(o), n=omStkNeed(o), sid=String(o.id).replace(/'/g,''); var sent=(o.status==='sent');
   var _rk=(typeof OM!=='undefined'&&OM.rsvLk)?OM.rsvLk[o.id]:null; if(_rk&&_rk.q>omStkQty(o))return stkLinkBox({have:_rk.q,need:n,rows:_rk.rows,canEdit:false,note:'📅 예약 쪽에서 연결한 재고 — 바꾸기·해제는 예약에서'+(_rk.share>1?' · 이 예약에 주문 줄 '+_rk.share+'개가 묶여 있어 합쳐서 보임':'')});   /* (11/11 IBQ1111) */
  var _ibx=omInbBox(o,canEdit); if(_ibx)return _ibx;   /* (11/11 INB1111) 거래처 출고 줄 */
  var rows=ks.map(function(k){ return {txt:esc((k.spec||'')+' ×'+(k.qty||1)),sub:esc((k.already?'연결만(이미 뺀 재고)':(k.kind==='inbound'?'입고분에서 뺌':'재고에서 뺌'))+(k.loc?' · '+k.loc:'')+(k.how&&k.kind!=='inbound'?' · '+k.how:'')+' · '+(k.by||'?')+' '+stkWhen(k.at))}; });   /* IQS1117 */
-  return stkLinkBox({have:omStkQty(o),need:n,rows:rows,canEdit:!!canEdit,pick:'omPickOpen(\''+sid+'\')',more:'omPickOpen(\''+sid+'\',\'add\')',swapAll:'omPickOpen(\''+sid+'\',\'swap\')',unlinkAll:'omStkUnlink(\''+sid+'\')',note:sent?'직배송방에 보낸 줄 — 재고는 이 줄이 메인, 직배송 카드는 연결만 표시로 따라감(11/2)':omStkNote(o)}); }   /* (11/8) 보낸 줄도 줄에서 연결·더 연결·바꿔 연결 */
+  return stkLinkBox({have:omStkQty(o),need:n,rows:rows,canEdit:!!canEdit,canLink:slkRowOk(o)?(linkBtn?'btn':'tag'):''/*SLK1230*/,pick:'omPickOpen(\''+sid+'\')',more:'omPickOpen(\''+sid+'\',\'add\')',swapAll:'omPickOpen(\''+sid+'\',\'swap\')',unlinkAll:'omStkUnlink(\''+sid+'\')',note:sent?'직배송방에 보낸 줄 — 재고는 이 줄이 메인, 직배송 카드는 연결만 표시로 따라감(11/2)':omStkNote(o)}); }   /* (11/8) 보낸 줄도 줄에서 연결·더 연결·바꿔 연결 */
 function omStkLink(o){ var L=Array.isArray(o&&o.logs)?o.logs:[]; for(var i=L.length-1;i>=0;i--){ var t=L[i]&&L[i].t; if(t==='재고 연결 해제')return null; if(t==='재고 연결')return L[i]; } return null; }
 /* (11/4 호준님) 여러 번 나눠 연결: 마지막 해제 뒤의 '재고 연결' 기록 전부 · 합계 · 부족 여부 */
 function omStkLinks(o){ var L=Array.isArray(o&&o.logs)?o.logs:[]; var out=[]; for(var i=L.length-1;i>=0;i--){ var t=L[i]&&L[i].t; if(t==='재고 연결 해제')break; if(t==='재고 연결')out.unshift(L[i]); } return out; }
@@ -12634,7 +12645,7 @@ function omStkOverInfo(o){ try{ if(!o||o.cancelled)return null; var P=omSrc(o); 
     else if(P.empty||P.unk||!P.parts.length)return null;
     else { wh=omSrcWh(o); if(wh==null&&P.parts.every(function(p){ return p.kind==='stock'; }))wh=q; if(wh==null&&P.parts.every(function(p){ return p.kind==='supplier'; })&&omSrcChgAfterLink(o)){ wh=0; why='재고를 연결한 뒤에 출고지가 거래처로 바뀌었어요'; } }
     if(wh==null||sq<=wh)return null; return {sq:sq,wh:wh,over:sq-wh,why:why}; }catch(e){ return null; } }   /* SOV1130 창고 몫보다 재고를 더 많이 연결한 줄 — 창고 몫을 알 수 있을 때만(수량까지 나뉜 출고지 · 전부 창고) */
-function omStkOverLab(o){ var v=omStkOverInfo(o); return v?('🔗 재고 다시 연결 필요 '+v.sq+'/'+v.wh):'🔗 재고 미연결'; }
+function omStkOverLab(o){ var v=omStkOverInfo(o); return v?('🔗 재고 다시 연결 필요 '+v.sq+'/'+v.wh):slkRowTag(o)/*SLK1230*/; }
 function omStkNote(o){ var v=omStkOverInfo(o); if(v)return '<b style="color:#c2410c">'+(v.why?v.why+' — ':'')+'창고 몫은 '+v.wh+'개인데 재고 '+v.sq+'개가 빠져 있어요 · '+v.over+'개를 풀어 주세요 ('+(v.wh>0?'바꿔 연결, 또는 전부 해제 뒤 다시 연결':'전부 해제')+')</b>'; return omStkWhNote(o); }   /* SOV1130 */   /* MIX1120c 섞인 출고지 줄은 거래처 직송 몫을 뺀 우리 몫만 연결하면 됨 */
 function omStkShort(o){ var n=omStkNeed(o); var q=omStkQty(o); return (q>0&&n>0&&q<n)?(n-q):0; }   /* 연결은 됐는데 수량이 모자람 → 모자란 개수 */
 /* (10/29 호준님) 쓰기 전엔 DB의 지금 줄로 — 주문방·택배방·다른 컴퓨터가 같은 줄을 다루므로 화면 복사본(캐시)을 믿지 않음. 두 방 캐시에 모두 덮어씀 */
@@ -12661,7 +12672,7 @@ function omStkLabel(o){ var ks=omStkLinks(o); if(!ks.length)return ''; var n=par
 async function omPickOpen(id,mode){ var o=omRowAny(id); if(!o)return; if(o.status==='sent'){ alert('직배송방에 보낸 줄이에요 — 직배송방 카드에서 연결하거나 [↩ 직배송방에서 되돌리기] 뒤에 하세요'); return; } window._omPickId=id; window._omPickMode=mode||''; rsvPickCtx='om';   /* (11/7) mode: 'add'=더 연결(다 차 있어도 추가) · 'swap'=바꿔 연결 · ''=모자라면 추가, 아니면 바꿔 */
   /* (10/28 호준님) 검색칸은 상품명 통째가 아니라 패턴 코드 + 사이즈만 — 코드를 못 가르면 사이즈만 */
   var _code=''; try{ if(typeof rzLoadPatBrand==='function')await rzLoadPatBrand(); if(typeof _dlvPatCode==='function')_code=String(_dlvPatCode(null,[o.name,o.code].filter(Boolean).join(' '),'')||''); }catch(e){ _code=''; } if(/^R\d{2}$/i.test(_code)||/^\d+P$/i.test(_code))_code='';
-  var sp=[_code,o.size].filter(Boolean).join(' '); var open=function(){ _rsvPickShow({tire_spec:sp,pick_hint:[o.brand,o.name,o.code,o.size].filter(Boolean).join(' ')}); rsvPickCtx='om'; }; if(typeof stkLoad==='function'){ Promise.resolve(stkLoad()).then(open); } else open(); }
+  var sp=[_code,o.size].filter(Boolean).join(' '); var open=function(){ _rsvPickShow({tire_spec:sp,pick_hint:[o.brand,o.name,o.code,o.size].filter(Boolean).join(' ')}); rsvPickCtx='om'; }; if(typeof stkLoad==='function')return Promise.resolve(stkLoad()).then(open); /*SLK1230 창이 뜰 때까지 기다림*/ open(); }
 async function omPickChoose(pid,dot){ var o=await omFreshRow(window._omPickId); if(!o)return; var p=(stkP||[]).find(function(x){return x.id===pid;}); if(!p)return; var spec=p.br+' '+p.name+' '+p.size+(dot?' '+dot:'')+(p.ply?' '+p.ply:''); var n0=omStkNeed(o)||1; var had=omStkQty(o);   /* MIX1120c */ var _pm=window._omPickMode||''; var addMode=(_pm==='add'&&had>0)||(_pm!=='swap'&&had>0&&had<n0); var defQty=addMode?Math.max(n0-had,1):n0; var _sameQ=omStkLinks(o).filter(function(k){return k.pid===pid&&String(k.dot||'')===String(dot||'');}).reduce(function(s,k){return s+(parseInt(k.qty,10)||0);},0); var qStr=prompt(spec+'\n출고 수량 ('+(o.recv||'')+' · 주문 '+n0+'개'+(addMode?' · 이미 연결 '+had+'개'+(n0>had?' → 남은 '+(n0-had)+'개':' (다 연결됨 — 추가)'):'')+(_sameQ?'\n※ 같은 재고가 이미 '+_sameQ+'개 연결돼 있어요':'')+')',defQty); if(qStr==null)return; var qty=parseInt(String(qStr).replace(/[^0-9]/g,''),10)||0; if(qty<1){ alert('수량을 확인하세요'); return; } if(!stkOverOk(addMode?had:0,qty,n0,'주문'))return;   /* (11/7) 수량 넘기면 경고 */ var already=!!rsvPickAlready; var who=(me&&me.name)||'?'; var memo=(o.platform||'')+' '+(o.recv||'')+(o.order_no?' '+o.order_no:'');
   try{ var olds=omStkLinks(o); if(olds.length&&!addMode){ if(!confirm('이미 '+had+'/'+n0+'개가 연결돼 있어요:\n'+omStkLabel(o)+'\n\n기존 연결을 풀고(뺀 재고는 되돌림) 이걸로 바꿔 연결할까요?\n(취소 = 그만)'))return; for(var oi=0;oi<olds.length;oi++){ var old=olds[oi]; if(old&&!old.already)await rsvStockRestore({src_kind:'rt',src_product_id:old.pid,src_dot:old.dot||'',src_qty:old.qty,qty:old.qty,tire_spec:old.spec},memo,'주문방·'+(o.platform||''),{refId:o.id}); } }   /* 바꿔 연결 → 전부 복구 · (11/4) 모자랄 땐 복구 없이 추가 */
     var loc=''; if(!already){ await rsvStockOut({kind:'rt',product_id:pid,dot:(dot||''),spec:spec},qty,memo,'주문방·'+(o.platform||'')); try{ loc=(typeof _rsvOutLocs!=='undefined'&&_rsvOutLocs&&_rsvOutLocs.length)?_rsvOutLocs[_rsvOutLocs.length-1]:''; }catch(e){} }
@@ -13498,7 +13509,7 @@ function pmWbBox(o){ var w=pmWb(o), cs=pmCand(o), kind=pmKind(o), sid=String(o.i
   return wbH; }
 function pmDetail(o){ var w=pmWb(o), cs=pmCand(o), kind=pmKind(o), sid=String(o.id).replace(/'/g,''); var wbH=pmWbBox(o);
   var acts=[], _sk=omStkLink(o); if(/재출고/.test(String(o.order_no||'')))acts.push(omOrigBtn(o));   /* (10/29) 재출고 줄 → 원 주문 찾기 */ if(!o.inbound_item_id&&o.status==='wait'&&!o.cancelled&&inbcExpect(o)[0]==='y'&&!jhInbSegs(o).length)acts.push('<button class="dact" style="background:#fef3c7;color:#92400e;border-color:#fcd34d;font-weight:800" onclick="jhInbManualOpen(\''+sid+'\')" title="자동으로 못 읽은 출고지 — 거래처·수량을 직접 적어 입고방에 넣음">📦 입고방에 직접 등록</button>');   /* (10/27) */ if(o.inbound_item_id)acts.push('<button class="dact" style="background:#eff6ff;color:#1d4ed8;border-color:#bfdbfe;font-weight:800" onclick="jhInbGo(\''+o.inbound_item_id+'\',\'\')">📦 입고방에서 보기</button>'); /* (11/7) 재고 연결 버튼은 아래 '재고' 칸(omStkBox)으로 */ if((o.status==='wait'||omEvSendOk(o))&&(kind==='tb'||kind==='dv'))acts.push('<button class="dact" style="background:#0f766e;color:#fff;border-color:#0f766e;font-weight:800" onclick="pmSend(\''+sid+'\')">➡ 직배송방으로</button>'); if(o.status==='sent')acts.push('<button class="dact" style="background:#eff6ff;color:#1d4ed8;border-color:#bfdbfe;font-weight:800" onclick="OM.rows=PM.rows;omGoDlv(\''+sid+'\')">👁 직배송방에서 보기</button><button class="dact" style="background:#fffbeb;color:#b45309;border-color:#fcd34d;font-weight:800" onclick="omUnsend(\''+sid+'\')">↩ 직배송방에서 되돌리기</button>'); if(o.status==='wait'&&w.length)acts.push('<button class="dact" style="background:#f0fdf4;color:#15803d;border-color:#86efac;font-weight:800" onclick="pmDone(\''+sid+'\')">'+(kind==='dx'?'✓ 거래처 송장 확인':'✓ 핑에 송장 넣음')+'</button>'); if(o.status==='wait'&&!w.length&&kind!=='in')acts.push('<button class="dact" onclick="pmDone(\''+sid+'\')">✓ 완료(송장 없이)</button>'); if(o.status==='done')acts.push('<button class="dact" onclick="pmUndone(\''+sid+'\')">↩ 완료 취소</button>'); if(jhRsvCanOpen(o))acts.push(rakBtns(o,sid,'OM.rows=PM.rows;')); /* RAK1228 */ if(!o.cancelled)acts.push(rtBtn('택배방',sid,!!(rtRetOf(o)||rxmOfOrder(o))));   /* (10/29) ↩ 반품 */ acts.push('<button class="dact" onclick="jhShowRaw(\''+sid+'\')">📄 원본</button><button class="dact" onclick="OM.rows=PM.rows;omHist(\''+sid+'\')">🕘 이력</button><button class="dact" onclick="pmCloseDetail()">▲ 접기</button>');
-  return '<div style="display:flex;gap:26px;flex-wrap:wrap;align-items:flex-start"><div style="min-width:220px"><div style="font-size:15.5px;font-weight:900">'+esc(o.recv||'')+' <span class="stbadge" style="background:#475569">'+esc(o.platform||'')+'</span></div><div class="pm-mono" style="color:#475569">'+esc(o.tel||'')+' · 주문 '+esc(o.order_no||'')+'</div><div style="margin-top:5px;font-size:14.5px">'+pmTire(o)+'</div><div style="margin-top:5px;display:flex;gap:10px;flex-wrap:wrap;align-items:center"><span class="ot-kn">'+(OT_K[o.dtype]||'❔')+'</span>'+otSrcTxt(o)+pmStepTxt(o)+(o.status==='sent'?omMirrorText(PM.mirror[o.id]):'')+'</div></div><div class="pm-kv"><span>주소</span><span>'+omShipBox(o)+'</span><span>송장</span><span>'+wbH+'</span>'+(omChgHist(o)?'<span>변동사항</span><span style="color:#854d0e">'+omChgHist(o)+'</span>':'')+'<span>재고</span><span>'+omStkBox(o,(o.status==='wait'||o.status==='sent')&&kind!=='in')+'</span>'+'<span>시트 정보</span><span style="color:#475569">'+pmNoteKv(o).map(function(p){return '<span style="display:inline-block;margin:0 8px 2px 0"><span style="color:#94a3b8">'+esc(p[0])+'</span> '+esc(p[1])+'</span>';}).join('')+'</span></div><div style="display:flex;gap:6px;flex-wrap:wrap;align-self:center">'+acts.join(' ')+'</div></div>'+(omChgHtml(o)||''); }
+  return '<div style="display:flex;gap:26px;flex-wrap:wrap;align-items:flex-start"><div style="min-width:220px"><div style="font-size:15.5px;font-weight:900">'+esc(o.recv||'')+' <span class="stbadge" style="background:#475569">'+esc(o.platform||'')+'</span></div><div class="pm-mono" style="color:#475569">'+esc(o.tel||'')+' · 주문 '+esc(o.order_no||'')+'</div><div style="margin-top:5px;font-size:14.5px">'+pmTire(o)+'</div><div style="margin-top:5px;display:flex;gap:10px;flex-wrap:wrap;align-items:center"><span class="ot-kn">'+(OT_K[o.dtype]||'❔')+'</span>'+otSrcTxt(o)+pmStepTxt(o)+(o.status==='sent'?omMirrorText(PM.mirror[o.id]):'')+'</div></div><div class="pm-kv"><span>주소</span><span>'+omShipBox(o)+'</span><span>송장</span><span>'+wbH+'</span>'+(omChgHist(o)?'<span>변동사항</span><span style="color:#854d0e">'+omChgHist(o)+'</span>':'')+'<span>재고</span><span>'+omStkBox(o,(o.status==='wait'||o.status==='sent')&&kind!=='in',kind!=='in'/*SLK1230*/)+'</span>'+'<span>시트 정보</span><span style="color:#475569">'+pmNoteKv(o).map(function(p){return '<span style="display:inline-block;margin:0 8px 2px 0"><span style="color:#94a3b8">'+esc(p[0])+'</span> '+esc(p[1])+'</span>';}).join('')+'</span></div><div style="display:flex;gap:6px;flex-wrap:wrap;align-self:center">'+acts.join(' ')+'</div></div>'+(omChgHtml(o)||''); }
 function pmFbar(){ var on=Object.keys(PM.f).filter(function(k){return PM.f[k];}); var L=pmRows(), all=pmBase().filter(pmMain); var h='';
   if(on.length||PM.multi||PM.step)h+='<div class="pm-fbar">🔎 거르기 켜짐 — '+all.length+'건 중 <b>'+L.length+'건</b> 보임 '+on.map(function(k){return '<span class="pm-fx" onclick="pmSetF(\''+k+'\',\'\')">'+esc(pmCol(k)[1])+': '+esc(PM.f[k])+' ✕</span>';}).join(' ')+(PM.multi?'<span class="pm-fx" onclick="PM.multi=false;pmRender()">같은 받는분 2건 이상 ✕</span>':'')+(PM.step?'<span class="pm-fx" onclick="PM.step=\'\';pmRender()">단계: '+esc(PM_STEP[PM.step]||PM.step)+' ✕</span>':'')+'<span style="flex:1"></span><span class="pm-fx" onclick="PM.f={};PM.multi=false;PM.step=\'\';pmRender()">모두 해제</span></div>';
   var hidden=Object.keys(PM.chk).filter(function(id){ return PM.chk[id]&&!L.some(function(o){return String(o.id)===id;}); }).length; if(hidden)h+='<div class="pm-warn">⚠ 체크한 줄 중 '+hidden+'건이 거르기 때문에 안 보여요 — 일괄 처리(양식·보내기)는 보이는 줄만 합니다 <span class="pm-fx" onclick="PM.chk={};pmDrawBody()">체크 모두 해제</span></div>'; return h; }
@@ -24339,7 +24350,7 @@ function _rsvPickShow(r){
   rsvPickRender();
   rsvLoadInbound();
 }
-function rsvPickClose(){document.getElementById('rsv-pick-modal').classList.remove('on');rsvPickCtx='rsv';}
+function rsvPickClose(){var m=document.getElementById('rsv-pick-modal');m.classList.remove('on');m.style.zIndex=''/*SLK1230*/;rsvPickCtx='rsv';}
 function pkQtyBadge(q){ q=+q||0; var st='display:inline-block;border-radius:7px;padding:1px 9px;font-size:14px;font-weight:900;line-height:1.5;vertical-align:middle;'; if(q>0)return '<b style="'+st+'background:#16a34a;color:#fff">재고 '+q+'개</b>'; if(q<0)return '<b style="'+st+'background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5">재고 '+q+'개 (마이너스)</b>'; return '<b style="'+st+'background:#e5e7eb;color:#6b7280">재고 0개</b>'; }   /* PKQ1120 (11/20 호준님 "수량 부분을 강조 — 0개인지 수량 있는지 알고 연결") */
 function pkPlyBadge(ply){ var t=String(ply==null?'':ply).trim(); if(!t)return ''; if(/^\d{1,2}$/.test(t))t=t+'P'; if(/^4\s*P(R)?$/i.test(t))return '';   /* 4P는 생략(11/18 규칙) */ return ' <b style="display:inline-block;vertical-align:middle;margin-left:4px;padding:0 9px;border-radius:7px;background:#1e293b;color:#fde047;font-size:17px;font-weight:900;line-height:1.45;letter-spacing:.3px">'+stkEsc(t)+'</b>'; }   /* PKP1124 (11/24 호준님) 재고 연결 창 P수 강조 */
 function rsvPickRender(){
@@ -28066,7 +28077,7 @@ function dlvNeedLink(c){ if(!c||c.cancelled)return false; var s=String(c.src||''
   if(typeof jhNoLink==='function'){ var _nl=jhNoLink; jhNoLink=function(o){ if(o&&o.status==='sent'&&!o.cancelled){ try{ var P=omSrc(o); if(P.cancel||P.nostock)return false; if(!P.parts.some(function(p){return p.kind==='stock';}))return false; if(typeof omStkLink==='function'&&omStkLink(o)&&!(typeof omStkShort==='function'&&omStkShort(o)))return false; if(o.inbound_item_id&&typeof omInbLink==='function'&&omInbLink(o))return false;
         var d=(OM.mirror||{})[o.id]; if(!d&&typeof PM!=='undefined'&&PM.mirror)d=PM.mirror[o.id]; if(!d||d.missing||d.cancelled)return false;   /* 카드 없음·취소는 '카드 없음'으로 따로 보임 */
         return !(d.src_kind&&(d.src_product_id||d.src_item_id)); }catch(e){ return false; } } return _nl.apply(this,arguments); }; }
-  if(typeof otLinkTxt==='function'){ var _lt=otLinkTxt; otLinkTxt=function(o,short){ var h=_lt.apply(this,arguments); try{ if(o&&o.status==='sent'&&!(typeof omIsDone==='function'&&omIsDone(o))&&jhNoLink(o))h+=' <span class="ot-lk me" style="color:#dc2626" title="직배송방으로 보냈는데 카드가 재고·입고분에 연결 안 됨 — 상세 [👁 직배송방에서 보기] → 카드에서 🔗 재고 연결"><i></i>🔗 재고 미연결</span>'; }catch(e){} return h; }; }
+  if(typeof otLinkTxt==='function'){ var _lt=otLinkTxt; otLinkTxt=function(o,short){ var h=_lt.apply(this,arguments); try{ if(o&&o.status==='sent'&&!(typeof omIsDone==='function'&&omIsDone(o))&&jhNoLink(o))h+=' <span class="ot-lk me" style="color:#dc2626" title="직배송방으로 보냈는데 카드가 재고·입고분에 연결 안 됨 — 상세 [👁 직배송방에서 보기] → 카드에서 🔗 재고 연결"><i></i>'+slkRowTag(o)/*SLK1230*/+'</span>'; }catch(e){} return h; }; }
   if(typeof DLV_CHIP_GRP!=='undefined')DLV_CHIP_GRP.need='lk';
   if(typeof dlvChipPass==='function'){ dlvChipPass=function(d){ if(DLV_CH==='all')return true;
       var c=(d.channel||''), L=!!(d.src_kind&&(d.src_product_id||d.src_item_id)), A=L&&(d.src_label===DLV_ALREADY_TAG); var cs=DLV_CHS.ch, ls=DLV_CHS.lk;
@@ -29309,7 +29320,7 @@ function dibSum(c){ return dibLive(c).reduce(function(s,it){ return s+(parseInt(
 function dibStt(it){ return it.recv_done?('✓ 받아옴 '+esc(kstDateStr(it.recv_done_at).slice(5))):(it.arrived?('📦 실물입고 '+esc(kstDateStr(it.arrived_at).slice(5))):'아직 안 옴'); }
 var DIB_MSG={wait:'입고방에 아직 줄이 없어요',cancel:'이어진 입고방 줄이 취소됐어요',load:'입고방 줄 읽는 중…',fail:'입고방 줄을 못 읽었어요(다시 열면 다시 읽어요)'};
 var DIB_MSG_S={wait:'입고방 줄 없음',cancel:'입고방 줄 취소됨',load:'입고방 확인 중',fail:'입고방 못 읽음'};
-function dibBadge(c){ var need=parseInt(c.qty,10)||0, k=''; try{ k=dibOn(c); }catch(e){ k=''; } if(!k)return stkLinkBadge(dlvLinkQty(c),need,true);
+function dibBadge(c){ var need=parseInt(c.qty,10)||0, k=''; try{ k=dibOn(c); }catch(e){ k=''; } if(!k)return slkTag(dlvLinkQty(c),need,true,slkCardAct(c))/*SLK1230*/;
   var st='font-size:10.5px;font-weight:900;';
   if(k==='item'){ var L=dibLive(c), have=dibSum(c), all=L.every(function(it){ return it.arrived||it.recv_done; }), low=(need&&have<need);
     return '<span class="stbadge dib-b" style="'+st+(low?'background:#fef9c3;color:#a16207;border:1px solid #a1620766':'background:#dbeafe;color:#1d4ed8;border:1px solid #1d4ed866')+'" title="거래처에서 나가는 건 — 등록할 때 입고방에 자동으로 적힌 줄">📦 입고방 '+have+'/'+(need||'?')+(all?' · 도착':'')+'</span>'; }
@@ -30882,7 +30893,7 @@ function lzMore(k){ LZ[k]=lzSig(k); if(k==='om')omDrawBody(); else pmDrawBody();
 })();
 /* ▲AUK1202 */
 /* ▼VER1202 (12/2 호준님 "전부 다 테스트에") 지금 화면이 어느 판인지 방 목록 맨 아래에 보이고, 켜 둔 화면보다 새 판이 사이트에 올라오면 알려 줌(10분마다 + 화면으로 돌아올 때 · 파일 머리 정보만 물음) */
-var TG_BUILD='2026-12-30 NGX1229+ATO1229d+PIT1229+SDT1228+OMN1229+WTR1230+JDR1230+OFW1230c+PTF1230';
+var TG_BUILD='2026-12-30 NGX1229+ATO1229d+PIT1229+SDT1228+OMN1229+WTR1230+JDR1230+OFW1230c+PTF1230+SLK1230';
 (function(){ if(window._verOn)return; window._verOn=1; var V={base:null,newer:false,busy:false,err:''}; window.TG_VER=V;
   var sigOf=async function(){ if(!/^https?:$/.test(location.protocol))return null; var r=await fetch(location.pathname+'?_v='+Date.now(),{method:'HEAD',cache:'no-store'}); if(!r||!r.ok)throw new Error('사이트 응답 '+(r?r.status:'없음'));
     var e=String(r.headers.get('etag')||''); if(e.slice(0,2)==='W/')e=e.slice(2); return e||null; };   /* (12/16 VSG1216) 내용 지문만 봄 — 「고친 때」·「길이」는 사이트가 내용은 그대로인데도 바꿔서 헛알림이 떴음(12/16 10시대 32번) · 3분 확인(jhVersionCheck)과 같은 기준 */
@@ -55233,6 +55244,37 @@ body.tg-ph #delivery-screen>#dlv-bulk[style*="flex"]{display:flex!important}
   X.paint();
 })();
 /* ▲DMC1228 */
+/* ▼SLK1230 누르면 바로 「재고 읽는 중」 · [창고 미연결]이 그 탭에 안 보이면 미연결 모아보기로 (앞쪽 SLK1230 덩어리와 한 벌)
+   · 있던 함수는 감싸기만(omPickOpen · dlvPickOpen · dlvSetChip). 모아보기에서 연 것은 그쪽 표시 그대로 두고 지나감
+   · 지난 날짜 카드(직원)는 카드에서 못 고치므로 그 카드가 보이는 모아보기로 */
+var SLK={on:false,k:'',at:0};
+function slkUl(){ try{ return !!(UL.pass||(UL.act&&!UL.act.ended)); }catch(e){ return false; } }
+function slkWrap(n){ var f=window[n]; if(typeof f!=='function'||f._slk)return;
+  var w=async function(id){
+    if(slkUl())return f.apply(this,arguments);
+    if(n==='dlvPickOpen'){ try{ var c=(deliveriesCache||[]).find(function(x){ return x.id===id; }); if(c&&dlvNeedLink(c)&&!dlvEditable()&&!dlvPastAdmin()){ slkNeedOpen([c]); return; } }catch(e){ console.error('SLK1230 지난 날짜 카드',e); } }
+    var k=n+'|'+id; if(SLK.k===k&&Date.now()-SLK.at<8000)return;   /* 여는 중에 또 누름 — 한 번만 */
+    SLK.k=k; SLK.at=Date.now(); var on=false; try{ tgBusy('📦 재고 읽는 중'); on=true; }catch(e){}
+    try{ var r=await f.apply(this,arguments); slkTop(); return r; }
+    catch(e){ console.error('SLK1230 재고 연결 창',e); alert('재고 연결 창을 못 열었어요 — 잠시 뒤 다시 눌러 주세요. ('+(e&&e.message||e)+')'); }
+    finally{ if(SLK.k===k)SLK.k=''; if(on){ try{ tgBusyOff(); }catch(e){} } } };
+  Object.keys(f).forEach(function(p){ w[p]=f[p]; }); w._slk=1; window[n]=w; }
+function slkTop(){ var m=document.getElementById('rsv-pick-modal'); if(m)m.style.zIndex=(m.classList.contains('on')&&document.getElementById('ot-sheet'))?'9560':''; }   /* 폰: 연결 창(층 100)이 줄 상세 화면(층 9500) 뒤에 숨어 눌러도 안 되는 것처럼 보였음 */
+function slkSeen(c){ return [].some.call(document.querySelectorAll('[data-cid="'+c.id+'"]'),function(e){ return e.offsetWidth>0; }); }
+function slkNeedOpen(L){ if(typeof ulOpen!=='function'||!document.getElementById('ul-panel')){ dlvLinkCheckOpen(); return; }
+  var ds={}, roots={}; L.forEach(function(c){ ds[String(c.date_str||dlvDateStr()).slice(0,10)]=1; roots[c.origin_id||c.id]=1; });
+  var n0=Math.round((Date.parse(ulToday())-Date.parse(Object.keys(ds).sort()[0]))/864e5), rg=n0<7?'7':(n0<14?'14':(n0<30?'30':(n0<90?'90':'all')));
+  if(ulIsOpen())ulClose(); ulOpen(); if(rg!=='7')ulSetRange(rg);
+  UL.src={d:1}; UL.dates=ds; ulDraw();   /* 직배송 · 그 카드 날짜만 고른 채로 엶 */
+  var n=Object.keys(roots).length, t0=Date.now();
+  var tm=setInterval(function(){ if(!ulIsOpen()||Date.now()-t0>60000){ clearInterval(tm); return; } if(UL.busy||!UL.loaded)return; clearInterval(tm);
+    if(ulView().filter(function(r){ return r.type==='d'&&roots[r.root]; }).length<n){ UL.src={}; UL.dates={}; ulDraw(); } },250); }   /* 주문 줄로 묶여 보이는 카드가 있으면 거르기를 풀어 전부 보임 */
+function slkInstall(){ if(SLK.on)return; SLK.on=true; slkWrap('omPickOpen'); slkWrap('dlvPickOpen');
+  if(typeof dlvSetChip==='function'){ var sc=dlvSetChip; dlvSetChip=function(v){ var r=sc.apply(this,arguments);
+    try{ if(v==='need'&&DLV_CHS.lk&&DLV_CHS.lk.need){ var L=(deliveriesCache||[]).filter(dlvNeedLink); if(L.length&&!L.some(slkSeen)){ sc.call(this,'need'); slkNeedOpen(L); } } }catch(e){ console.error('SLK1230 창고 미연결',e); }
+    return r; }; window.dlvSetChip=dlvSetChip; } }
+if(document.readyState==='complete')slkInstall(); else window.addEventListener('load',slkInstall);   /* 권한 지킴이(jhGuardInstall)가 감싼 뒤 맨 바깥에서 */
+/* ▲SLK1230 */
 </script>
 <!-- ▲DMC1228 -->
 <!-- ▼MNU1228 왼쪽 메뉴 좁게 · 방 이름 끝 「방」 안 보이게 · 메뉴 스크롤 (12/28 호준님 「테스트에서 방이라는 글자 빼고 좌측 메뉴칸을 줄였잖아 메뉴에 스크롤도 있고 … 정본에도 바로 적용해줘」) · 테스트판에는 다른 덩어리로 이미 있어서 정본에만 넣음 -->
