@@ -29959,10 +29959,10 @@ function jsrBusyAny(){ return jsrSelList().some(function(s){ return JSR.busy[s];
 async function jsrOpen(force){ var root=document.getElementById('jsr-root'); if(!root)return; var _jdrAgain=JSR.loaded&&!force;
   if(!JSR.loaded||force){ root.innerHTML='<div style="padding:30px;text-align:center;color:#64748b">전산재고방 읽는 중…</div>';
     try{ for(var i=0;i<JSR_ORDER.length;i++){ var s=JSR_ORDER[i]; var u=await jsrSetGet(JSR_SRC[s].urlKey); JSR.urls[s]=(typeof u==='string')?u:''; }
-      var c=await jsrSetGet(JSR_CACHE_KEY); JSR.cache=(c&&typeof c==='object')?c:{}; var e=await jsrSetGet(JSR_EDIT_KEY); JSR.edits=(e&&typeof e==='object')?e:{}; await jdrLoad();
+      var c=await jsrSetGet(JSR_CACHE_KEY); JSR.cache=(c&&typeof c==='object')?c:{}; var e=await jsrSetGet(JSR_EDIT_KEY); JSR.edits=(e&&typeof e==='object')?e:{}; var _jdt=jdtWait(5000); await jdrLoad();
       var f=await jsrSetGet(JSR_FILES_KEY); JSR.files=(f&&typeof f==='object')?f:{};
       try{ if(typeof stkLoadFx==='function')await stkLoadFx(); if(typeof stkLoadEditors==='function')await stkLoadEditors(); if(typeof stkLoadRealcostViewers==='function')await stkLoadRealcostViewers(); if(typeof stkSafeLoad==='function'&&!(typeof STK_SAFE_LOADED!=='undefined'&&STK_SAFE_LOADED))await stkSafeLoad(); }catch(e2){ console.warn('전산재고방 가격식 읽기',e2); }
-      JSR.loaded=true; }catch(e){ root.innerHTML='<div style="padding:24px;color:#b91c1c;font-weight:800">전산재고방을 못 읽었어요: '+esc(String(e&&e.message||e))+'</div>'; return; } }
+      await _jdt; JSR.loaded=true; }catch(e){ root.innerHTML='<div style="padding:24px;color:#b91c1c;font-weight:800">전산재고방을 못 읽었어요: '+esc(String(e&&e.message||e))+'</div>'; return; } }
   jsrRender(); jsrDiag(); if(_jdrAgain)jdrRefresh(); }
 function jsrAgo(iso){ var t=Date.parse(iso||''); if(!t)return ''; var m=Math.round((Date.now()-t)/60000); var d=new Date(t); var hm=(d.getHours()<10?'0':'')+d.getHours()+':'+(d.getMinutes()<10?'0':'')+d.getMinutes(); var md=(d.getMonth()+1)+'/'+d.getDate()+' '; return md+hm+(m<1?' (방금)':(m<60?' ('+m+'분 전)':(m<1440?' ('+Math.round(m/60)+'시간 전)':' ('+Math.round(m/1440)+'일 전)'))); }
 /* ── 검색어 나누기: 사이즈 → 사이트에 사이즈만, 나머지 글자 = 패턴 거르기 ── */
@@ -30882,7 +30882,7 @@ function lzMore(k){ LZ[k]=lzSig(k); if(k==='om')omDrawBody(); else pmDrawBody();
 })();
 /* ▲AUK1202 */
 /* ▼VER1202 (12/2 호준님 "전부 다 테스트에") 지금 화면이 어느 판인지 방 목록 맨 아래에 보이고, 켜 둔 화면보다 새 판이 사이트에 올라오면 알려 줌(10분마다 + 화면으로 돌아올 때 · 파일 머리 정보만 물음) */
-var TG_BUILD='2026-12-30 NGX1229+ATO1229d+PIT1229+SDT1228+OMN1229+WTR1230';
+var TG_BUILD='2026-12-30 NGX1229+ATO1229d+PIT1229+SDT1228+OMN1229+WTR1230+JDR1230';
 (function(){ if(window._verOn)return; window._verOn=1; var V={base:null,newer:false,busy:false,err:''}; window.TG_VER=V;
   var sigOf=async function(){ if(!/^https?:$/.test(location.protocol))return null; var r=await fetch(location.pathname+'?_v='+Date.now(),{method:'HEAD',cache:'no-store'}); if(!r||!r.ok)throw new Error('사이트 응답 '+(r?r.status:'없음'));
     var e=String(r.headers.get('etag')||''); if(e.slice(0,2)==='W/')e=e.slice(2); return e||null; };   /* (12/16 VSG1216) 내용 지문만 봄 — 「고친 때」·「길이」는 사이트가 내용은 그대로인데도 바꿔서 헛알림이 떴음(12/16 10시대 32번) · 3분 확인(jhVersionCheck)과 같은 기준 */
@@ -43149,10 +43149,11 @@ function jsrSzFx(s){ s=String(s==null?'':s); try{ if(typeof stkParseSize!=='func
   try{ if(t&&stkParseSize(t))return t; }catch(e2){} return s; }
 function jsrSzFx2(a,b){ var x=jsrSzFx(a||b); try{ if(a&&b&&typeof stkParseSize==='function'&&!stkParseSize(x)){ var y=jsrSzFx(b); if(stkParseSize(y))return y; } }catch(e){} return x; }   /* 맞은 재고방 상품의 사이즈가 안 읽히면 아파치 줄의 사이즈로 */
 function jsrPseudo(it){ var e=jsrEd(it), rt=jsrRateOf(it);
-  if(it.src==='ap'){ var q0=it.apP||{}; var nz=function(a,b){ return (a!=null&&a!=='')?a:((b==null)?'':b); };   /* APJ1117 아파치 = 맞은 재고방 상품의 공장도·할인율·실원가·원가·택배가·장착가 그대로(직접 고친 값이 있으면 그 값) */
+  var _dm=(e.dr!=null&&e.dr!==''&&+it.lp>0);   /* ▼RCD1230 (12/30 호준님 「내가 할인율 직접바꿨는데 왜 금액은 안바뀌냐」 → 「금액부터 고쳐」) 할인율을 직접 적은 상품은 넥센·썬베이·핑의 사이트 값, 아파치의 재고방 금액 대신 그 할인율로 셈(정가가 있을 때만) */
+  if(it.src==='ap'){ var q0=it.apP||{}; if(_dm)q0={name:q0.name,code:q0.code,size:q0.size,cat:q0.cat,discount_rate:q0.discount_rate}; var nz=function(a,b){ return (a!=null&&a!=='')?a:((b==null)?'':b); };   /* APJ1117 아파치 = 맞은 재고방 상품의 공장도·할인율·실원가·원가·택배가·장착가 그대로(직접 고친 값이 있으면 그 값) */
     return {id:'__nofx',br:it.br,brand:it.br,name:(q0.name||it.pat),code:(q0.code||it.pat),size:jsrSzFx2(q0.size,it.size),cat:(q0.cat||''),factory_price:it.lp||'',discount_rate:nz((e.dr!=null&&e.dr!=='')?parseFloat(e.dr):null,q0.discount_rate),real_cost:nz(e.real_cost,q0.real_cost),cost:nz(e.cost,q0.cost),price:nz(e.price,q0.price),inst:nz(e.inst,q0.inst),_rt:rt}; }
   var dr=(e.dr!=null&&e.dr!=='')?parseFloat(e.dr):jdrDr(it,rt);
-  var rc=(e.real_cost!=null)?e.real_cost:(((it.src==='nx'||it.src==='sb'||it.src==='pg')&&it.std>0)?it.std:'');   /* 넥센은 사이트가 주는 기본DC가를 실원가로 */
+  var rc=(e.real_cost!=null)?e.real_cost:(((it.src==='nx'||it.src==='sb'||it.src==='pg')&&it.std>0&&!_dm&&jdrSite(it))?it.std:'');   /* 넥센은 사이트가 주는 기본DC가를 실원가로 */
   return {id:'__nofx',br:it.br,brand:it.br,name:it.pat+' '+it.nm,code:it.pat,size:(it.src==='sb'?jsrSzFx(it.size):it.size),cat:'',factory_price:it.lp||'',discount_rate:isNaN(dr)?'':dr,real_cost:rc,cost:(e.cost!=null?e.cost:''),price:(e.price!=null?e.price:''),inst:(e.inst!=null?e.inst:''),_rt:rt}; }
 function jsrPrices(it){ var r=jsrPseudo(it), o={dr:r.discount_rate,rt:r._rt,rc:'',cost:'',price:'',inst:'',man:{}};
   try{ o.rc=stkRCdisplay(r); o.cost=stkCostDisplay(r); o.price=stkPriceDisplay(r); o.inst=stkInstDisplay(r); o.man={dr:(jsrEd(it).dr!=null),real_cost:(jsrEd(it).real_cost!=null),cost:stkCostIsManual(r),price:stkPriceIsManual(r),inst:stkInstIsManual(r)}; }catch(e){ console.warn('전산재고방 가격',e); }
@@ -43162,7 +43163,7 @@ function jsrW(v){ return (v===''||v==null||isNaN(+v))?'—':Number(v).toLocaleSt
 var JSR_EK={dr:'할인율(%)',real_cost:'실원가',cost:'원가',price:'택배가',inst:'장착가'};
 async function jsrEdit(pid,k){ if(!(typeof stkCanInline==='function'&&stkCanInline())){ stkToast('가격 칸 고치기 권한이 없어요 (재고방 수정 권한과 같음)'); return; }
   var it=jsrFind(pid); if(!it)return; var e=jsrEd(it), p=jsrPrices(it); var curV=(k==='dr')?p.dr:(k==='real_cost'?p.rc:p[k]);
-  var v=prompt(it.br+' '+it.pat+' '+it.size+' ('+it.pid+')\n'+JSR_EK[k]+' — 지금 '+(curV===''?'빈칸':curV)+(e[k]!=null?' (직접 적은 값)':' (자동)')+(k==='dr'&&it.src==='hk'?'\n이 상품 하나만 바뀝니다. 패턴 전체는 [할인율 규칙]에서 바꾸세요.':'')+'\n\n새 값을 넣으세요. 비우고 확인 = 자동값으로 되돌림', e[k]!=null?e[k]:''); if(v===null)return;
+  var v=prompt(it.br+' '+it.pat+' '+it.size+' ('+it.pid+')\n'+JSR_EK[k]+' — 지금 '+(curV===''?'빈칸':curV)+(e[k]!=null?' (직접 적은 값)':' (자동)')+(k==='dr'&&(it.src==='hk'||it.src==='nx')?'\n이 상품 하나만 바뀝니다. 패턴 전체는 [할인율 규칙]에서 바꾸세요.':'')+'\n\n새 값을 넣으세요. 비우고 확인 = 자동값으로 되돌림', e[k]!=null?e[k]:''); if(v===null)return;
   v=String(v).replace(/[,\s원%]/g,''); if(v!==''&&isNaN(+v)){ alert('숫자만 넣어 주세요'); return; }
   await jsrEditSave(it,k,v===''?null:(k==='dr'?parseFloat(v):parseInt(v,10)),'고침'); }
 async function jsrEditSave(it,k,val,how){ var key=it.src+'|'+it.pid;
@@ -43179,12 +43180,14 @@ async function jsrUndo(pid){ var it=jsrFind(pid); if(!it)return; var e=jsrEd(it)
 function jsrFind(pid){ var L=jsrAllItems(); return L.find(function(x){return x.pid===pid;})||null; }
 function jsrAllItems(){ var R=JSR.res; if(!R)return []; var L=[]; JSR_ORDER.forEach(function(s){ if(R[s]&&R[s].items)L=L.concat(R[s].items); }); return L; }
 /* ▼JDR1228 (12/28 호준님 "앞으로도 자동으로 변경되는 규칙을 내가 조절 · 어떤 기준으로 들어간 건지 · 각각의 패턴에 따른 할인율을 내가 수정" → "만들어") 전산재고방 [할인율 규칙]
-   한국타이어 전산(한국·라우펜)만. 화면 할인율의 순서 = ① 그 상품에 직접 적은 값(jeonsan_edits.dr) → ② 패턴 규칙(settings 'jeonsan_rate_rules') → ③ 9월 표(JSR_HK_RATE, 안전 뺀 값).
-   규칙 한 개 = {br,p, hi(17인치 이상 %) , lo(16인치 이하 %) , acc(비워 둔 칸이 이미 내려온 폭), step(매달 줄일 폭), first('YYYY-MM' 처음 줄이는 달), min(더 안 내려갈 값), by, at}
-   적은 숫자 = 화면에 보이는 숫자(안전 2를 또 빼지 않음). 줄이기는 날짜로 계산하므로 매달 1일(한국 시각)에 저절로 바뀜 — 따로 도는 것 없음.
-   할인율 탭(price_rules)과 재고방 원가는 건드리지 않음. 저장 권한 = 할인율 관리 권한(stkSafeCanToggle). */
+   ★JDR1230 (12/30 호준님 "우리 할인율탭에있는 할인율을 한번 가져와서 채워넣으면될거같은데 · 같은패턴은 같은할인율로 변경되고 만약 17인치이하 18인치이상 이런식으로 사이즈까지나뉘면 그것도 반영" → "둘다만들어")
+   화면 할인율의 순서 = ① 그 상품에 직접 적은 값(jeonsan_edits.dr) → ② 패턴 규칙에 적은 숫자(settings 'jeonsan_rate_rules') → ③ 할인율 탭(price_rules · 한국본사 / 넥센 칸 · 안전 뺀 값) → ④ 탭에 없으면 한국 = 9월 표(JSR_HK_RATE) · 넥센 = 사이트 기본DC가
+   규칙 한 개 = {br,p, hi(큰 인치 %) , lo(작은 인치 %) , cut(나누는 인치 — 없으면 17 · 0 = 안 나눔) , acc(비워 둔 칸이 이미 내려온 폭), step(매달 줄일 폭), first('YYYY-MM' 처음 줄이는 달), min(더 안 내려갈 값), by, at}
+   비워 둔 칸 = 할인율 탭을 그대로 따라감. 탭이 스스로 달마다 바뀌는 줄(윈터 자동 내림 WTR1230 · 그 달 줄)에는 규칙의 「매달 줄이기」를 또 하지 않음(두 번 깎이지 않게).
+   적은 숫자 = 화면에 보이는 숫자(안전 2를 또 빼지 않음). 줄이기는 날짜로 계산하므로 매달 1일(한국 시각)에 저절로 바뀜 — 윈터는 2월까지만.
+   할인율 탭(price_rules)과 재고방 원가는 읽기만 하고 건드리지 않음. 저장 권한 = 할인율 관리 권한(stkSafeCanToggle). */
 var JSR_RULE_KEY='jeonsan_rate_rules', JDR_TBL='9월 표';
-var JDR={data:null,sel:{},q:'',f:'win',tab:null,tabErr:'',step:'list',busy:false,plan:null,d:null,hist:false,pats:null};
+var JDR={data:null,sel:{},q:'',f:'all',br:'',tab:null,tabAt:0,tabErr:'',tabP:null,ix:null,nxN:null,nxErr:'',step:'list',busy:false,plan:null,d:null,hist:false,pats:null};
 function jdrYm(){ var t=new Date(Date.now()+9*3600000); return t.getUTCFullYear()*12+t.getUTCMonth(); }
 function jdrYmOf(s){ var m=String(s||'').match(/^(\d{4})-(\d{2})$/); return m?(+m[1])*12+(+m[2])-1:null; }
 function jdrYmS(n){ var y=Math.floor(n/12), m=n%12+1; return y+'-'+(m<10?'0':'')+m; }
@@ -43193,113 +43196,201 @@ function jdrKey(br,p){ return String(br||'')+'|'+String(p||'').toUpperCase(); }
 function jdrList(){ return (JDR.data&&JDR.data.list)||{}; }
 function jdrNum(v){ if(v===''||v==null)return null; v=parseFloat(v); return isNaN(v)?null:v; }
 function jdrInch(sz){ return parseInt((String(sz||'').match(/R(\d{2})/i)||[])[1],10)||0; }
-function jdrBand(sz){ var n=jdrInch(sz); return n?(n>=17?'hi':'lo'):''; }
-/* 규칙 하나의 그 달 값. auto = 규칙이 없을 때의 값(9월 표) — 그 칸을 비워 둔 규칙은 여기서 출발 */
-function jdrVal(r,band,auto,ym){ if(!r||!band)return NaN; var b=jdrNum(r[band]), top=(b!=null)?b:((auto==null||auto==='')?NaN:parseFloat(auto)); if(isNaN(top))return NaN;
-  var st=jdrNum(r.step)||0, f=jdrYmOf(r.first), n=(st>0&&f!=null&&ym>=f)?(ym-f+1):0, tot=(b!=null?0:(jdrNum(r.acc)||0))+n*st, v=top-tot, mn=jdrNum(r.min);
-  if(tot>0&&mn!=null&&v<mn)v=Math.min(top,mn);
-  return Math.max(0,Math.round(v*10)/10); }
-function jdrRule(it){ if(!it||it.src!=='hk'||!it.main2)return null; return jdrList()[jdrKey(it.br,it.pat)]||null; }
-function jdrDr(it,rt){ var auto=jsrAutoDr(it,rt), r=jdrRule(it); if(!r)return auto; var v=jdrVal(r,jdrBand(it.size),auto,jdrYm()); return isNaN(v)?auto:v; }
+function jdrCut(r){ return (!r||r.cut==null||r.cut==='')?17:(+r.cut||0); }
+function jdrBand(sz,cut){ var n=jdrInch(sz); if(!n)return ''; if(cut===0)return 'hi'; return n>=(cut||17)?'hi':'lo'; }
+function jdrBandNm(b,cut){ return cut===0?'모든 인치':(b==='hi'?cut+'인치 이상':(cut-1)+'인치 이하'); }
+function jdrFlat(s){ return String(s==null?'':s).toUpperCase().replace(/[^A-Z0-9가-힣]/g,''); }
+/* 넥센 사이트의 줄임 이름 → 할인율 탭의 이름 (12/24 재고방 상품 번호로 이어 확인: NP=N'PRIZ · NF=N'FERA · NB=N'BLUE · WG=WINGUARD · RO=ROADIAN · WG WS=WINSPIKE · WG Snow'G 2=SNOW'G WH2) */
+var JDR_NX={NP:"N'PRIZ",NF:"N'FERA",NB:"N'BLUE",WG:'WINGUARD',RO:'ROADIAN'}, JDR_NXA={WINGUARDSNOWG2:'WINGUARDSNOWGWH2'}, JDR_NXV=/^(SUV|EV|AI|EVROOT)$/;
+function jdrNxFlat(p){ var w=String(p||'').trim().toUpperCase().split(/\s+/); if(JDR_NX[w[0]]&&w.length>1)w[0]=JDR_NX[w[0]]; if(w[0]==='WINGUARD'&&w[1]==='WS')w[1]='WINSPIKE'; var f=jdrFlat(w.join('')); return JDR_NXA[f]||f; }
+function jdrNxShort(nm){ var u=String(nm||'').toUpperCase(); for(var k in JDR_NX)if(u.indexOf(JDR_NX[k])===0)return k+' '+String(nm).slice(JDR_NX[k].length).trim(); return ''; }
+/* ── 할인율 탭 찾기: 이 창에서 탭을 열어 고쳤으면(STK_RATE.rules 가 더 새것) 그것을, 아니면 전산재고방이 읽은 것(JDR.tab) ── */
+function jdtTab(){ var a=JDR.tab, b=(typeof STK_RATE!=='undefined'&&STK_RATE)?STK_RATE.rules:null; return (b&&b.length&&(+STK_RATE.ts||0)>=(JDR.tabAt||0))?b:a; }
+function jdtW(){ var w=window.WTR1230; return (w&&!w.off&&w._t&&w._t.drops)?w:null; }
+function jdtMon(r){ return !!(stkRuleMonth(r)&&stkRuleIsPromo(r)); }
+function jdtWin(r){ return /윈터/.test(String(r.sub||''))||/계절/.test(String(r.apply_kind||'')); }
+/* 그 줄이 어느 해의 그 달인가 — WTR1230 과 같은 셈(있으면 그 함수, 없으면 여기서) */
+function jdtYm(r){ if(r.wtr)return r.wtr.y; var y=JDT_Y.get(r); if(y===undefined){ y=jdtYm0(r); JDT_Y.set(r,y); } return y; }
+var JDT_Y=new Map();
+function jdtYm0(r){ var W=jdtW(); if(W)return W._t.ymOf(r); var m=stkRuleMonth(r), t=String(r.sub||'').match(/([0-9]{2})년 *([0-9]{1,2})월/); if(t&&+t[2]===m)return (2000+(+t[1]))*12+m-1; var d=new Date(String(r.updated_at||'')), u=jdrYm(); if(!isNaN(d.getTime())){ var k=new Date(d.getTime()+9*3600000); u=k.getUTCFullYear()*12+k.getUTCMonth(); } var g=(m-1-u%12+12)%12; return g<=5?u+g:u+g-12; }
+function jdtIx(){ var T=jdtTab(); if(!T||!T.length)return null; var c=JDR.ix, ym=jdrYm(); if(c&&c.T===T&&c.n===T.length&&c.ym===ym)return c; JDT_Y=new Map(); c={T:T,n:T.length,ym:ym,hk:{},nc:{},nn:{},mon:[]};
+  T.forEach(function(r){ if(!r||stkRateIsOld(r)||stkRateQtyIsBonus(r)||isNaN(parseFloat(r.rate)))return; var b=r.brand, sp=stkRateSupName(r.sup), o=null, k='';
+    if((b==='한국'||b==='라우펜')&&sp==='한국본사'){ k=b+'|'+String(r.code||'').toUpperCase().trim(); if(!r.code)return; o=c.hk; }
+    else if(b==='넥센'&&sp==='넥센'){ var cd=jdrFlat(r.code); if(/^[0-9A-Z]{4,6}NXK$/.test(cd)){ k=cd; o=c.nc; } else { k=jdrFlat(r.pattern_name)||cd; o=c.nn; } if(!k)return; } else return;
+    (o[k]=o[k]||[]).push(r); if(jdtMon(r))c.mon.push([(b==='넥센'?'넥센':'한국')+(STK_RATE_SUP_PRIO[r.sup]||0)+(jdtWin(r)?'w':''),jdtYm(r)]); }); return JDR.ix=c; }
+function jdtLast(ix,g,ym){ var m=-1; ix.mon.forEach(function(x){ if(x[0]===g&&x[1]<=ym&&x[1]>m)m=x[1]; }); return m; }   /* 그 거래처가 ym 까지 낸 가장 최근 달 */
+function jdtSzKey(s){ var g=String(s||'').match(/\d+/g)||[]; if(g.length>=3&&g[0].length===3&&g[1].length===2&&g[2].length===2){ return (g[1]==='80'?[g[0],g[2]]:[g[0],g[1],g[2]]).join(' '); } return g.slice(0,2).join(' '); }   /* 편평비 80은 생략한 것과 같음 */
+function jdtPlyOf(r){ var o=[]; String(r.sub||'').replace(/(\d{1,2})P(?![A-Za-z가-힣])/g,function(a,n){ o.push(+n); }); return o; }
+/* 줄 조건이 이 상품에 맞나 — 안 맞으면 -1, 맞으면 얼마나 딱 맞는지(사이즈 > 인치 > 산지 · P수 — 9월 표와 같은 무게) */
+function jdtFit(r,it){ var s=0, n=jdrInch(it.size), ic=String(r.inch_cond||'').trim(), sc=String(r.size_cond||'').trim(), oc=String(r.org_cond||'').trim(), pl=jdtPlyOf(r);
+  if(ic&&ic!=='전사이즈'){ var a=ic.match(/^(\d{2})\s*[~-]\s*(\d{2})$/), m=ic.match(/(\d{2})\s*(?:인치)?\s*(이상|이하|미만)?/); if(!n||!m)return -1; if(a){ if(n<+a[1]||n>+a[2])return -1; } else if(m[2]==='이상'){ if(n<+m[1])return -1; } else if(m[2]==='이하'){ if(n>+m[1])return -1; } else if(m[2]==='미만'){ if(n>=+m[1])return -1; } else if(n!==+m[1])return -1; s+=5; }
+  if(sc&&/\d{2}/.test(sc)){ var k=jdtSzKey(it.size); if(!sc.split(/[,，]/).some(function(x){ return jdtSzKey(x)===k; }))return -1; s+=10; }
+  if(oc){ if(String(it.org||'').indexOf(oc)<0)return -1; s+=3; }
+  if(pl.length){ if(pl.indexOf(+it.ply||4)<0)return -1; s+=3; }
+  return s; }
+/* 그 패턴의 줄들 가운데 이 상품·그 달에 맞는 줄 하나: 프로모션 거래처 먼저 → 가장 최근 달(그 거래처가 새 달을 냈는데 이 패턴이 빠졌으면 끝난 행사로 봄) → 가장 딱 맞는 조건 → 값이 다르면 낮은 쪽 */
+function jdtPick(ix,rows,it,ym){ if(!rows||!rows.length)return null; var P={}; rows.forEach(function(r){ var p=STK_RATE_SUP_PRIO[r.sup]||0; (P[p]=P[p]||[]).push(r); });
+  var ks=Object.keys(P).map(Number).sort(function(a,b){ return b-a; }); for(var i=0;i<ks.length;i++){ var C=[], M={}; P[ks[i]].forEach(function(r){ if(!jdtMon(r)){ C.push(r); return; } var g=jdtWin(r)?'w':'', y=jdtYm(r); if(y>ym)return; var m=M[g]=M[g]||{y:-1,L:[]}; if(y>m.y){ m.y=y; m.L=[]; } if(y===m.y)m.L.push(r); });
+    Object.keys(M).forEach(function(g){ if(M[g].y===jdtLast(ix,(it.src==='nx'?'넥센':'한국')+ks[i]+g,ym))C=C.concat(M[g].L); });
+    var best=null, bs=-1, tie=0; C.forEach(function(r){ var s=jdtFit(r,it); if(s<0)return; s=s*2+(jdtMon(r)?1:0); if(s>bs){ bs=s; best=r; tie=0; } else if(s===bs&&parseFloat(r.rate)!==parseFloat(best.rate)){ tie++; if(parseFloat(r.rate)<parseFloat(best.rate))best=r; } });
+    if(best){ var o=jdtVal(best,ym); o.r=best; o.tie=tie; return o; } } return null; }
+/* 그 줄의 그 달 값(안전 빼기 전). self = 탭이 이미 그 달 값을 갖고 있음 · gap = 그 달 줄이 없어 몇 달 전 줄을 쓰는지 */
+function jdtVal(r,ym){ var v=parseFloat(r.rate), o={v:v,y:null,self:false,gap:0,day:''}; if(!jdtMon(r))return o; var y=jdtYm(r), W=jdtW(); o.y=y; o.gap=ym-y; o.self=(y===ym);
+  if(W&&(r.wtr||W._t.isW(r))){ var b=r.wtr?r.wtr.y0:y, raw=r.wtr?r.wtr.raw:v; o.v=Math.max(0,Math.round((raw-W._t.drops(b,ym)*W.step)*100)/100); o.y=ym; o.gap=0; o.self=true; o.auto=(b!==ym); return o; }
+  if(ym===jdrYm()){ var m=String(r.sub||'').match(/(\d{1,2})\s*~\s*(\d{1,2})일 주문\s*(\d+(?:\.\d+)?)\s*%/), d=new Date(Date.now()+9*3600000).getUTCDate(); if(m&&d>=+m[1]&&d<=+m[2]){ o.v=parseFloat(m[3]); o.day=m[1]+'~'+m[2]+'일'; } }
+  return o; }
+/* 넥센 상품 → 탭의 어느 이름인가: 제품번호 줄 → 이름 + 뒷말(SUV·EV — 재고방 상품 이름으로만 앎) → 이름 → 재고방 상품 이름 그대로 */
+function jdrNxKey(it){ if(it._nk)return {k:it._nk,b:it._nb||it._nk,code:!!it._nc}; var ix=jdtIx(), c=jdrFlat(it.pid), b=jdrNxFlat(it.pat), n=(JDR.nxN||{})[c]||''; if(ix&&ix.nc[c]&&ix.nc[c].some(function(r){ return jdtFit(r,it)>=0; }))return {k:c,b:b,code:true};
+  if(ix&&n&&n!==b){ if(ix.nn[n]&&n.indexOf(b)===0&&JDR_NXV.test(n.slice(b.length)))return {k:n,b:b}; if(!ix.nn[b]&&ix.nn[n])return {k:n,b:n}; } return {k:b,b:b}; }
+function jdtFind(it,ym){ var ix=jdtIx(); if(!ix||!it||!it.main2)return null; if(it.src==='hk'){ var a=ix.hk[it.br+'|'+String(it.pat||'').toUpperCase()], o=jdtPick(ix,a,it,ym); if(!o&&it.patOld)o=jdtPick(ix,ix.hk[it.br+'|'+String(it.patOld).toUpperCase()],it,ym); return o; }
+  if(it.src==='nx'){ var q=jdrNxKey(it); if(q.code)return jdtPick(ix,ix.nc[q.k],it,ym); return jdtPick(ix,ix.nn[q.k],it,ym)||(q.b!==q.k?jdtPick(ix,ix.nn[q.b],it,ym):null); } return null; }
+/* 규칙이 없을 때의 값: 할인율 탭 → (한국) 9월 표 · (넥센) 사이트 기본DC가 */
+function jdrBaseAt(it,ym){ var t=null; try{ t=jdtFind(it,ym); }catch(e){ console.error('JDR1230 할인율 탭 찾기',e); } if(t)return {v:jsrAutoDr(it,{raw:t.v/100}),how:'tab',t:t}; var rt=jsrRateOf(it), a=jsrAutoDr(it,rt); return {v:(a===''||a==null)?NaN:a,how:isNaN(a)?'':(it.src==='hk'?'tbl':'site'),rt:rt}; }
+function jdrIsWin(p){ return JDR_WIN.test(String(p||''))||/윈가드|WINGUARD|WINSPIKE|^WG /i.test(String(p||'')); }
+function jdrMonths(f,ym,win){ if(f==null||ym<f)return 0; if(win){ var feb=f+((1-f%12)+12)%12; if(ym>feb)ym=feb; } return ym-f+1; }   /* 윈터는 2월까지만 내려가고 멈춤(12/30 호준님 「2월까지 할인율을 떨어트리고 그이후로는 유지」) */
+/* 규칙까지 넣은 그 달 값. how = rule(규칙이 정한 값) · tab · tbl · site · ''(할인율 없음) */
+function jdrAt(it,r,ym){ var b=jdrBaseAt(it,ym); if(!r)return b; var band=jdrBand(it.size,jdrCut(r)); if(!band)return b; var n0=jdrNum(r[jdrCut(r)===0?'hi':band]), st=jdrNum(r.step)||0, f=jdrYmOf(r.first), mn=jdrNum(r.min), win=jdrIsWin(r.p), top, tot;
+  if(st<=0)f=null; if(n0!=null){ top=n0; tot=st*jdrMonths(f,ym,win); }
+  else { if(isNaN(b.v))return b; top=b.v; if(b.t&&b.t.self)tot=0; else if(b.t&&b.t.gap>0)tot=(f==null)?0:st*jdrMonths(Math.max(f,b.t.y+1),ym,win); else tot=(jdrNum(r.acc)||0)+st*jdrMonths(f,ym,win); if(!(tot>0))return b; }
+  var v=top-tot; if(tot>0&&mn!=null&&v<mn)v=Math.min(top,mn); return {v:Math.max(0,Math.round(v*10)/10),how:'rule',own:n0!=null,t:b.t,rt:b.rt}; }
+function jdrKeys(it){ if(!it||!it.main2)return []; if(it.src==='hk')return [jdrKey(it.br,it.pat)]; if(it.src==='nx'){ var q=jdrNxKey(it); return (q.code||q.k===q.b)?[jdrKey('넥센',q.k)]:[jdrKey('넥센',q.k),jdrKey('넥센',q.b)]; } return []; }
+function jdrRule(it){ var ks=jdrKeys(it), L=jdrList(); for(var i=0;i<ks.length;i++)if(L[ks[i]])return L[ks[i]]; return null; }
+function jdrNow(it){ return jdrAt(it,jdrRule(it),jdrYm()); }
+function jdrDr(it,rt){ if(!it||(it.src!=='hk'&&it.src!=='nx'))return jsrAutoDr(it,rt); return jdrNow(it).v; }
+function jdrSite(it){ return !it||it.src!=='nx'||jdrNow(it).how==='site'; }   /* 넥센: 사이트 값을 그대로 쓰는 줄인가(그때만 사이트 기본DC가를 실원가로) */
 function jdrDay(iso){ var t=Date.parse(iso||''); if(!t)return ''; var d=new Date(t+9*3600000); return (d.getUTCMonth()+1)+'/'+d.getUTCDate(); }
-function jdrRuleTxt(r){ var st=jdrNum(r.step)||0; if(!(st>0))return '줄이지 않음'; var f=jdrYmOf(r.first), mn=jdrNum(r.min); return (f>jdrYm()?jdrMon(f)+'부터 ':'')+'매달 −'+st+(mn!=null?' · '+mn+'%까지':''); }
-function jdrOn(it){ var r=jdrRule(it); return !!(r&&!isNaN(jdrVal(r,jdrBand(it.size),jsrAutoDr(it,jsrRateOf(it)),jdrYm()))); }
-function jdrNote(it){ if(!jdrOn(it))return ''; var r=jdrRule(it); return '<span style="color:#1d4ed8;font-weight:800">할인율 규칙</span> · '+esc((jdrNum(r[jdrBand(it.size)])==null?JDR_TBL+'에서 출발 · ':'')+jdrRuleTxt(r)+' · '+(r.by||'')+' '+jdrDay(r.at)); }
+function jdrRuleTxt(r){ var st=jdrNum(r.step)||0; if(!(st>0))return '줄이지 않음'; var f=jdrYmOf(r.first), mn=jdrNum(r.min); return (f>jdrYm()?jdrMon(f)+'부터 ':'')+'매달 −'+st+(mn!=null?' · '+mn+'%까지':'')+(jdrIsWin(r.p)?' · 2월까지':''); }
+function jdrOwn(r){ return !!r&&(jdrNum(r.hi)!=null||(jdrCut(r)!==0&&jdrNum(r.lo)!=null)); }
+function jdrOn(it){ return !!it&&(it.src==='hk'||it.src==='nx')&&jdrNow(it).how==='rule'; }
+function jdrQty(it){ if(it.src!=='hk')return ''; var q=((jsrRateOf(it)||{}).qty)||[]; return q.length?' · <span title="'+esc(q.map(function(y){return y.q+' '+Math.round(y.raw*100)+'% '+(y.note||'');}).join('\n'))+'">수량 조건 '+q.length+'</span>':''; }
+function jdrNote(it){ var t=jdrNote0(it); return t?t+jdrQty(it):''; }
+function jdrNote0(it){ if(!it||(it.src!=='hk'&&it.src!=='nx'))return ''; var a=jdrNow(it), r=jdrRule(it); if(a.how==='rule')return '<span style="color:#1d4ed8;font-weight:800">할인율 규칙</span> · '+esc((a.own?'':(a.t?'할인율 탭':(it.src==='hk'?JDR_TBL:'사이트 값'))+'에서 출발 · ')+jdrRuleTxt(r)+' · '+(r.by||'')+' '+jdrDay(r.at)); if(a.how==='tab')return jdtNote(a.t);
+  var w=JDR.tabErr?'할인율 탭을 못 읽음':(!JDR.tab?'할인율 탭 읽는 중':'할인율 탭에 없는 패턴'); return a.how?'<span style="color:'+(JDR.tabErr?'#b91c1c':'#b45309')+';font-weight:800">'+w+'</span> · '+(it.src==='hk'?JDR_TBL+' 값':'넥센 사이트 기본DC가 '+jsrW(it.std)+'원 기준'):''; }
+function jdtNote(t){ var r=t.r, real=(typeof STK_RATE!=='undefined'&&STK_RATE&&STK_RATE.real), sf=(typeof STK_SAFE!=='undefined'&&STK_SAFE&&STK_SAFE.safe)||0; return '<span style="color:#0f766e;font-weight:800">할인율 탭</span> · '+esc([(r.brand==='넥센'?'':stkRateSupName(r.sup)+' ')+(r.code||r.pattern_name),stkRateCond(r),jdtMonNm(t),t.day?t.day+' 주문':'',t.tie?'맞는 줄이 여럿 — 낮은 쪽':'',real?'원본율':'안전(원본 −'+sf+')'].filter(Boolean).join(' · ')); }
+function jdtMonNm(t){ if(t.y==null)return ''; if(t.gap>0)return jdrMon(t.y)+' 값('+jdrMon(t.y+t.gap)+' 줄이 아직 없음)'; return jdrMon(t.y)+(t.auto?' 자동':''); }
 /* 재고표 할인율 숫자 옆의 작은 글자 = 그 할인율의 기준 */
-function jdrTag(it,p){ if(!p||p.dr==='')return ''; var c='', t=''; if(p.man&&p.man.dr){ c=' m'; t='직접'; } else if(it.src==='nx')t='기본DC'; else if(it.src==='sb')t='공급가'; else if(it.src==='pg')t='최저가'; else if(it.src==='ap')t='재고방'; else if(jdrOn(it)){ c=' r'; t='규칙'; } else t=JDR_TBL;
+function jdrTag(it,p){ if(!p||p.dr==='')return ''; var c='', t='', a=null; if(p.man&&p.man.dr){ c=' m'; t='직접'; } else if(it.src==='sb')t='공급가'; else if(it.src==='pg')t='최저가'; else if(it.src==='ap')t='재고방'; else { a=jdrNow(it); if(a.how==='rule'){ c=' r'; t='규칙'; } else if(a.how==='tab'){ c=(a.t&&a.t.gap>0)?' w':' t'; t=(a.t&&a.t.gap>0)?'탭 '+jdrMon(a.t.y):'탭'; } else if(JDR.tabErr){ c=' w'; t='탭 못 읽음'; } else t=(it.src==='nx'?'기본DC':JDR_TBL); }
   return '<small class="jdr-tag'+c+'" title="'+esc(String(jsrRateNote(p,it)).replace(/<[^>]*>/g,''))+'">'+t+'</small>'; }
 /* ── 읽기 ── */
 async function jdrLoad(){ var v=await jsrSetGet(JSR_RULE_KEY); if(typeof v==='string'){ try{ v=JSON.parse(v); }catch(e){ throw new Error('할인율 규칙 자료가 깨져 있어요'); } } JDR.data=(v&&typeof v==='object'&&v.list)?v:{rev:0,list:{},hist:[]}; if(!Array.isArray(JDR.data.hist))JDR.data.hist=[]; return JDR.data; }
+/* 할인율 탭 읽기: 방 열 때 · 창 열 때(force) · 조회할 때 5분이 지났으면. 못 읽으면 숨기지 않고 표에 「탭 못 읽음」으로 보임 */
+function jdtLoad(force){ if(JDR.tabP)return JDR.tabP; if(!force&&JDR.tab&&!JDR.tabErr&&Date.now()-JDR.tabAt<300000)return Promise.resolve(false); var t0=Date.now();
+  return JDR.tabP=(async function(){ var ch=false; try{ var a=await sbRulesAll(); if(!a||!a.length)throw new Error('할인율 탭이 비어 있어요'); JDR.tab=a; JDR.tabAt=t0; JDR.tabErr=''; JDR.ix=null; ch=true; }catch(e){ ch=!JDR.tabErr; JDR.tabErr=String(e&&e.message||e); console.error('JDR1230 할인율 탭',e); }
+    if(!JDR.nxN){ try{ var o={}, s=0; for(;;){ var r=await sb.from('ping_products').select('code,name').eq('brand','넥센').order('id',{ascending:true}).range(s,s+999); if(r.error)throw r.error; (r.data||[]).forEach(function(p){ var c=jdrFlat(p.code); if(c)o[c]=jdrFlat(p.name); }); if((r.data||[]).length<1000)break; s+=1000; } JDR.nxN=o; JDR.nxErr=''; ch=true; }catch(e){ JDR.nxErr=String(e&&e.message||e); console.error('JDR1230 넥센 상품 이름',e); } }
+    JDR.tabP=null; return ch; })(); }
+function jdtWait(ms){ return Promise.race([jdtLoad(),new Promise(function(r){ setTimeout(function(){ r('late'); },ms); })]).then(function(v){ if(v==='late'&&JDR.tabP)JDR.tabP.then(function(){ jdrRedraw(); }); return v; }); }
+function jdrRedraw(){ var i0=document.getElementById('jsr-q'), t0=i0?i0.value:null; jsrRender(); var i1=document.getElementById('jsr-q'); if(i1&&t0!=null)i1.value=t0; if(jdrIsOpen()&&JDR.step==='list'&&!JDR.busy){ JDR.pats=null; jdrPaint(); } }
 /* 다른 사람이 바꾼 규칙을 조회·방 열기 때 다시 받아 옴 */
-async function jdrRefresh(){ var a=JDR.data?JDR.data.rev:-1; try{ await jdrLoad(); JDR.err=''; }catch(e){ JDR.err=String(e&&e.message||e); stkToast('할인율 규칙을 새로 못 읽었어요 — 아까 읽은 규칙으로 보입니다'); console.error('JDR1228 규칙 읽기',e); return false; }
-  if(JDR.data.rev!==a){ var i0=document.getElementById('jsr-q'), t0=i0?i0.value:null; jsrRender(); var i1=document.getElementById('jsr-q'); if(i1&&t0!=null)i1.value=t0; if(jdrIsOpen())jdrPaint(); } return true; }
-/* ── 패턴 목록: 9월 표 + 규칙 + 직접 적은 상품 + 할인율 탭 + 최근 조회한 상품 ── */
-function jdrManual(){ var o={}; Object.keys(JSR.edits||{}).forEach(function(k){ if(k.indexOf('hk|')!==0)return; var e=JSR.edits[k]; if(!e||e.dr==null||e.dr==='')return; var w=String(e.lbl||'').split(' '); if(w.length<3)return; var kk=jdrKey(w[0],w[1]); (o[kk]=o[kk]||[]).push({key:k,dr:parseFloat(e.dr),band:jdrBand(w.slice(2).join(' ')),sz:w.slice(2).join(' ')}); }); return o; }
+async function jdrRefresh(){ var a=JDR.data?JDR.data.rev:-1; var tp=jdtLoad(); try{ await jdrLoad(); JDR.err=''; }catch(e){ JDR.err=String(e&&e.message||e); stkToast('할인율 규칙을 새로 못 읽었어요 — 아까 읽은 규칙으로 보입니다'); console.error('JDR1228 규칙 읽기',e); try{ if(await tp)jdrRedraw(); }catch(e2){} return false; }
+  if(JDR.data.rev!==a)jdrRedraw(); if(await tp)jdrRedraw(); return true; }
+/* ── 패턴 목록: 할인율 탭 + 9월 표 + 규칙 + 직접 적은 상품 + 최근 조회한 상품 ── */
+function jdrManual(){ var o={}; Object.keys(JSR.edits||{}).forEach(function(k){ var nx=k.indexOf('nx|')===0; if(!nx&&k.indexOf('hk|')!==0)return; var e=JSR.edits[k]; if(!e||e.dr==null||e.dr==='')return; var w=String(e.lbl||'').trim().split(/\s+/); if(w.length<3)return; var sz, p; if(nx){ sz=w[w.length-1]; p=w.slice(1,-1).join(' '); } else { p=w[1]; sz=w.slice(2).join(' '); }
+    var it={src:nx?'nx':'hk',main2:true,br:w[0],pat:p,pid:k.slice(3),size:sz,ply:4,org:''}; jdrKeys(it).slice(0,1).forEach(function(kk){ (o[kk]=o[kk]||[]).push({key:k,dr:parseFloat(e.dr),sz:sz}); }); }); return o; }
 var JDR_WIN=/^(W\d{3}|IW\d{2}|RW\d{2}|DW\d{2}|LW\d{2})/i, JDR_PAT=/^[A-Z]{1,3}\d{2,4}[A-Z+]{0,3}$/i;
-function jdrTabRows(){ return (JDR.tab||[]).filter(function(r){ return (r.brand==='한국'||r.brand==='라우펜')&&STK_RATE_SUP_MERGE[r.sup]==='한국본사'&&!stkRateIsOld(r)&&!stkRateQtyIsBonus(r); }); }
-function jdrPats(){ var o={}; var add=function(br,p,nm,win,real){ p=String(p||'').toUpperCase().trim(); if((br!=='한국'&&br!=='라우펜')||!p||(!real&&!JDR_PAT.test(p)))return null; var k=jdrKey(br,p); var x=o[k]=o[k]||{k:k,br:br,p:p,nm:'',win:JDR_WIN.test(p),items:[]}; if(nm&&!x.nm&&!/^(HANKOOK|LAUFENN)$/i.test(String(nm).trim()))x.nm=String(nm).trim(); if(win)x.win=true; return x; };
-  JSR_HK_RATE.forEach(function(x){ add(x.b,x.p,'',x.kind==='계절상품'); });
-  Object.keys(jdrList()).forEach(function(k){ var r=jdrList()[k]; add(r.br,r.p); });
-  Object.keys(jdrManual()).forEach(function(k){ var w=k.split('|'); add(w[0],w[1]); });
-  jdrTabRows().forEach(function(r){ add(r.brand,r.code,r.pattern_name,/윈터/.test(String(r.sub||''))); });
-  var seen={}; var put=function(it){ if(!it||!it.main2||seen[it.pid])return; seen[it.pid]=1; var x=add(it.br,it.pat,it.nm,false,true); if(x)x.items.push(it); };
-  try{ ((JSR.res&&JSR.res.hk&&JSR.res.hk.items)||[]).forEach(put); Object.keys(JSR.cache||{}).forEach(function(k){ ((JSR.cache[k]&&JSR.cache[k].rows)||[]).forEach(function(r){ put(jsrItem(r)); }); }); }catch(e){ console.error('JDR1228 최근 조회',e); }
-  var L=Object.keys(o).map(function(k){ return o[k]; }); var rk=function(x){ return !x.win?3:(/^W\d/.test(x.p)?0:(/^IW/.test(x.p)?1:2)); }; L.sort(function(a,b){ return rk(a)-rk(b)||(a.br===b.br?0:(a.br==='한국'?-1:1))||String(a.p).localeCompare(String(b.p)); }); return L; }
-/* 규칙이 없을 때의 값들(안전 뺀 값) — 실제 화면과 같은 함수로 인치마다 계산. 사이즈마다 다르면 여러 개 */
-function jdrAuto(x,band){ var c=x._a=x._a||{}; if(c[band])return c[band]; var vs={}, by={}; var one=function(it){ var rt=jsrRateOf(it), v=jsrAutoDr(it,rt); if(!isNaN(v)&&v!==''){ vs[v]=1; if(rt&&rt.x)by[[rt.x.kind,rt.x.inch].filter(Boolean).join(' ')]=1; } };
-  var mk=function(sz,org,ply,pid){ return {src:'hk',main2:true,br:x.br,pat:x.p,patOld:'',size:sz,org:org||'',ply:ply||4,pid:pid||'-',matnr:'-',tags:[],nm:''}; };
-  (band==='hi'?[17,18,19,20,21,22]:[13,14,15,16]).forEach(function(n){ one(mk('000/00R'+n)); });
-  JSR_HK_RATE.forEach(function(r){ if(r.b!==x.br||String(r.p||'').toUpperCase()!==x.p||!(r.sz||r.org||r.m||/^\d+P$/.test(r.q||'')))return; var n=parseInt(r.inch,10)||0; var sz=r.sz?String(r.sz):('000/00R'+(n||(band==='hi'?18:15))); if(jdrBand(sz)&&jdrBand(sz)!==band)return; if(!jdrBand(sz))return; one(mk(sz,r.org,/^\d+P$/.test(r.q||'')?parseInt(r.q,10):4,r.m)); });
-  x.items.forEach(function(it){ if(jdrBand(it.size)===band)one(it); });
-  return c[band]={v:Object.keys(vs).map(Number).sort(function(a,b){ return a-b; }),by:Object.keys(by)}; }
-function jdrSet(x,band,r,ym){ var a=jdrAuto(x,band).v; if(!r)return a.slice(); var o={}; if(jdrNum(r[band])!=null)o[jdrVal(r,band,null,ym)]=1; else a.forEach(function(v){ var z=jdrVal(r,band,v,ym); if(!isNaN(z))o[z]=1; }); return Object.keys(o).map(Number).sort(function(p,q){ return p-q; }); }
+function jdrPats(){ var o={}, ix=jdtIx()||{hk:{},nc:{},nn:{}};
+  var add=function(br,p,nm,win,real){ p=String(p||'').toUpperCase().trim(); if((br!=='한국'&&br!=='라우펜')||!p||(!real&&!JDR_PAT.test(p)))return null; var k=jdrKey(br,p); var x=o[k]=o[k]||{k:k,src:'hk',br:br,p:p,nm:'',sh:'',win:JDR_WIN.test(p),items:[],rows:[]}; if(nm&&!x.nm&&!/^(HANKOOK|LAUFENN)$/i.test(String(nm).trim()))x.nm=String(nm).trim(); if(win)x.win=true; return x; };
+  var addN=function(f,p,sh,win,code){ if(!f)return null; var k=jdrKey('넥센',f), x=o[k]=o[k]||{k:k,src:'nx',br:'넥센',p:String(p||f),nm:'',sh:'',fk:f,code:code||'',win:false,items:[],rows:[]}; if(sh&&!x.sh)x.sh=sh; if(win||jdrIsWin(x.p))x.win=true; return x; };
+  Object.keys(ix.hk).forEach(function(k){ ix.hk[k].forEach(function(r){ var x=add(r.brand,r.code,r.pattern_name,/윈터/.test(String(r.sub||''))); if(x)x.rows.push(r); }); });
+  Object.keys(ix.nn).forEach(function(k){ ix.nn[k].forEach(function(r){ var x=addN(k,r.pattern_name||r.code,jdrNxShort(r.pattern_name),jdtWin(r)); if(x)x.rows.push(r); }); });
+  Object.keys(ix.nc).forEach(function(k){ ix.nc[k].forEach(function(r){ var x=addN(k,r.pattern_name||r.code,'',jdtWin(r),k); if(x)x.rows.push(r); }); });
+  JSR_HK_RATE.forEach(function(x){ var u=String(x.p||'').toUpperCase(); if(x.b==='한국'&&!ix.hk['한국|'+u]&&ix.hk['라우펜|'+u])return; add(x.b,x.p,'',x.kind==='계절상품'); });   /* 9월 표가 라우펜 LD01·LH01·LH41 을 한국으로 적어 둔 것은 목록에서 뺌(탭엔 라우펜으로 있음) */
+  Object.keys(jdrList()).forEach(function(k){ var r=jdrList()[k]; if(r.br==='넥센')addN(k.split('|')[1],r.p,'',false,r.code); else add(r.br,r.p); });
+  Object.keys(jdrManual()).forEach(function(k){ var w=k.split('|'); if(w[0]==='넥센')addN(w[1],w[1],'',false); else add(w[0],w[1]); });
+  var seen={}; var put=function(it){ if(!it||!it.main2||seen[it.src+it.pid])return; seen[it.src+it.pid]=1; if(it.src==='nx'){ var q=jdrNxKey(it), y=addN(q.k,(q.code||q.k!==q.b)?q.k:it.pat,q.code?'':it.pat,(it.tags||[]).indexOf('겨울')>=0,q.code?q.k:''); if(y)y.items.push(it); return; } var x=add(it.br,it.pat,it.nm,false,true); if(x)x.items.push(it); };
+  try{ ['hk','nx'].forEach(function(s){ ((JSR.res&&JSR.res[s]&&JSR.res[s].items)||[]).forEach(put); }); Object.keys(JSR.cache||{}).forEach(function(k){ var c=JSR.cache[k]||{}; (c.rows||[]).forEach(function(r){ put(jsrItem(r)); }); ((c.nx&&c.nx.rows)||[]).forEach(function(r){ put(jsrItemNx(r)); }); }); }catch(e){ console.error('JDR1228 최근 조회',e); }
+  var L=Object.keys(o).map(function(k){ return o[k]; }); L.forEach(jdrCutOf); var rk=function(x){ return !x.win?3:(/^W\d/.test(x.p)?0:(/^IW/.test(x.p)?1:2)); }, bk={'한국':0,'라우펜':1,'넥센':2}; L.sort(function(a,b){ return (bk[a.br]-bk[b.br])||rk(a)-rk(b)||((a.code?1:0)-(b.code?1:0))||String(a.p).localeCompare(String(b.p)); }); return L; }
+/* 보기 상품: 화면에 적힌 값은 이 상품들을 실제 재고표와 같은 함수로 셈한 것. 인치마다 하나 + 탭 줄의 사이즈·산지·P수마다 하나 + 최근 조회한 실제 상품 */
+function jdrSamples(x){ if(x._s)return x._s; var L=[], seen={}; var put=function(sz,org,ply,pid){ var k=[sz,org||'',ply||4,pid||''].join('|'); if(seen[k])return; seen[k]=1; var it={src:x.src,main2:true,br:x.br,pat:x.p,patOld:'',size:sz,org:org||'',ply:ply||4,pid:pid||'-',matnr:'-',tags:[],nm:'',lp:0,std:0,drStd:NaN}; if(x.src==='nx'){ it._nk=x.fk; it._nc=!!x.code; } L.push(it); };
+  for(var n=13;n<=22;n++)put('000/00R'+n); var inch=function(ic){ var g=String(ic||'').match(/\d{2}/); return g?+g[0]:0; };
+  x.rows.forEach(function(r){ var pl=jdtPlyOf(r), sc=String(r.size_cond||'').trim(), szs=/\d{2}/.test(sc)?sc.split(/[,，]/).map(function(s){ var g=jdtSzKey(s).split(' '); return g.length===3?g[0]+'/'+g[1]+'R'+g[2]:(g.length===2?g[0]+'R'+g[1]:''); }).filter(Boolean):['000/00R'+(inch(r.inch_cond)||15),'000/00R'+(inch(r.inch_cond)||18)]; if(!pl.length&&!r.org_cond&&!r.size_cond)return; szs.forEach(function(s){ (pl.length?pl:[4]).forEach(function(p){ put(s,r.org_cond,p); }); }); });
+  if(x.src==='hk'&&!x.rows.length)JSR_HK_RATE.forEach(function(r){ if(r.b!==x.br||String(r.p||'').toUpperCase()!==x.p||!(r.sz||r.org||r.m||/^\d+P$/.test(r.q||'')))return; put(r.sz?String(r.sz):('000/00R'+(inch(r.inch)||18)),r.org,/^\d+P$/.test(r.q||'')?parseInt(r.q,10):4,r.m); });
+  x.items.forEach(function(it){ L.push(it); }); return x._s=L; }
+/* 이 패턴을 나누는 인치: 탭 줄 조건(18이상/17이하 → 18) → 없으면 0(안 나눔). 9월 표만 있고 큰 쪽·작은 쪽 값이 다르면 17 */
+function jdrCutOf(x){ var c=0, ym=jdrYm(), ix=jdtIx(); if(ix&&x.rows.length)[13,14,15,16,17,18,19,20,21,22].some(function(n){ var it={src:x.src,main2:true,br:x.br,pat:x.p,size:'000/00R'+n,ply:4,org:'',pid:'-',tags:[]}; if(x.src==='nx'){ it._nk=x.fk; it._nc=!!x.code; } var t=null; try{ t=jdtPick(ix,x.rows,it,ym); }catch(e){} var m=t&&String(t.r.inch_cond||'').match(/(\d{2})\s*(?:인치)?\s*(이상|이하)/); if(m){ c=m[2]==='이상'?+m[1]:+m[1]+1; return true; } return false; });
+  else if(x.src==='hk'){ var a={}, b={}; [14,15,18,19].forEach(function(n){ var v=jsrAutoDr({br:x.br},jsrRateOf({src:'hk',main2:true,br:x.br,pat:x.p,patOld:'',size:'000/00R'+n,org:'',ply:4,pid:'-',matnr:'-'})); if(!isNaN(v))(n>=17?a:b)[v]=1; }); if(Object.keys(a).join()!==Object.keys(b).join()&&Object.keys(a).length&&Object.keys(b).length)c=17; }
+  x.cut=c; return c; }
+function jdrCutX(x){ var r=jdrRuleV(x); return r?jdrCut(r):x.cut; }
+function jdrRuleX(x){ return jdrList()[x.k]||null; }
+/* 창에 보이는 규칙: 뒷말만 다른 넥센 패턴(ROADIAN GTX EV)은 앞 이름(ROADIAN GTX)의 규칙을 따라감 — 재고표와 같게 */
+function jdrRuleV(x){ var r=jdrRuleX(x); if(r||x.src!=='nx'||x.code)return r; var m=String(x.fk||'').match(/^(.+?)(SUV|EV|AI|EVROOT)$/), ix=jdtIx(); if(!m||!ix||!ix.nn[m[1]]||/^WINGUARD/.test(m[1]))return null; return jdrList()[jdrKey('넥센',m[1])]||null; }
+function jdrBands(cut){ return cut===0?['hi']:['hi','lo']; }
+/* 그 패턴 · 그 인치 띠 · 그 달의 값들(실제 재고표와 같은 함수). 사이즈마다 다르면 여러 개 */
+function jdrSet(x,band,r,ym,cut){ var c=cut==null?(r?jdrCut(r):x.cut):cut, o={}; jdrSamples(x).forEach(function(it){ if(jdrBand(it.size,c)!==band)return; var v=jdrAt(it,r,ym).v; if(!isNaN(v))o[v]=1; }); return Object.keys(o).map(Number).sort(function(p,q){ return p-q; }); }
+function jdrHow(x){ var o={}, r=jdrRuleV(x), ym=jdrYm(); jdrSamples(x).forEach(function(it){ var a=jdrAt(it,r,ym); if(a.how&&!isNaN(a.v))o[a.how+(a.how==='tab'&&a.t&&a.t.gap>0?'|'+a.t.y:'')]=1; }); return Object.keys(o); }
 function jdrRng(L){ return !L.length?'':(L.length===1?String(L[0]):L[0]+'~'+L[L.length-1]); }
 function jdrUniq(L){ var o={}; L.forEach(function(v){ o[v]=1; }); return Object.keys(o).map(Number).sort(function(a,b){ return a-b; }); }
-/* 할인율 탭의 이번 달 줄(안전 빼기 전) — 프로모션 줄이 있으면 그 줄이 우선(탭과 같은 순서) */
-function jdrTabV(x,band){ var L=jdrTabRows().filter(function(r){ if(r.brand!==x.br||String(r.code||'').toUpperCase()!==x.p||!stkRuleMonthOk(r))return false; var c=String(r.inch_cond||''), n=parseInt(c.replace(/[^0-9]/g,''),10); if(!c||!n)return true; if(/이상/.test(c))return band==='hi'||n<17; if(/이하/.test(c))return band==='lo'||n>=17; return true; });
-  var hiP=Math.max.apply(null,L.map(function(r){ return STK_RATE_SUP_PRIO[r.sup]||0; }).concat([0])); L=L.filter(function(r){ return (STK_RATE_SUP_PRIO[r.sup]||0)===hiP; }); return jdrUniq(L.map(function(r){ return parseFloat(r.rate); }).filter(function(v){ return !isNaN(v); })); }
 /* ── 창 ── */
 function jdrIsOpen(){ var o=document.getElementById('jdr-ov'); return !!(o&&o.classList.contains('on')); }
-function jdrDraft(){ JDR.d={hi:'',lo:'',step:'2',first:jdrYmS(jdrYm()+1),min:'',rel:true}; }
+function jdrDraft(L){ var win=!!(L&&L.length&&L.every(function(x){ return x.win; })), cs={}; (L||[]).forEach(function(x){ cs[jdrCutX(x)]=1; }); cs=Object.keys(cs); JDR.d={hi:'',lo:'',cut:cs.length===1?cs[0]:(cs.length?'':'0'),mix:cs.length>1,step:win?'2':'0',first:jdrYmS(jdrYm()+1),min:'',rel:true}; }
 async function jdrOpen(){ var o=document.getElementById('jdr-ov'); if(!o){ o=document.createElement('div'); o.id='jdr-ov'; o.className='jdr-ov'; o.innerHTML='<div class="jdr-box" id="jdr-box"></div>'; o.addEventListener('mousedown',function(e){ if(e.target===o)jdrClose(); }); document.addEventListener('keydown',function(e){ if(e.key==='Escape'&&jdrIsOpen())jdrClose(); }); document.body.appendChild(o); }
-  JDR.step='list'; JDR.plan=null; JDR.sel={}; JDR.hist=false; if(!JDR.d)jdrDraft(); JDR.pats=null; o.classList.add('on'); jdrPaint();
+  JDR.step='list'; JDR.plan=null; JDR.sel={}; JDR.hist=false; JDR.br=(JSR.sel==='nx')?'nx':((JSR.sel==='hk')?'hk':(JDR.br||'hk')); JDR.q=''; jdrDraft(); JDR.pats=null; o.classList.add('on'); jdrPaint();
   await jdrRefresh(); JDR.pats=null; jdrPaint();
-  try{ JDR.tab=await sbRulesAll(); JDR.tabErr=''; }catch(e){ JDR.tabErr=String(e&&e.message||e); console.error('JDR1228 할인율 탭',e); } JDR.pats=null; if(jdrIsOpen()&&JDR.step==='list')jdrPaint(); }
+  try{ await jdtLoad(true); }catch(e){ console.error('JDR1230 창 열기',e); } JDR.pats=null; if(jdrIsOpen()&&JDR.step==='list'){ jdrPaint(); jsrRender(); } }
 function jdrClose(){ if(JDR.busy)return; var o=document.getElementById('jdr-ov'); if(o)o.classList.remove('on'); }
 function jdrCan(){ return typeof stkSafeCanToggle==='function'&&stkSafeCanToggle(); }
-function jdrShown(){ var q=String(JDR.q||'').toUpperCase().replace(/\s+/g,''), man=jdrManual(), rl=jdrList(); return (JDR.pats=JDR.pats||jdrPats()).filter(function(x){ if(JDR.f==='win'&&!x.win)return false; if(JDR.f==='rule'&&!rl[x.k])return false; if(JDR.f==='man'&&!man[x.k])return false; return !q||(x.br+x.p+x.nm).toUpperCase().replace(/\s+/g,'').indexOf(q)>=0; }); }
+function jdrHay(x){ if(x._h)return x._h; var t=[x.br,x.p,x.nm,x.sh,x.code].filter(Boolean).join(' '); try{ if(typeof tgAliasHay==='function')t+=' '+tgAliasHay(t.toLowerCase()); }catch(e){} return x._h=t.toUpperCase().replace(/[\s'’]+/g,''); }
+/* 글자를 치면 브랜드 · 거르기와 상관없이 전체에서 찾음 */
+function jdrShown(){ var q=String(JDR.q||'').toUpperCase().replace(/['’]/g,'').split(/\s+/).filter(Boolean), man=jdrManual(), rl=jdrList(), P=(JDR.pats=JDR.pats||jdrPats()); if(q.length)return P.filter(function(x){ var h=jdrHay(x); return q.every(function(w){ return h.indexOf(w)>=0; })||h.indexOf(q.join(''))>=0; }); return P.filter(function(x){ if(JDR.br&&(x.src!==JDR.br))return false; if(JDR.f==='win'&&!x.win)return false; if(JDR.f==='rule'&&!rl[x.k])return false; if(JDR.f==='man'&&!man[x.k])return false; return true; }); }
 function jdrSelL(){ return (JDR.pats||[]).filter(function(x){ return JDR.sel[x.k]; }); }
-function jdrNowCell(x,band,man){ var r=jdrList()[x.k], vs=jdrSet(x,band,r,jdrYm()), m=(man[x.k]||[]).filter(function(e){ return e.band===band; }); return '<b>'+(vs.length?jdrRng(vs)+'%':'<span class="z">—</span>')+'</b>'+(m.length?'<div class="man">직접 '+jdrRng(jdrUniq(m.map(function(e){ return e.dr; })))+'% · '+m.length+'개</div>':''); }
-function jdrBase(x){ if(jdrList()[x.k])return '<span class="r">규칙</span>'; var by=jdrUniqS(jdrAuto(x,'hi').by.concat(jdrAuto(x,'lo').by)); return by.length?JDR_TBL+' <small>'+esc(by.slice(0,2).join(' · '))+(by.length>2?' 외':'')+'</small>':'<span class="z">할인율 없음</span>'; }
+function jdrLines(x,cut,f){ var a=jdrBands(cut).map(function(b){ return {b:b,t:f(b)}; }).filter(function(q){ return q.t; }); if(!a.length)return ''; if(cut!==0&&a.length===2&&a[0].t===a[1].t)return '<div class="ln">'+a[0].t+'</div>'; return a.map(function(q){ return '<div class="ln">'+(cut===0?'':'<small>'+(q.b==='hi'?cut+'이상':(cut-1)+'이하')+'</small> ')+q.t+'</div>'; }).join(''); }
+function jdrNowCell(x,man){ var r=jdrRuleV(x), c=jdrCutX(x), ym=jdrYm(); return jdrLines(x,c,function(b){ var vs=jdrSet(x,b,r,ym), m=(man[x.k]||[]).filter(function(e){ return jdrBand(e.sz,c)===b; }); return (vs.length?'<b>'+jdrRng(vs)+'%</b>':'')+(m.length?' <span class="man">직접 '+jdrRng(jdrUniq(m.map(function(e){ return e.dr; })))+'% · '+m.length+'개</span>':''); })||'<span class="z">—</span>'; }
+function jdrBase(x){ var h=jdrHow(x); if(!h.length)return x.src==='nx'?'<span class="z">사이트 값</span>':'<span class="z">할인율 없음</span>'; return h.map(function(k){ if(k==='rule')return '<span class="r">규칙</span>'; if(k==='tab')return '할인율 탭'; if(k.indexOf('tab|')===0)return '<span class="wm">할인율 탭 '+jdrMon(+k.slice(4))+' 값</span>'; if(k==='tbl')return JDR_TBL+(JDR.tabErr?'':' <small>탭에 없음</small>'); return '사이트 값 <small>탭에 없음</small>'; }).join('<br>'); }
 function jdrUniqS(L){ var o={}; L.forEach(function(v){ if(v)o[v]=1; }); return Object.keys(o); }
-function jdrRowsHtml(){ var man=jdrManual(), ym=jdrYm(), can=jdrCan(), L=jdrShown(); if(!L.length)return '<tr><td colspan="9" class="none">맞는 패턴이 없습니다</td></tr>';
-  return L.map(function(x){ var r=jdrList()[x.k], nx=['hi','lo'].map(function(b){ return jdrRng(jdrSet(x,b,r,ym+1)); }), st=r&&(jdrNum(r.step)||0)>0;
-    var t=['hi','lo'].map(function(b){ return jdrTabV(x,b).join('·'); }), tt=JDR.tab?((t[0]===t[1]||!t[0]||!t[1])?(t[0]||t[1]||'<span class="z">없음</span>'):t[0]+' / '+t[1]):(JDR.tabErr?'<span class="bad">못 읽음</span>':'<span class="z">읽는 중</span>');
-    return '<tr data-k="'+esc(x.k)+'" class="'+(JDR.sel[x.k]?'on':'')+'" onclick="jdrTog(this.dataset.k)"><td class="c">'+(can?'<input type="checkbox"'+(JDR.sel[x.k]?' checked':'')+' onclick="event.stopPropagation();jdrTog(this.closest(\'tr\').dataset.k)">':'')+'</td><td><b>'+esc(x.p)+'</b>'+(x.br==='라우펜'?' <small>라우펜</small>':'')+(x.nm?'<div class="nm">'+esc(x.nm)+'</div>':'')+'</td><td class="n">'+jdrNowCell(x,'hi',man)+'</td><td class="n">'+jdrNowCell(x,'lo',man)+'</td><td class="bs">'+jdrBase(x)+'</td><td class="bs">'+(r?esc(jdrRuleTxt(r)):'<span class="z">없음</span>')+'</td><td class="n">'+(st?'<b class="r">'+((nx[0]===nx[1]||!nx[0]||!nx[1])?(nx[0]||nx[1]):nx[0]+' / '+nx[1])+'%</b>':'<span class="z">그대로</span>')+'</td><td class="n">'+tt+'</td><td class="by">'+(r?esc((r.by||'')+' '+jdrDay(r.at)):'')+'</td></tr>'; }).join(''); }
+/* 할인율 탭 칸: 탭 값도 다른 화면처럼 안전 뺀 값으로(실 데이터 보기일 때만 원본) */
+function jdrTabCell(x){ if(!jdtIx())return JDR.tabErr?'<span class="bad">못 읽음</span>':'<span class="z">읽는 중</span>'; var ym=jdrYm(); return jdrLines(x,x.cut,function(b){ var o={}; jdrSamples(x).forEach(function(it){ if(jdrBand(it.size,x.cut)!==b)return; var a=jdrBaseAt(it,ym); if(a.how==='tab'&&!isNaN(a.v))o[a.v]=1; }); return jdrRng(Object.keys(o).map(Number).sort(function(p,q){ return p-q; })); })||'<span class="z">없음</span>'; }
+function jdrRowsHtml(){ var man=jdrManual(), ym=jdrYm(), can=jdrCan(), L=jdrShown(); if(!L.length)return '<tr><td colspan="8" class="none">맞는 패턴이 없습니다</td></tr>';
+  return L.map(function(x){ var r=jdrRuleV(x), c=jdrCutX(x), nx=jdrLines(x,c,function(b){ return jdrRng(jdrSet(x,b,r,ym+1)); }), nw=jdrLines(x,c,function(b){ return jdrRng(jdrSet(x,b,r,ym)); });
+    return '<tr data-k="'+esc(x.k)+'" class="'+(JDR.sel[x.k]?'on':'')+'" onclick="jdrTog(this.dataset.k)"><td class="c">'+(can?'<input type="checkbox"'+(JDR.sel[x.k]?' checked':'')+' onclick="event.stopPropagation();jdrTog(this.closest(\'tr\').dataset.k)">':'')+'</td><td><b>'+esc(x.p)+'</b>'+(x.br!=='한국'?' <small>'+esc(x.br)+'</small>':'')+((x.nm||x.sh)?'<div class="nm">'+esc([x.nm,x.sh].filter(Boolean).join(' · '))+'</div>':'')+'</td><td class="n">'+jdrNowCell(x,man)+'</td><td class="bs">'+jdrBase(x)+'</td><td class="bs">'+(r?esc(jdrOwn(r)?jdrRuleTxt(r):'탭 따라감'+((jdrNum(r.step)||0)>0?' · '+jdrRuleTxt(r):''))+(jdrRuleX(x)?'':' <small>'+esc(r.p)+' 규칙</small>'):'<span class="z">없음</span>')+'</td><td class="n">'+(nx&&nx!==nw?'<b class="r">'+nx+'</b>':'<span class="z">그대로</span>')+'</td><td class="n">'+jdrTabCell(x)+'</td><td class="by">'+(r?esc((r.by||'')+' '+jdrDay(r.at)):'')+'</td></tr>'; }).join(''); }
 function jdrTog(k){ if(!jdrCan())return; if(JDR.sel[k])delete JDR.sel[k]; else JDR.sel[k]=1; jdrFill(); jdrPaintList(); jdrPaintBar(); }
 function jdrAll(on){ if(!jdrCan())return; jdrShown().forEach(function(x){ if(on)JDR.sel[x.k]=1; else delete JDR.sel[x.k]; }); jdrFill(); jdrPaintList(); jdrPaintBar(); }
-/* 하나만 고르면 그 패턴의 지금 규칙·직접 적은 값을 칸에 채워 둠. 여럿이면 빈칸(= 저마다 지금 값에서) */
-function jdrFill(){ var L=jdrSelL(), d=JDR.d; if(!L.length){ jdrDraft(); JDR._one=''; return; } if(L.length!==1){ if(JDR._one&&!d.t)jdrDraft(); JDR._one=''; return; } var x=L[0]; if(JDR._one===x.k||d.t)return; JDR._one=x.k; jdrDraft(); d=JDR.d; var r=jdrList()[x.k], man=jdrManual()[x.k]||[];
-  ['hi','lo'].forEach(function(b){ var m=jdrUniq(man.filter(function(e){ return e.band===b; }).map(function(e){ return e.dr; })); if(m.length===1)d[b]=String(m[0]); else if(!m.length&&r&&jdrNum(r[b])!=null)d[b]=String(jdrVal(r,b,null,jdrYm())); });
+/* 하나만 고르면 그 패턴의 지금 규칙·직접 적은 값을 칸에 채워 둠. 여럿이면 빈칸(= 저마다 지금 값에서). 나누는 인치는 고른 패턴을 따라감 */
+function jdrFill(){ var L=jdrSelL(), d=JDR.d; if(!L.length){ jdrDraft(); JDR._one=''; return; } if(d.t)return; if(L.length!==1){ jdrDraft(L); JDR._one=''; return; } var x=L[0]; if(JDR._one===x.k)return; JDR._one=x.k; jdrDraft(L); d=JDR.d; var r=jdrRuleX(x), man=jdrManual()[x.k]||[], c=jdrCutX(x);
+  jdrBands(c).forEach(function(b){ var m=jdrUniq(man.filter(function(e){ return jdrBand(e.sz,c)===b; }).map(function(e){ return e.dr; })); if(m.length===1)d[b]=String(m[0]); else if(!m.length&&r&&jdrNum(r[b])!=null)d[b]=String(jdrOwnNow(r,b)); });
   if(r){ d.step=String(jdrNum(r.step)||0); d.min=jdrNum(r.min)==null?'':String(r.min); var f=jdrYmOf(r.first); if(f!=null&&f>jdrYm())d.first=r.first; } }
+/* 규칙에 적은 숫자가 지금 달에 얼마인가 */
+function jdrOwnNow(r,b){ var st=jdrNum(r.step)||0, tot=st>0?st*jdrMonths(jdrYmOf(r.first),jdrYm(),jdrIsWin(r.p)):0, top=jdrNum(r[b]), mn=jdrNum(r.min), v=top-tot; if(tot>0&&mn!=null&&v<mn)v=Math.min(top,mn); return Math.max(0,Math.round(v*10)/10); }
 function jdrPaintList(){ var b=document.getElementById('jdr-tb'); if(b)b.innerHTML=jdrRowsHtml(); var a=document.getElementById('jdr-allc'); if(a){ var L=jdrShown(); a.checked=!!L.length&&L.every(function(x){ return JDR.sel[x.k]; }); } var c=document.getElementById('jdr-cnt'); if(c)c.textContent=jdrShown().length+'개'; }
-function jdrPaintBar(){ var b=document.getElementById('jdr-bar'); if(!b)return; if(!jdrCan()){ b.innerHTML='<span class="z">고치기는 할인율 관리 권한이 있는 분만 할 수 있습니다 — 보기는 누구나 됩니다</span>'; return; } var L=jdrSelL(), n=L.length; if(!n){ b.innerHTML='<span class="z">고칠 패턴을 고르세요 (여러 개 가능)</span>'; return; }
+function jdrPaintBar(){ var b=document.getElementById('jdr-bar'); if(!b)return; if(!jdrCan()){ b.innerHTML='<span class="z">고치기는 할인율 관리 권한이 있는 분만 할 수 있습니다 — 보기는 누구나 됩니다</span>'; return; } var L=jdrSelL(), n=L.length; if(!n){ b.innerHTML='<span class="z">고칠 패턴을 고르세요 (여러 개 가능) · 아무것도 안 고치면 할인율 탭을 그대로 따라갑니다</span>'; return; }
   var d=JDR.d, man=jdrManual(), mc=0; L.forEach(function(x){ mc+=(man[x.k]||[]).length; }); var inp=function(k,ph,w){ return '<input data-k="'+k+'" value="'+esc(d[k])+'" placeholder="'+ph+'" inputmode="decimal" style="width:'+w+'px" oninput="JDR.d[this.dataset.k]=this.value;JDR.d.t=1">'; };
   var mo=''; for(var i=1;i<=6;i++){ var v=jdrYmS(jdrYm()+i); mo+='<option value="'+v+'"'+(d.first===v?' selected':'')+'>'+jdrMon(jdrYm()+i)+' 1일</option>'; }
-  b.innerHTML='<div class="g1"><b class="cnt">'+(n===1?esc(L[0].p):n+'개 패턴')+'</b><label>17인치 이상 '+inp('hi','지금 값',64)+'%</label><label>16인치 이하 '+inp('lo','지금 값',64)+'%</label><span class="sep"></span><label>매달 '+inp('step','0',44)+'%p씩 줄이기</label><label><select data-k="first" onchange="JDR.d.first=this.value">'+mo+'</select>부터</label><label>'+inp('min','없음',52)+'%까지만</label></div><div class="g2">'
+  var cut=d.cut===''?null:+d.cut, co=''; if(d.mix)co+='<option value=""'+(d.cut===''?' selected':'')+'>패턴마다 있는 대로</option>'; co+='<option value="0"'+(d.cut==='0'?' selected':'')+'>모든 인치 같게</option>'; for(var c1=15;c1<=20;c1++)co+='<option value="'+c1+'"'+(d.cut===String(c1)?' selected':'')+'>'+c1+'인치 이상 / '+(c1-1)+' 이하</option>';
+  b.innerHTML='<div class="g1"><b class="cnt">'+(n===1?esc(L[0].p):n+'개 패턴')+'</b><label><select onchange="JDR.d.cut=this.value;JDR.d.t=1;jdrPaintBar()" title="인치로 할인율을 나누는 자리">'+co+'</select></label>'+(cut===0?'<label>할인율 '+inp('hi','탭 값',64)+'%</label>':'<label>'+(cut?cut+'인치 이상':'큰 인치')+' '+inp('hi','탭 값',64)+'%</label><label>'+(cut?(cut-1)+'인치 이하':'작은 인치')+' '+inp('lo','탭 값',64)+'%</label>')+'<span class="sep"></span><label>매달 '+inp('step','0',44)+'%p씩 줄이기</label><label><select data-k="first" onchange="JDR.d.first=this.value;JDR.d.t=1">'+mo+'</select>부터</label><label>'+inp('min','없음',52)+'%까지만</label></div><div class="g2">'
     +(mc?'<label class="rel"><input type="checkbox"'+(d.rel?' checked':'')+' onchange="JDR.d.rel=this.checked"> 직접 적은 상품 '+mc+'개도 규칙을 따라가기</label>':'')+'<span style="flex:1"></span>'+(L.some(function(x){ return jdrList()[x.k]; })?'<button class="b" onclick="jdrPreview(true)">규칙 지우기</button>':'')+'<button class="b" onclick="jdrAll2()">고르기 풀기</button><button class="b p" onclick="jdrPreview()">바뀌는 값 보기</button></div>'; }
-function jdrAll2(){ JDR.sel={}; jdrFill(); jdrPaintList(); jdrPaintBar(); }
+function jdrAll2(){ JDR.sel={}; if(JDR.d)JDR.d.t=0; jdrFill(); jdrPaintList(); jdrPaintBar(); }
 function jdrPaint(){ var box=document.getElementById('jdr-box'); if(!box)return; JDR.pats=JDR.pats||jdrPats(); var ym=jdrYm(), safe=(typeof STK_SAFE!=='undefined'&&STK_SAFE&&STK_SAFE.safe)||0;
-  var hd='<div class="jdr-hd"><b>할인율 규칙</b><span>한국타이어 전산</span><span style="flex:1"></span>'+(JDR.step==='list'?'<button class="b" onclick="JDR.hist=!JDR.hist;jdrPaint()">'+(JDR.hist?'목록 보기':'바꾼 기록')+'</button>':'')+'<button class="x" onclick="jdrClose()" aria-label="닫기">✕</button></div>';
+  var hd='<div class="jdr-hd"><b>할인율 규칙</b><span>한국 · 넥센 전산</span><span style="flex:1"></span>'+(JDR.step==='list'?'<button class="b" onclick="JDR.hist=!JDR.hist;jdrPaint()">'+(JDR.hist?'목록 보기':'바꾼 기록')+'</button>':'')+'<button class="x" onclick="jdrClose()" aria-label="닫기">✕</button></div>';
   if(JDR.step==='plan'){ box.innerHTML=hd+jdrPlanHtml(); return; }
   if(JDR.hist){ box.innerHTML=hd+jdrHistHtml(); return; }
-  var F=[['win','윈터'],['all','전체'],['rule','규칙 있는 것'],['man','직접 적은 것']];
+  var F=[['all','전체'],['win','윈터'],['rule','규칙 있는 것'],['man','직접 적은 것']], B=[['hk','한국 · 라우펜'],['nx','넥센']];
   var keep=document.getElementById('jdr-body'), top=keep?keep.scrollTop:0;
-  box.innerHTML=hd+'<div class="jdr-info">할인율은 <b>직접 적은 값 → 규칙 → '+JDR_TBL+'(안전 '+safe+' 뺀 값)</b> 순서로 들어갑니다. 규칙에 적은 숫자는 그대로 화면에 나오고, 줄이기는 매달 1일에 저절로 됩니다. 넥센·썬베이·핑·아파치는 사이트·재고방 값을 그대로 써서 여기에 없습니다.</div>'
-    +'<div class="jdr-flt">'+F.map(function(f){ return '<button class="f'+(JDR.f===f[0]?' on':'')+'" data-f="'+f[0]+'" onclick="JDR.f=this.dataset.f;jdrPaint()">'+f[1]+'</button>'; }).join('')+'<input id="jdr-q" value="'+esc(JDR.q)+'" placeholder="패턴 찾기" oninput="JDR.q=this.value;jdrPaintList()"><span id="jdr-cnt" class="z"></span></div>'
-    +'<div class="jdr-body" id="jdr-body"><table><thead><tr><th class="c">'+(jdrCan()?'<input type="checkbox" id="jdr-allc" title="보이는 것 모두 고르기" onclick="jdrAll(this.checked)">':'')+'</th><th>패턴</th><th class="n">17인치 이상</th><th class="n">16인치 이하</th><th>기준</th><th>매달 규칙</th><th class="n">'+jdrMon(ym+1)+' 1일</th><th class="n" title="할인율 탭의 이번 달 줄 그대로(안전 빼기 전)">할인율 탭 '+jdrMon(ym)+'</th><th>바꾼 사람</th></tr></thead><tbody id="jdr-tb"></tbody></table></div><div class="jdr-bar" id="jdr-bar"></div>';
+  box.innerHTML=hd+'<div class="jdr-info">할인율은 <b>직접 적은 값 → 규칙에 적은 숫자 → 할인율 탭(안전 '+safe+' 뺀 값)</b> 순서로 들어갑니다. 할인율 탭을 고치면 여기도 같이 바뀝니다. 탭에 없는 패턴은 한국은 '+JDR_TBL+', 넥센은 사이트 값입니다.'+(JDR.tabErr?' <span class="bad">할인율 탭을 못 읽었습니다('+esc(JDR.tabErr)+') — 지금은 탭 값이 빠진 화면입니다.</span>':'')+'</div>'
+    +'<div class="jdr-flt">'+B.map(function(f){ return '<button class="f'+(JDR.br===f[0]?' on':'')+'" data-f="'+f[0]+'" onclick="JDR.br=this.dataset.f;jdrPaint()">'+f[1]+'</button>'; }).join('')+'<span class="sep2"></span>'+F.map(function(f){ return '<button class="f'+(JDR.f===f[0]?' on':'')+'" data-f="'+f[0]+'" onclick="JDR.f=this.dataset.f;jdrPaint()">'+f[1]+'</button>'; }).join('')+'<input id="jdr-q" value="'+esc(JDR.q)+'" placeholder="패턴 찾기 (전체에서)" oninput="JDR.q=this.value;jdrPaintList()"><span id="jdr-cnt" class="z"></span></div>'
+    +'<div class="jdr-body" id="jdr-body"><table><thead><tr><th class="c">'+(jdrCan()?'<input type="checkbox" id="jdr-allc" title="보이는 것 모두 고르기" onclick="jdrAll(this.checked)">':'')+'</th><th>패턴</th><th class="n">지금 할인율</th><th>기준</th><th>매달 규칙</th><th class="n">'+jdrMon(ym+1)+' 1일</th><th class="n" title="할인율 탭의 이번 달 값(다른 화면처럼 안전 뺀 값)">할인율 탭 '+jdrMon(ym)+'</th><th>바꾼 사람</th></tr></thead><tbody id="jdr-tb"></tbody></table></div><div class="jdr-bar" id="jdr-bar"></div>';
   jdrPaintList(); jdrPaintBar(); var nb=document.getElementById('jdr-body'); if(nb)nb.scrollTop=top; }
 /* ── 바뀌는 값 보기: 저장 전에 패턴마다 지금 → 저장하면 → 다음 석 달 ── */
 function jdrPreview(del){ var L=jdrSelL(), d=JDR.d, ym=jdrYm(); if(!L.length||!jdrCan())return; var bad=function(m){ stkToast(m); };
   var num=function(k,lab,mx){ var s=String(d[k]==null?'':d[k]).replace(/[%\s,]/g,''); if(s==='')return null; if(!/^\d+(\.\d+)?$/.test(s)||+s>mx){ bad(lab+' 칸에 0~'+mx+' 숫자만 적어 주세요'); return NaN; } return +s; };
-  var hi=null,lo=null,st=0,mn=null; if(!del){ hi=num('hi','17인치 이상',100); lo=num('lo','16인치 이하',100); st=num('step','줄일 폭',20); mn=num('min','까지만',100); if([hi,lo,st,mn].some(function(v){ return v!==v; }))return; st=st||0; if(st>0&&mn!=null&&((hi!=null&&mn>hi)||(lo!=null&&mn>lo))){ bad('「까지만」 값이 적은 할인율보다 커요'); return; } }
+  var hi=null,lo=null,st=0,mn=null, dc=d.cut===''?null:+d.cut; if(!del){ hi=num('hi',dc===0?'할인율':'큰 인치',100); lo=dc===0?null:num('lo','작은 인치',100); st=num('step','줄일 폭',20); mn=num('min','까지만',100); if([hi,lo,st,mn].some(function(v){ return v!==v; }))return; st=st||0; if(st>0&&mn!=null&&((hi!=null&&mn>hi)||(lo!=null&&mn>lo))){ bad('「까지만」 값이 적은 할인율보다 커요'); return; } }
   var man=jdrManual(), P=[];
-  L.forEach(function(x){ var r0=jdrList()[x.k]||null, ms=man[x.k]||[], w=[], stop='', nw=null, rel=[];
-    if(!del){ nw={br:x.br,p:x.p,hi:null,lo:null,acc:0,step:st,first:st>0?(jdrYmOf(d.first)>ym?d.first:jdrYmS(ym+1)):'',min:st>0?mn:null}; var inp={hi:hi,lo:lo};
-      ['hi','lo'].forEach(function(b){ var bn=(b==='hi'?'17인치 이상':'16인치 이하'), mu=jdrUniq(ms.filter(function(e){ return e.band===b; }).map(function(e){ return e.dr; }));
-        if(inp[b]!=null)nw[b]=inp[b]; else if(d.rel&&mu.length===1)nw[b]=mu[0]; else if(d.rel&&mu.length>1)stop=bn+'에 직접 적은 값이 여러 가지('+mu.join('·')+')라 숫자를 적어 주세요'; else if(r0&&jdrNum(r0[b])!=null)nw[b]=jdrVal(r0,b,null,ym);
-        var a=jdrAuto(x,b).v; if(nw[b]!=null&&a.length>1&&!(r0&&jdrNum(r0[b])!=null))w.push(bn+' — 사이즈마다 다르던 값('+jdrRng(a)+')이 전부 '+nw[b]+'이 됩니다'); });
-      if(nw.hi==null||nw.lo==null){ var f0=r0?jdrYmOf(r0.first):null, s0=r0?(jdrNum(r0.step)||0):0; nw.acc=r0?Math.round(((jdrNum(r0.acc)||0)+((s0>0&&f0!=null&&ym>=f0)?(ym-f0+1)*s0:0))*10)/10:0; if(nw.acc>0&&r0&&jdrNum(r0.min)!=null&&nw.min==null)nw.min=r0.min; }
-      if(d.rel)rel=ms.map(function(e){ return {key:e.key,dr:e.dr,sz:e.sz,band:e.band}; }); }
-    var rows=['hi','lo'].map(function(b){ var m=ms.filter(function(e){ return e.band===b; }), bf=jdrSet(x,b,r0,ym), sv=[0,1,2,3].map(function(i){ return jdrSet(x,b,nw,ym+i); }); var bm=jdrUniq(m.map(function(e){ return e.dr; })); return {b:b,bf:bf,bm:bm,mn:m.length,sv:sv,up:sv[0].length&&bf.length&&sv[0][sv[0].length-1]>bf[bf.length-1]}; }).filter(function(q){ return q.bf.length||q.bm.length||q.sv[0].length; });
-    if(!del&&!stop&&!rows.some(function(q){ return q.sv[0].length; }))stop='지금 할인율이 없어서 숫자를 적어야 합니다';
+  L.forEach(function(x){ var r0=jdrRuleX(x), ms=man[x.k]||[], w=[], stop='', nw=null, rel=[], c0=jdrCutX(x), c=del?x.cut:(dc!=null?dc:(c0||((hi!=null||lo!=null)?17:0))), same0=!!r0&&jdrCut(r0)===c, BD=jdrBands(c);
+    if(!del){ nw={br:x.br,p:x.p,hi:null,lo:null,cut:c,acc:0,step:st,first:st>0?(jdrYmOf(d.first)>ym?d.first:jdrYmS(ym+1)):'',min:st>0?mn:null}; if(x.code)nw.code=x.code; var inp={hi:hi,lo:lo};
+      BD.forEach(function(b){ var bn=jdrBandNm(b,c), mu=jdrUniq(ms.filter(function(e){ return jdrBand(e.sz,c)===b; }).map(function(e){ return e.dr; }));
+        if(inp[b]!=null)nw[b]=inp[b]; else if(d.rel&&mu.length===1)nw[b]=mu[0]; else if(d.rel&&mu.length>1)stop=bn+'에 직접 적은 값이 여러 가지('+mu.join('·')+')라 숫자를 적어 주세요'; else if(r0&&same0&&jdrNum(r0[b])!=null&&L.length>1)nw[b]=jdrOwnNow(r0,b);
+        var a=jdrSet(x,b,null,ym,c); if(nw[b]!=null&&a.length>1&&!(r0&&same0&&jdrNum(r0[b])!=null))w.push(bn+' — 사이즈마다 다르던 값('+jdrRng(a)+')이 전부 '+nw[b]+'이 됩니다'); });
+      if(BD.some(function(b){ return nw[b]==null; })&&r0&&!jdrOwn(r0)){ nw.acc=Math.round(((jdrNum(r0.acc)||0)+((jdrNum(r0.step)||0)>0?(jdrNum(r0.step)||0)*jdrMonths(jdrYmOf(r0.first),ym,x.win):0))*10)/10; if(nw.acc>0&&jdrNum(r0.min)!=null&&nw.min==null)nw.min=r0.min; }
+      if(!stop&&!jdrOwn(nw)&&!(nw.step>0)&&!(nw.acc>0)){ if(r0){ nw=null; w.push('숫자를 비워 두셔서 규칙을 지우고 할인율 탭을 그대로 따라갑니다'); } else stop='숫자도 줄일 폭도 없어 저장할 것이 없습니다 — 지금도 할인율 탭을 따라갑니다'; }
+      if(d.rel)rel=ms.map(function(e){ return {key:e.key,dr:e.dr,sz:e.sz}; }); }
+    var c1=nw?c:x.cut, rows=jdrBands(c1).map(function(b){ var m=ms.filter(function(e){ return jdrBand(e.sz,c1)===b; }), bf=jdrSet(x,b,r0,ym,c1), sv=[0,1,2,3].map(function(i){ return jdrSet(x,b,nw,ym+i,c1); }); return {b:b,cut:c1,bf:bf,bm:jdrUniq(m.map(function(e){ return e.dr; })),mn:m.length,sv:sv,up:sv[0].length&&bf.length&&sv[0][sv[0].length-1]>bf[bf.length-1]}; }).filter(function(q){ return q.bf.length||q.bm.length||q.sv[0].length; });
+    if(!del&&!stop&&nw&&!rows.some(function(q){ return q.sv[0].length; }))stop=x.src==='nx'?'할인율 탭에 없는 패턴이라 숫자를 적어야 합니다':'지금 할인율이 없어서 숫자를 적어야 합니다';
+    if(!del&&!stop&&nw&&st>0&&BD.some(function(b){ return nw[b]==null&&jdrSamples(x).some(function(it){ if(jdrBand(it.size,c)!==b)return false; var t=jdrBaseAt(it,ym+1).t; return t&&t.self; }); }))w.push('비워 둔 칸은 할인율 탭이 매달 저절로 바뀌므로 여기서 또 줄이지 않습니다');
+    if(!del&&x.src==='nx'&&!x.code){ var nc=0, ix=jdtIx(); if(ix)Object.keys(ix.nc).forEach(function(k){ if(ix.nc[k].some(function(r){ return jdrFlat(r.pattern_name).indexOf(x.fk.replace(/^ROADIAN|^NPRIZ|^NFERA/,''))===0; }))nc++; }); if(nc)w.push('할인율 탭에 제품번호로 따로 적힌 '+nc+'개는 그 값 그대로입니다'); }
     if(!del&&!d.rel&&ms.length)w.push('직접 적은 상품 '+ms.length+'개는 그대로 둡니다'); if(del&&ms.length)w.push('직접 적은 상품 '+ms.length+'개는 그대로입니다');
     if(del&&!r0)return; P.push({x:x,k:x.k,old:r0,nw:nw,rel:rel,w:w,stop:stop,rows:rows}); });
   if(!P.length){ bad('지울 규칙이 없어요'); return; } JDR.plan={del:!!del,P:P,ym:ym}; JDR.step='plan'; JDR.saveErr=''; jdrPaint(); }
 function jdrPlanHtml(){ var pl=JDR.plan, ym=pl.ym, ok=pl.P.filter(function(p){ return !p.stop; }), rn=ok.reduce(function(n,p){ return n+p.rel.length; },0), pc=function(L){ return L.length?jdrRng(L)+'%':'<span class="z">—</span>'; };
-  var h='<div class="jdr-info">'+(pl.del?'<b>패턴 '+ok.length+'개의 규칙을 지웁니다.</b> '+JDR_TBL+' 값으로 돌아갑니다.':'<b>패턴 '+ok.length+'개를 바꿉니다.</b>'+(rn?' 직접 적어 두신 상품 '+rn+'개도 이제 규칙을 따라갑니다.':'')+' 아직 저장 전입니다.')+(ok.length<pl.P.length?' <span class="bad">'+(pl.P.length-ok.length)+'개는 저장에서 빠집니다.</span>':'')+'</div>';
+  var h='<div class="jdr-info">'+(pl.del?'<b>패턴 '+ok.length+'개의 규칙을 지웁니다.</b> 할인율 탭 값으로 돌아갑니다.':'<b>패턴 '+ok.length+'개를 바꿉니다.</b>'+(rn?' 직접 적어 두신 상품 '+rn+'개도 이제 규칙을 따라갑니다.':'')+' 아직 저장 전입니다.')+(ok.length<pl.P.length?' <span class="bad">'+(pl.P.length-ok.length)+'개는 저장에서 빠집니다.</span>':'')+'</div>';
   h+='<div class="jdr-body"><table class="pv"><thead><tr><th>패턴</th><th>인치</th><th class="n">지금</th><th class="n">저장하면</th><th class="n">'+jdrMon(ym+1)+'</th><th class="n">'+jdrMon(ym+2)+'</th><th class="n">'+jdrMon(ym+3)+'</th><th>알림</th></tr></thead><tbody>';
-  pl.P.forEach(function(p){ var rs=p.rows.length?p.rows:[{b:'hi',bf:[],bm:[],mn:0,sv:[[],[],[],[]]}]; rs.forEach(function(q,i){ var now=pc(q.bf)+(q.mn?'<div class="man">직접 '+jdrRng(q.bm)+'% · '+q.mn+'개</div>':''); h+='<tr class="'+(p.stop?'stop':'')+'">'+(i===0?'<td rowspan="'+rs.length+'"><b>'+esc(p.x.p)+'</b></td>':'')+'<td>'+(q.b==='hi'?'17 이상':'16 이하')+'</td><td class="n">'+now+'</td>'+(p.stop?'<td class="n" colspan="4"><span class="z">저장 안 함</span></td>':'<td class="n"><b class="r">'+pc(q.sv[0])+'</b>'+(q.up?'<div class="up">올라감</div>':'')+'</td>'+[1,2,3].map(function(j){ return '<td class="n">'+pc(q.sv[j])+'</td>'; }).join(''))+(i===0?'<td rowspan="'+rs.length+'" class="wn">'+(p.stop?'<span class="bad">'+esc(p.stop)+'</span>':p.w.map(esc).join('<br>'))+'</td>':'')+'</tr>'; }); });
+  pl.P.forEach(function(p){ var rs=p.rows.length?p.rows:[{b:'hi',cut:0,bf:[],bm:[],mn:0,sv:[[],[],[],[]]}]; rs.forEach(function(q,i){ var now=pc(q.bf)+(q.mn?'<div class="man">직접 '+jdrRng(q.bm)+'% · '+q.mn+'개</div>':''); h+='<tr class="'+(p.stop?'stop':'')+'">'+(i===0?'<td rowspan="'+rs.length+'"><b>'+esc(p.x.p)+'</b></td>':'')+'<td>'+(q.cut===0?'전체':(q.b==='hi'?q.cut+' 이상':(q.cut-1)+' 이하'))+'</td><td class="n">'+now+'</td>'+(p.stop?'<td class="n" colspan="4"><span class="z">저장 안 함</span></td>':'<td class="n"><b class="r">'+pc(q.sv[0])+'</b>'+(q.up?'<div class="up">올라감</div>':'')+'</td>'+[1,2,3].map(function(j){ return '<td class="n">'+pc(q.sv[j])+'</td>'; }).join(''))+(i===0?'<td rowspan="'+rs.length+'" class="wn">'+(p.stop?'<span class="bad">'+esc(p.stop)+'</span>':p.w.map(esc).join('<br>'))+'</td>':'')+'</tr>'; }); });
   return h+'</tbody></table></div><div class="jdr-bar"><div class="g2">'+(JDR.saveErr?'<span class="bad">'+esc(JDR.saveErr)+'</span>':'')+'<span style="flex:1"></span><button class="b" onclick="JDR.step=\'list\';jdrPaint()"'+(JDR.busy?' disabled':'')+'>돌아가기</button><button class="b p" onclick="jdrSave()"'+(JDR.busy||!ok.length?' disabled':'')+'>'+(JDR.busy?'저장 중…':(pl.del?'규칙 지우기':'저장'))+'</button></div></div>'; }
 /* ── 저장: 규칙을 다시 읽어 그 사이 바뀐 것이 있으면 멈춤 → 규칙 저장 → 다시 읽어 확인 → 직접 적은 값 풀기 ── */
 function jdrSame(a,b){ return JSON.stringify(a||null)===JSON.stringify(b||null); }
@@ -43307,8 +43398,9 @@ async function jdrPut(cur){ cur.rev=(cur.rev||0)+1; cur.hist=(cur.hist||[]).slic
 /* 직접 적은 할인율 풀기(back=false) / 되살리기(back=true). 그 사이 값이 달라진 상품은 건드리지 않고 셈 */
 async function jdrEdits(rel,back,by,at){ var all=await jsrSetGet(JSR_EDIT_KEY); if(typeof all==='string')all=JSON.parse(all); all=(all&&typeof all==='object')?all:{}; var n=0, skip=0; rel.forEach(function(q){ var e=all[q.key]; if(!e){ skip++; return; } var now=(e.dr!=null&&e.dr!=='')?parseFloat(e.dr):null; if(back?(now!=null):(now!==q.dr)){ skip++; return; } if(back)e.dr=q.dr; else delete e.dr; e.hist=(e.hist||[]).concat([{k:'dr',old:now,nw:back?q.dr:null,by:by,at:at,how:back?'규칙 되돌림':'규칙 따라가기'}]).slice(-20); e.by=by; e.at=at; n++; });
   if(n)await jsrSetPut(JSR_EDIT_KEY,all); JSR.edits=all; return {n:n,skip:skip}; }
-function jdrTxt(r){ if(!r)return '규칙 없음'; return '17이상 '+(jdrNum(r.hi)!=null?r.hi+'%':'표 값')+' · 16이하 '+(jdrNum(r.lo)!=null?r.lo+'%':'표 값')+(r.acc?' · −'+r.acc:'')+' · '+((jdrNum(r.step)||0)>0?String(r.first||'').replace(/^(\d{4})-0?(\d+)$/,'$1년 $2월')+'부터 매달 −'+r.step+(jdrNum(r.min)!=null?' · '+r.min+'%까지':''):'줄이지 않음'); }
-function jdrAudit(how,ch){ for(var i=0;i<ch.length;i+=4){ var c=ch.slice(i,i+4); try{ logAudit('🏭 전산재고 할인율 규칙 '+how,c.map(function(x){ return x.k.replace('|',' '); }).join(' / '),c.map(function(x){ return x.k.split('|')[1]+': '+jdrTxt(x.old); }).join(' / '),c.map(function(x){ return x.k.split('|')[1]+': '+jdrTxt(x.nw); }).join(' / ')); }catch(e){ console.error('JDR1228 감사 기록',e); } } }
+function jdrNmOf(c){ var r=c.nw||c.old||{}; return r.p||c.k.split('|')[1]; }
+function jdrTxt(r){ if(!r)return '규칙 없음'; var c=jdrCut(r), v=function(b){ return jdrNum(r[b])!=null?r[b]+'%':'탭 값'; }; return (c===0?'모든 인치 '+v('hi'):c+'이상 '+v('hi')+' · '+(c-1)+'이하 '+v('lo'))+(r.acc?' · −'+r.acc:'')+' · '+((jdrNum(r.step)||0)>0?String(r.first||'').replace(/^(\d{4})-0?(\d+)$/,'$1년 $2월')+'부터 매달 −'+r.step+(jdrNum(r.min)!=null?' · '+r.min+'%까지':''):'줄이지 않음'); }
+function jdrAudit(how,ch){ for(var i=0;i<ch.length;i+=4){ var c=ch.slice(i,i+4); try{ logAudit('🏭 전산재고 할인율 규칙 '+how,c.map(function(x){ return x.k.split('|')[0]+' '+jdrNmOf(x); }).join(' / '),c.map(function(x){ return jdrNmOf(x)+': '+jdrTxt(x.old); }).join(' / '),c.map(function(x){ return jdrNmOf(x)+': '+jdrTxt(x.nw); }).join(' / ')); }catch(e){ console.error('JDR1228 감사 기록',e); } } }
 async function jdrSave(){ if(JDR.busy||!JDR.plan||!jdrCan())return; var pl=JDR.plan, ok=pl.P.filter(function(p){ return !p.stop; }); if(!ok.length)return; JDR.busy=true; JDR.saveErr=''; jdrPaint(); var by=(me&&me.name)||'', at=new Date().toISOString(), saved=false, rel=[];
   try{ if(jdrYm()!==pl.ym)throw new Error('달이 바뀌었어요 — 돌아가서 값을 다시 확인해 주세요');
     var cur=await jsrSetGet(JSR_RULE_KEY); if(typeof cur==='string')cur=JSON.parse(cur); cur=(cur&&typeof cur==='object'&&cur.list)?cur:{rev:0,list:{},hist:[]};
@@ -43322,7 +43414,7 @@ async function jdrSave(){ if(JDR.busy||!JDR.plan||!jdrCan())return; var pl=JDR.p
 /* ── 바꾼 기록 · 되돌리기(가장 최근 것부터 하나씩) ── */
 function jdrLastUndo(){ var H=(JDR.data&&JDR.data.hist)||[]; for(var i=H.length-1;i>=0;i--){ if(H[i].how!=='되돌림'&&!H[i].undone)return H[i]; } return null; }
 function jdrHistHtml(){ var H=((JDR.data&&JDR.data.hist)||[]).slice().reverse(), last=jdrLastUndo(); if(!H.length)return '<div class="jdr-info">아직 바꾼 기록이 없습니다.</div>';
-  return '<div class="jdr-body"><table><thead><tr><th>언제</th><th>누가</th><th>한 일</th><th>패턴</th><th>바꾸기 전 → 뒤</th><th></th></tr></thead><tbody>'+H.map(function(g){ return '<tr><td>'+esc(jsrAgo(g.at))+'</td><td>'+esc(g.by||'')+'</td><td>'+esc(g.how)+(g.undone?' <small>(되돌림)</small>':'')+(g.rel&&g.rel.length?'<div class="nm">직접 적은 상품 '+g.rel.length+'개</div>':'')+'</td><td>'+g.ch.length+'개</td><td class="hs">'+g.ch.slice(0,12).map(function(c){ return '<div><b>'+esc(c.k.split('|')[1])+'</b> '+esc(jdrTxt(c.old))+' → '+esc(jdrTxt(c.nw))+'</div>'; }).join('')+(g.ch.length>12?'<div class="z">외 '+(g.ch.length-12)+'개</div>':'')+'</td><td>'+(last&&last.id===g.id&&jdrCan()?'<button class="b" onclick="jdrUndo()"'+(JDR.busy?' disabled':'')+'>되돌리기</button>':'')+'</td></tr>'; }).join('')+'</tbody></table></div>'; }
+  return '<div class="jdr-body"><table><thead><tr><th>언제</th><th>누가</th><th>한 일</th><th>패턴</th><th>바꾸기 전 → 뒤</th><th></th></tr></thead><tbody>'+H.map(function(g){ return '<tr><td>'+esc(jsrAgo(g.at))+'</td><td>'+esc(g.by||'')+'</td><td>'+esc(g.how)+(g.undone?' <small>(되돌림)</small>':'')+(g.rel&&g.rel.length?'<div class="nm">직접 적은 상품 '+g.rel.length+'개</div>':'')+'</td><td>'+g.ch.length+'개</td><td class="hs">'+g.ch.slice(0,12).map(function(c){ return '<div><b>'+esc(jdrNmOf(c))+'</b> '+esc(jdrTxt(c.old))+' → '+esc(jdrTxt(c.nw))+'</div>'; }).join('')+(g.ch.length>12?'<div class="z">외 '+(g.ch.length-12)+'개</div>':'')+'</td><td>'+(last&&last.id===g.id&&jdrCan()?'<button class="b" onclick="jdrUndo()"'+(JDR.busy?' disabled':'')+'>되돌리기</button>':'')+'</td></tr>'; }).join('')+'</tbody></table></div>'; }
 async function jdrUndo(){ var g=jdrLastUndo(); if(!g||JDR.busy||!jdrCan())return; if(!confirm('패턴 '+g.ch.length+'개를 '+jsrAgo(g.at)+' '+g.how+' 전으로 되돌릴까요?'+(g.rel&&g.rel.length?'\n직접 적어 두셨던 상품 '+g.rel.length+'개도 그때 값으로 돌아갑니다.':'')))return; JDR.busy=true; jdrPaint(); var by=(me&&me.name)||'', at=new Date().toISOString(), saved=false;
   try{ var cur=await jsrSetGet(JSR_RULE_KEY); if(typeof cur==='string')cur=JSON.parse(cur); var gg=cur&&(cur.hist||[]).filter(function(x){ return x.id===g.id; })[0]; if(!gg||gg.undone){ JDR.data=cur; throw new Error('그 사이 이미 되돌려졌어요'); }
     var bad=g.ch.filter(function(c){ return !jdrSame(cur.list[c.k],c.nw); }); if(bad.length){ JDR.data=cur; throw new Error('그 뒤에 '+bad.map(function(c){ return c.k.split('|')[1]; }).slice(0,5).join('·')+' 규칙이 또 바뀌어 되돌리지 않았어요'); }
@@ -43340,7 +43432,7 @@ async function jdrUndo(){ var g=jdrLastUndo(); if(!g||JDR.busy||!jdrCan())return
  +'.jdr-body tbody tr:hover{background:#f8fafc}.jdr-body tbody tr.on{background:#eff6ff}.jdr-body .n{text-align:right;white-space:nowrap}.jdr-body .c{width:34px;text-align:center}.jdr-body .nm,.jdr-body small{font-size:11px;color:#64748b;font-weight:400}.jdr-body .man{font-size:11px;color:#dc2626;font-weight:700}.jdr-body .up{font-size:11px;color:#b45309;font-weight:700}.jdr-box .z{color:#94a3b8;font-weight:400}.jdr-box .r{color:#1d4ed8;font-weight:800}.jdr-box .bad{color:#b91c1c;font-weight:700}.jdr-body .by{white-space:nowrap;color:#64748b;font-size:12px}.jdr-body .none{text-align:center;color:#94a3b8;padding:30px}.jdr-body .wn{font-size:12px;color:#92400e;max-width:320px}.jdr-body .hs{font-size:12px;line-height:1.6}.jdr-body tr.stop{background:#fef2f2}'
  +'.jdr-bar{border-top:1px solid #cbd5e1;background:#f8fafc;padding:10px 14px}.jdr-bar .g1,.jdr-bar .g2{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap}.jdr-bar .g2{margin-top:8px}.jdr-bar .g1+.g2:empty{display:none}.jdr-bar label{display:inline-flex;align-items:center;gap:5px;font-weight:700;white-space:nowrap}.jdr-bar .cnt{font-size:14px;color:#1d4ed8}.jdr-bar .sep{width:1px;height:22px;background:#cbd5e1}.jdr-bar input:not([type=checkbox]),.jdr-bar select{height:32px;border:1px solid #94a3b8;border-radius:6px;padding:0 8px;font-size:14px;font-weight:700;font-family:inherit;background:#fff;text-align:right}.jdr-bar input::placeholder{font-size:11.5px;font-weight:400;color:#94a3b8}'
  +'.jdr-box .b{height:32px;padding:0 13px;border:1px solid #94a3b8;background:#fff;border-radius:6px;font-weight:700;cursor:pointer;font-family:inherit;font-size:13px;color:#334155}.jdr-box .b.p{background:#1d4ed8;border-color:#1d4ed8;color:#fff}.jdr-box .b:disabled{opacity:.45;cursor:default}'
- +'.jdr-body th,.jdr-body td.bs{white-space:nowrap}'
+ +'.jdr-body th,.jdr-body td.bs{white-space:nowrap}.jdr-tag.t{color:#0f766e}.jdr-tag.w{color:#b45309}.jdr-body td .nm{display:inline;margin-left:6px}.jdr-body .ln{white-space:nowrap;line-height:1.5}.jdr-body .ln small{margin-right:3px}.jdr-box .wm{color:#b45309;font-weight:700}.jdr-flt .sep2{width:1px;height:20px;background:#cbd5e1;margin:0 4px}'
  +'@media(max-width:700px){.jdr-body td{white-space:nowrap}.jdr-body .wn,.jdr-body .hs{white-space:normal;min-width:220px}.jdr-box{width:100vw;height:100vh;height:100dvh;border-radius:0}.jdr-body th,.jdr-body td{padding:6px 7px}}';
   document.head.appendChild(s); })();
 /* ▲JDR1228 */
