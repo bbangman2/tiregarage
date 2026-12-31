@@ -708,6 +708,9 @@ body.rb-on #app{padding-top:58px}
 .dsmode-btn{font-size:11px;font-weight:700;padding:4px 9px;border-radius:7px;border:1px solid var(--border);background:#fff;color:var(--navy);margin-left:6px;cursor:pointer}
 .dsdetail{display:none;padding:0 11px 10px 40px}
 .dscard.open .dsdetail{display:block}
+.dslk{display:block;margin-top:2px;padding-left:6px;border-left:2px solid #5eead4;font-size:11.5px;line-height:1.5;color:#334155;white-space:normal}/* DLK1231 접힌 줄의 연결된 재고 */
+.dslk .r{display:block;padding-left:1.5em}.dslk .r.f{text-indent:-1.5em}.dslk b{font-weight:900;color:var(--purple);white-space:nowrap}
+.dscard.open .dslk:not(.keep){display:none}
 .dscard.open .dsrow1{border-bottom:1px solid #f0eeea;margin-bottom:7px}
 .dsd-line{font-size:12px;color:var(--text);margin-bottom:4px;line-height:1.5}
 .dsd-line a{color:var(--blue);text-decoration:none}
@@ -8719,6 +8722,23 @@ function dlvListOf(tab){
   });
   return arr;
 }
+/* ▼DLK1231 (12/31 호준님 「직배송방에서 배송하는사람이 연결되어있는 재고들전체를 확인할수있나? 목록에서보이냐는거야 호차별로 봤을때 · 안보이면 보이게 바로수정해줘」) 호차별 목록의 접힌 줄에 연결된 재고를 전부
+   · 전엔 카드를 눌러 펼쳐야 보였고, 배송모드는 펼치는 곳이 없어 볼 길이 없었음(「타이어 여러개 38개」 카드에 13가지) — 배송모드도 같은 접힌 줄을 쓰므로 같이 보임
+   · 주문방·택배방 주문 줄에서만 연결된 카드는 펼쳐도 이름이 안 나왔음 → 주문 줄에 적힌 재고를 보임(펼친 칸의 「주문 줄에서 연결」과 같은 조건 lnkCardOk)
+   · 이름은 재고 칸과 같은 함수(dlvLinks · rsvTireDetail) · 글만 보임(교체·해제는 펼친 칸에서) · 수량이 안 맞으면 재고 칸과 같은 모자람·초과 표시 · 저장하는 것 없음
+   · 끄기: 콘솔에서 DLK1231.off=true */
+var DLK1231={off:false};
+function dlkLinks(c){ var L=dlvLinks(c); if(L.length)return {L:L,have:dlvLinkQty(c),ord:false};
+  if(typeof lnkCardOk==='function'&&lnkCardOk(c)){ var e=LNK.olk[c.raw_line]; if(e&&e.lk&&e.lk.length)return {L:e.lk,have:e.have,ord:true}; }
+  return {L:[],have:0,ord:false}; }
+function dlkTxt(k,c,one){ var d=String(k.dot||'').trim(), t=String(rsvTireDetail(k.kind||'rt',k.pid,k.item_id,d,k.spec||(one?((c.tire||'')+' '+(c.spec||'')).trim():'')||'이름이 안 적힌 재고',false,'')||'').trim();
+  var cut=function(z){ if(t.slice(-z.length)===z)t=t.slice(0,-z.length); }; cut(' · 재고'); if(d&&t.split(' ').indexOf(d)>=0&&t.split(' ').indexOf(d)<t.split(' ').lastIndexOf(d))cut(' · DOT '+d);   /* 이름에 같은 연식이 이미 있으면 한 번만 */
+  return t; }
+function dlkHtml(c){ try{ if(DLK1231.off||!c||c.cancelled||(typeof rcvIs==='function'&&rcvIs(c)))return ''; var K=dlkLinks(c); if(!K.L.length)return ''; var need=parseInt(c.qty,10)||0, st=K.ord?'':stkLinkState(K.have,need);
+  return '<span class="dslk'+(K.ord?' keep':'')+'">'+((st==='short'||st==='over')?stkLinkBadge(K.have,need,true):'')+K.L.map(function(k,i){ return '<span class="r'+(i?'':' f')+'">'+(i?'':'🔗 ')+esc(dlkTxt(k,c,K.L.length===1)).split(' · DOT ').join(' · DOT&nbsp;')+'&nbsp;<b>×'+(parseInt(k.qty,10)||1)+'</b></span>'; }).join('')+'</span>'; }catch(e){ console.error('DLK1231 연결된 재고 줄',e); return ''; } }
+function dlkAfter(){ try{ var box=document.getElementById('dlv-body'), by={}, n=0; if(!box)return 0; (deliveriesCache||[]).forEach(function(c){ by[c.id]=c; });   /* 주문 줄 연결은 목록을 그린 뒤에 읽히므로 — 글이 달라진 카드의 그 줄만 바꿔 끼움(목록은 다시 안 그림 · 보던 자리 그대로) */
+  [].slice.call(box.querySelectorAll('.dscard[data-cid] .dstext')).forEach(function(t){ var c=by[t.closest('.dscard').getAttribute('data-cid')]; if(!c)return; var d=document.createElement('div'); d.innerHTML=dlkHtml(c); var a=d.firstChild, o=t.querySelector('.dslk'), s=t.querySelector('.dssub'); if((a?a.textContent:'')===(o?o.textContent:''))return; if(o)o.parentNode.removeChild(o); if(a){ if(s)s.insertAdjacentElement('afterend',a); else t.appendChild(a); } n++; }); return n; }catch(e){ console.error('DLK1231 주문 줄 연결 표시',e); return 0; } }
+/* ▲DLK1231 */
 // 요약탭 카드 (한 줄 → 탭 펼침, 보기+완료 전용)
 function dlvSummaryCard(c,idx,list){
   const op=(c.id===dlvOpenId);
@@ -8754,7 +8774,7 @@ function dlvSummaryCard(c,idx,list){
   if(c.due_date&&!c.done&&!c.cancelled)h+='<span class="ddue-badge urgent" style="margin-right:4px">⚠️ '+esc(String(c.due_date).slice(0,14))+'</span> ';
   if(dlvHoldOf(c))h+='<span class="ddue-badge" style="margin-right:4px;background:#fef3c7;color:#92400e;border-color:#fcd34d">⏳ '+esc(dlvHoldOf(c).until.slice(5).replace('-','/'))+' 발송예정</span> ';
   h+='<span class="dsaddr">'+_addrMain+'</span>';
-  h+='<span class="dssub">'+dlvSrcChip(c)+_subHtml+'</span>';   /* DSC1120 접힌 목록에도 출고지 */
+  h+='<span class="dssub">'+dlvSrcChip(c)+_subHtml+'</span>';   /* DSC1120 접힌 목록에도 출고지 */ h+=dlkHtml(c);   /* DLK1231 연결된 재고 전부 — 배송모드도 이 줄을 그대로 씀 */
   var _dsm=[dlvNoteShow(c.note),(c.channel==='trade'?c.trade_memo:'')].filter(function(x){return x&&String(x).trim();}).join(' · ');   /* (10/19) 메모도 접힌 줄에 */
   if(_dsm)h+='<span class="dsmemo" style="display:block;margin-top:2px;font-size:11px;font-weight:500;color:#78716c;background:transparent;padding:0 2px;white-space:normal;word-break:break-all">📝 '+esc(_dsm)+'</span>';   /* MEM1120 메모는 덜 강조 */
   h+='</span></span></div>';
@@ -23679,7 +23699,7 @@ var LNK={olk:{},olkAt:0,olkBusy:null,cardLk:{},orp:[],orpRoom:'',seq:0};
 function lnkKeys(o){ var a=[]; try{ [omKey(o),omKeyOld(o)].forEach(function(k){ if(k&&a.indexOf(k)<0)a.push(k); }); }catch(e){} return a; }
 async function lnkOrdLoad(force){ if(!force&&LNK.olkAt&&Date.now()-LNK.olkAt<60000)return LNK.olk; if(LNK.olkBusy)return LNK.olkBusy;   /* 주문 줄에 재고 연결이 있는 것(45일) → 열쇠별 연결 수 */
   LNK.olkBusy=(async function(){ try{ var d0=new Date(Date.now()-45*86400000).toISOString().slice(0,10); var rows=(await sbFetchAll(function(){ return sb.from('jonghap_orders').select('id,platform,order_no,size,use_note,qty,status,cancelled,logs,date_str').filter('logs','cs',JSON.stringify([{t:'재고 연결'}])).gte('date_str',d0).order('id',{ascending:true}); }))||[]; var m={};
-      rows.forEach(function(o){ if(o.cancelled)return; var h=0; try{ h=omStkQty(o); }catch(e){} if(!h)return; lnkKeys(o).forEach(function(k){ var e=m[k]||(m[k]={have:0,need:0,n:0}); e.have+=h; e.need+=(parseInt(o.qty,10)||0); e.n++; }); });
+      rows.forEach(function(o){ if(o.cancelled)return; var h=0; try{ h=omStkQty(o); }catch(e){} if(!h)return; lnkKeys(o).forEach(function(k){ var e=m[k]||(m[k]={have:0,need:0,n:0}); e.have+=h; e.need+=(parseInt(o.qty,10)||0); e.n++; e.lk=(e.lk||[]).concat(omStkLinks(o));   /* DLK1231 무엇이 연결됐는지도 */ }); });
       LNK.olk=m; LNK.olkAt=Date.now(); }catch(e){ console.error('주문 줄 재고 연결 읽기 실패 — 직배송 카드는 전처럼 카드 연결만 봄',e); } finally{ LNK.olkBusy=null; } return LNK.olk; })(); return LNK.olkBusy; }
 function lnkCardOrdHave(c){ try{ var k=c&&c.raw_line; if(!k)return 0; var e=LNK.olk[k]; return e?e.have:0; }catch(e){ return 0; } }
 function lnkCardOk(c){ var need=parseInt(c&&c.qty,10)||0; return need>0&&dlvLinkQty(c)<need&&lnkCardOrdHave(c)>=need; }   /* 카드엔 없지만 주문 줄에 다 연결됨 */
@@ -23718,7 +23738,7 @@ function lnkInstall(){ if(window._lnkOn)return; window._lnkOn=true;
   if(typeof otRender==='function'){ var _o=otRender; otRender=function(){ var r=_o.apply(this,arguments); try{ lnkPaint('om'); }catch(e){} return r; }; }
   if(typeof pmRender==='function'){ var _p=pmRender; pmRender=function(){ var r=_p.apply(this,arguments); try{ lnkPaint('pm'); }catch(e){} return r; }; }
   if(typeof jhNoLink==='function'){ var _n=jhNoLink; jhNoLink=function(o){ try{ var h=o&&!o.cancelled&&LNK.cardLk[o.id]; if(h){ var need=(typeof omStkNeed==='function')?omStkNeed(o):(parseInt(o.qty,10)||0); if((typeof omStkQty==='function'?omStkQty(o):0)+h>=need)return false; } }catch(e){} return _n.apply(this,arguments); }; }   /* 직배송방에서 연결한 것도 주문 줄 연결로 인정 */
-  if(typeof loadDeliveries==='function'){ var _ld=loadDeliveries; loadDeliveries=async function(){ var r=await _ld.apply(this,arguments); try{ var was=LNK.olkAt; await lnkOrdLoad(false); if(LNK.olkAt!==was&&typeof dlvRender==='function')dlvRender(); }catch(e){} return r; }; }
+  if(typeof loadDeliveries==='function'){ var _ld=loadDeliveries; loadDeliveries=async function(){ var r=await _ld.apply(this,arguments); try{ var was=LNK.olkAt; await lnkOrdLoad(false); if(LNK.olkAt!==was)dlkAfter();   /* DLK1231 전엔 없는 이름(dlvRender)을 불러 아무 일도 안 했음 */ }catch(e){} return r; }; }
   if(typeof dlvNeedLink==='function'){ var _nd=dlvNeedLink; dlvNeedLink=function(c){ var r=_nd.apply(this,arguments); try{ if(r&&lnkCardOk(c))return false; }catch(e){} return r; }; }   /* 직배송방 [🔗 창고 미연결] 칩 */
   if(typeof dlvStkBox==='function'){ var _sb=dlvStkBox; dlvStkBox=function(c){ try{ if(lnkCardOk(c)&&!dlvLinks(c).length){ var need=parseInt(c.qty,10)||0; return stkLinkBox({have:need,need:need,rows:[{txt:'주문방·택배방 주문 줄에서 연결',sub:'재고는 주문 줄에서 뺐어요 — 여기서 또 연결하지 마세요'}],canEdit:false,note:'🔗 연결됨(주문방에서)'}); } }catch(e){} return _sb.apply(this,arguments); }; }
   if(typeof ulMkD==='function'){ var _u=ulMkD; ulMkD=function(c){ var x=_u.apply(this,arguments); try{ var oh=lnkCardOrdHave(c); if(x&&x.have<x.need&&oh>=x.need){ x.have=x.need; x.byOrder=true; } }catch(e){} return x; }; }   /* 미연결 모아보기 */
@@ -30970,7 +30990,7 @@ function lzMore(k){ LZ[k]=lzSig(k); if(k==='om')omDrawBody(); else pmDrawBody();
 })();
 /* ▲AUK1202 */
 /* ▼VER1202 (12/2 호준님 "전부 다 테스트에") 지금 화면이 어느 판인지 방 목록 맨 아래에 보이고, 켜 둔 화면보다 새 판이 사이트에 올라오면 알려 줌(10분마다 + 화면으로 돌아올 때 · 파일 머리 정보만 물음) */
-var TG_BUILD='2026-12-31 DMA1231+BKN1231';
+var TG_BUILD='2026-12-31 DMA1231+BKN1231+DLK1231';
 (function(){ if(window._verOn)return; window._verOn=1; var V={base:null,newer:false,busy:false,err:''}; window.TG_VER=V;
   var sigOf=async function(){ if(!/^https?:$/.test(location.protocol))return null; var r=await fetch(location.pathname+'?_v='+Date.now(),{method:'HEAD',cache:'no-store'}); if(!r||!r.ok)throw new Error('사이트 응답 '+(r?r.status:'없음'));
     var e=String(r.headers.get('etag')||''); if(e.slice(0,2)==='W/')e=e.slice(2); return e||null; };   /* (12/16 VSG1216) 내용 지문만 봄 — 「고친 때」·「길이」는 사이트가 내용은 그대로인데도 바꿔서 헛알림이 떴음(12/16 10시대 32번) · 3분 확인(jhVersionCheck)과 같은 기준 */
@@ -54351,6 +54371,7 @@ if(document.readyState==='complete')dvmInstall(); else window.addEventListener('
 #dvm-modal .dvs-line .dvs-info .dstext{display:block}
 #dvm-modal .dvs-line .dvs-info.dvs-split .dssub{display:block;margin-top:2px}
 #dvm-modal .dvs-line span.dvm-num{all:unset}
+#dvm-modal .dvm-stop.dvs-line.dlk-w{flex-wrap:wrap;row-gap:3px}#dvm-modal .dvs-line.dlk-w .dvs-info{flex:1 1 0}#dvm-modal .dvs-line.dlk-w>.dslk{flex:0 0 100%;box-sizing:border-box}/* DLK1231 연결된 재고는 단추 아래 카드 폭 전체로 — 한 가지에 한 줄 */
 #dvm-modal .dvs-acts{display:flex;align-items:center;gap:4px}
 #dvm-modal .dvs-acts .dvm-b2{flex:none;width:30px;min-height:30px;height:30px;padding:0;font-size:14px;border-radius:7px}
 #dvm-modal .dvs-acts .dvm-done{flex:none;width:auto;min-height:30px;height:30px;margin:0;padding:0 9px;font-size:12.5px;border-radius:7px;white-space:nowrap}
@@ -54363,15 +54384,15 @@ if(DVS1216.cardOrig)dvmCardHtml=function(c,n){
   if(DVS1216.off||typeof dlvSummaryCard!=='function')return DVS1216.cardOrig.apply(this,arguments);
   try{
     var t=document.createElement('div'); t.innerHTML=dlvSummaryCard(c,(parseInt(n,10)||1)-1,null);
-    var tx=t.querySelector('.dstext'); if(!tx)throw new Error('호차 줄(.dstext)이 없음');
+    var tx=t.querySelector('.dstext'); if(!tx)throw new Error('호차 줄(.dstext)이 없음'); var lk=tx.querySelector('.dslk'), lkh=lk?lk.outerHTML:''; if(lk)lk.parentNode.removeChild(lk);   /* DLK1231 연결된 재고 줄은 단추 옆 좁은 칸 말고 카드 맨 아래에 폭 전체로 */
     var num=tx.querySelector('.dsnum'); if(num){ var w=document.createElement('span'); w.className='dvm-num'; num.parentNode.insertBefore(w,num); w.appendChild(num); }
     var rx=false; try{ rx=(typeof rxmNeed==='function'&&typeof rxmOfCard==='function')?!!rxmNeed(rxmOfCard(c)):false; }catch(e){ rx=false; }
     var tel=dlvTelLink(c.tel), busy=(DVM.busyId===c.id), split=(typeof dlvCardMode!=='undefined'&&dlvCardMode==='split');
     DVS1216.hit++;
-    return '<div class="dvm-stop dvs-line'+(rx?' dvm-rx':'')+'"><div class="dscard ch-'+esc(dchChOf(c)||'spam')+(c.channel==='ping'?' ping':'')+(dchIsAh(c)?' ch-autohive':'')+' dvs-info'+(split?' dvs-split':'')+'">'+tx.outerHTML+'</div><div class="dvs-acts">'
+    return '<div class="dvm-stop dvs-line'+(rx?' dvm-rx':'')+(lkh?' dlk-w':'')+'"><div class="dscard ch-'+esc(dchChOf(c)||'spam')+(c.channel==='ping'?' ping':'')+(dchIsAh(c)?' ch-autohive':'')+' dvs-info'+(split?' dvs-split':'')+'">'+tx.outerHTML+'</div><div class="dvs-acts">'
       +'<a class="dvm-b2'+(tel?'':' off')+'" '+(tel?'href="tel:'+dvmAttr(tel)+'"':'')+' title="전화">📞</a>'
       +'<a class="dvm-b2'+(c.addr?'':' off')+'" '+(c.addr?'href="'+dvmAttr(dlvMapLink(c.addr))+'" target="_blank" rel="noopener"':'')+' title="지도 열기">🗺</a>'
-      +'<button class="dvm-done" data-dvm="done" data-id="'+dvmAttr(c.id)+'"'+(DVM.busyId?' disabled':'')+'>'+(busy?'저장 중…':'✓ 완료')+'</button></div></div>';
+      +'<button class="dvm-done" data-dvm="done" data-id="'+dvmAttr(c.id)+'"'+(DVM.busyId?' disabled':'')+'>'+(busy?'저장 중…':'✓ 완료')+'</button></div>'+lkh+'</div>';
   }catch(e){ DVS1216.err++; console.error('DVS1216 배송모드 한 줄 — 원래 카드로 그림',e); return DVS1216.cardOrig.apply(this,arguments); } };
 else console.error('DVS1216: 배송모드 카드 함수(dvmCardHtml)를 못 찾음 — 카드 꼴은 안 바꿈');
 </script>
